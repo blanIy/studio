@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <iosfwd>
 #include <set>
 #include <string>

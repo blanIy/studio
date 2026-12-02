@@ -1,8 +1,9 @@
-#pragma once
+﻿#pragma once
 #include <stdexcept>
 #include <string>
+#include <vector>
 
-// Иерархия исключений предметной области (лаб. 6).
+// Иерархия исключений предметной области.
 class StudioException : public std::runtime_error {
 public:
     explicit StudioException(const std::string& msg) : std::runtime_error(msg) {}
@@ -16,13 +17,15 @@ public:
 class NotFoundException : public StudioException {
 public:
     NotFoundException(const std::string& entity, int id)
-        : StudioException(entity + " с id=" + std::to_string(id) + " не найден(а)") {}
+        : StudioException(entity + " с id=" + std::to_string(id) + " не найден(а)") {
+    }
 };
 
 class DuplicateIdException : public StudioException {
 public:
     DuplicateIdException(const std::string& entity, int id)
-        : StudioException(entity + " с id=" + std::to_string(id) + " уже существует") {}
+        : StudioException(entity + " с id=" + std::to_string(id) + " уже существует") {
+    }
 };
 
 class ScheduleConflictException : public StudioException {
@@ -38,7 +41,8 @@ public:
 class InvalidStatusTransitionException : public StudioException {
 public:
     InvalidStatusTransitionException(const std::string& from, const std::string& to)
-        : StudioException("Недопустимый переход статуса: " + from + " -> " + to) {}
+        : StudioException("Недопустимый переход статуса: " + from + " -> " + to) {
+    }
 };
 
 class ConstraintViolationException : public StudioException {
@@ -54,4 +58,48 @@ public:
 class DataCorruptionException : public StudioException {
 public:
     explicit DataCorruptionException(const std::string& m) : StudioException("Повреждённые данные: " + m) {}
+};
+
+// --- Исключения авторизации и прав доступа (Этап 1) ---
+
+class AuthenticationException : public StudioException {
+public:
+    AuthenticationException() : StudioException("Неверный логин или пароль") {}
+};
+
+class AccountLockedException : public StudioException {
+public:
+    explicit AccountLockedException(long long minutesLeft)
+        : StudioException("Учётная запись временно заблокирована. Повторите попытку через " +
+            std::to_string(minutesLeft) + " мин.") {
+    }
+};
+
+class WeakPasswordException : public StudioException {
+public:
+    explicit WeakPasswordException(std::vector<std::string> violations)
+        : StudioException(joinViolations(violations)), violations_(std::move(violations)) {
+    }
+
+    const std::vector<std::string>& violations() const noexcept { return violations_; }
+
+private:
+    static std::string joinViolations(const std::vector<std::string>& list) {
+        std::string res = "Пароль не соответствует требованиям: ";
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            if (i > 0) res += "; ";
+            res += list[i];
+        }
+        return res;
+    }
+
+    std::vector<std::string> violations_;
+};
+
+class PermissionDeniedException : public StudioException {
+public:
+    explicit PermissionDeniedException(const std::string& operation = "")
+        : StudioException(operation.empty() ? "Недостаточно прав для выполнения операции"
+            : "Недостаточно прав для операции: " + operation) {
+    }
 };

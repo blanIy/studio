@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <compare>
 #include <iosfwd>
 #include <string>

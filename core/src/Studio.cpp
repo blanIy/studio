@@ -1,6 +1,7 @@
-#include "Studio.h"
+﻿#include "Studio.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <numeric>
 
@@ -8,14 +9,44 @@
 #include "Exceptions.h"
 #include "Utils.h"
 
+namespace {
+
+    std::string toLowerAscii(const std::string& s) {
+        std::string out;
+        out.reserve(s.size());
+        for (unsigned char c : s) {
+            out.push_back(static_cast<char>(std::tolower(c)));
+        }
+        return out;
+    }
+
+}
+
 Studio::Studio()
     : clients_("Клиент"), engineers_("Звукорежиссёр"), producers_("Продюсер"), equipment_("Оборудование"),
-      rooms_("Зал"), projects_("Проект"), sessions_("Сессия"), invoices_("Счёт") {}
+    rooms_("Зал"), projects_("Проект"), sessions_("Сессия"), invoices_("Счёт"), users_("Пользователь") {
+}
 
 void Studio::logEvent(const std::string& msg) {
     activity_.push_back(msg);
     if (activity_.size() > 20) activity_.pop_front();
     if (logger_) logger_(msg);
+}
+
+void Studio::validateUserRefsAndLogin(const User& u) const {
+    const std::string lowerLogin = toLowerAscii(u.getLogin());
+    const User* dup = users_.findIf([&](const User& existing) {
+        return toLowerAscii(existing.getLogin()) == lowerLogin;
+        });
+    if (dup) {
+        throw ConstraintViolationException("логин «" + u.getLogin() + "» уже занят");
+    }
+    if (u.getRole() == Role::CLIENT) {
+        clients_.get(u.getLinkedPersonId());
+    }
+    else if (u.getRole() == Role::ENGINEER) {
+        engineers_.get(u.getLinkedPersonId());
+    }
 }
 
 int Studio::registerClient(Client c) {
@@ -64,12 +95,23 @@ int Studio::registerRoom(StudioRoom r) {
 }
 
 int Studio::createProject(Project p) {
-    clients_.get(p.getClientId()); 
+    clients_.get(p.getClientId());
     p.setId(projects_.nextId());
     const int id = p.getId();
     const std::string title = p.getTitle();
     projects_.add(std::move(p));
     logEvent("Создан проект #" + std::to_string(id) + " «" + title + "»");
+    return id;
+}
+
+int Studio::registerUser(User u) {
+    validateUserRefsAndLogin(u);
+    u.setId(users_.nextId());
+    const int id = u.getId();
+    const std::string login = u.getLogin();
+    const std::string roleName = roleLabel(u.getRole());
+    users_.add(std::move(u));
+    logEvent("Создана учётная запись #" + std::to_string(id) + " (" + login + ", " + roleName + ")");
     return id;
 }
 
@@ -83,6 +125,8 @@ void Studio::removeClient(int id) {
     if (projects_.findIf([id](const Project& p) { return p.getClientId() == id; }) ||
         sessions_.findIf([id](const std::unique_ptr<Session>& s) { return s->clientId() == id; }))
         throw ConstraintViolationException("клиент #" + std::to_string(id) + " связан с проектами или сессиями");
+    if (users_.findIf([id](const User& u) { return u.getRole() == Role::CLIENT && u.getLinkedPersonId() == id; }))
+        throw ConstraintViolationException("клиент #" + std::to_string(id) + " связан с учётной записью");
     clients_ -= id;
     logEvent("Удалён клиент #" + std::to_string(id));
 }
@@ -91,6 +135,8 @@ void Studio::removeEngineer(int id) {
     engineers_.get(id);
     if (sessions_.findIf([id](const std::unique_ptr<Session>& s) { return s->engineerId() == id; }))
         throw ConstraintViolationException("звукорежиссёр #" + std::to_string(id) + " назначен на сессии");
+    if (users_.findIf([id](const User& u) { return u.getRole() == Role::ENGINEER && u.getLinkedPersonId() == id; }))
+        throw ConstraintViolationException("звукорежиссёр #" + std::to_string(id) + " связан с учётной записью");
     engineers_ -= id;
     logEvent("Удалён звукорежиссёр #" + std::to_string(id));
 }
@@ -273,12 +319,12 @@ std::optional<DateTime> Studio::findFreeSlot(int roomId, int engineerId, const D
         throw ValidationException("длительность должна быть от 0.5 до 12 часов");
     const long long dayStart = DateTime(day.year(), day.month(), day.day()).toMinutes();
     const long long dur = std::llround(hours * 60.0);
-    for (long long m = kOpenHour * 60; m + dur <= kCloseHour * 60; m += 30) { 
+    for (long long m = kOpenHour * 60; m + dur <= kCloseHour * 60; m += 30) {
         const long long s = dayStart + m, e = s + dur;
         const bool busy = std::any_of(sessions_.begin(), sessions_.end(), [&](const std::unique_ptr<Session>& p) {
             return p->status() == SessionStatus::CONFIRMED && (p->roomId() == roomId || p->engineerId() == engineerId) &&
-                   p->start().toMinutes() < e && s < p->end().toMinutes();
-        });
+                p->start().toMinutes() < e && s < p->end().toMinutes();
+            });
         if (!busy) return DateTime::fromMinutes(s);
     }
     return std::nullopt;
@@ -295,14 +341,14 @@ std::vector<const Person*> Studio::allPeople() const {
 std::vector<const Client*> Studio::findClients(const std::string& sub, double minD, double maxD) const {
     return clients_.findAll([&](const Client& c) {
         return (sub.empty() || c.getName().find(sub) != std::string::npos || c.getBandName().find(sub) != std::string::npos) &&
-               c.getDiscountPercent() >= minD && c.getDiscountPercent() <= maxD;
-    });
+            c.getDiscountPercent() >= minD && c.getDiscountPercent() <= maxD;
+        });
 }
 
 std::vector<const Session*> Studio::sessionsSortedByStart() const {
     std::vector<const Session*> v;
     for (const auto& s : sessions_) v.push_back(s.get());
-    mergeSort(v, [](const Session* a, const Session* b) { return *a < *b; }); 
+    mergeSort(v, [](const Session* a, const Session* b) { return *a < *b; });
     return v;
 }
 
@@ -337,7 +383,7 @@ std::unordered_map<int, double> Studio::revenueByClient() const {
     std::unordered_map<int, double> m;
     std::for_each(invoices_.begin(), invoices_.end(), [&](const Invoice& i) {
         if (i.isPaid()) m[i.getClientId()] += i.getAmount();
-    });
+        });
     return m;
 }
 
@@ -408,4 +454,9 @@ void Studio::restore(Invoice i) {
     if (invoices_.findIf([&](const Invoice& x) { return x.getSessionId() == i.getSessionId(); }))
         throw ConstraintViolationException("для сессии #" + std::to_string(i.getSessionId()) + " уже есть счёт");
     invoices_.add(std::move(i));
+}
+
+void Studio::restore(User u) {
+    validateUserRefsAndLogin(u);
+    users_.add(std::move(u));
 }

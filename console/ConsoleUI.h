@@ -1,18 +1,28 @@
-#pragma once
+﻿#pragma once
 #include <string>
 #include <vector>
 
+#include "AuthService.h"
 #include "Studio.h"
 
 class ConsoleUI {
 public:
     explicit ConsoleUI(Studio& studio, std::string dataFile = "studio_data.txt", std::string logFile = "studio.log",
-                       std::string reportFile = "report.txt");
+        std::string reportFile = "report.txt");
     void run();
 
 private:
-    int choose(const std::string& title, const std::vector<std::string>& items) const;
+    int choose(const std::string& title, const std::vector<std::string>& items, const std::string& zeroLabel = "Назад") const;
+    DateTime currentDateTime() const;
 
+    bool authScreen();
+    void bootstrapScreen();
+    void registerClientScreen();
+    void loginScreen();
+    void mainMenu();
+
+    void usersMenu();
+    void accountMenu();
     void clientsMenu();
     void staffMenu();
     void roomsMenu();
@@ -26,5 +36,6 @@ private:
     void printStatistics() const;
 
     Studio& studio_;
+    AuthService auth_;
     std::string dataFile_, logFile_, reportFile_;
 };

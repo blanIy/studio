@@ -1,55 +1,101 @@
-#include "ConsoleUI.h"
+﻿#include "ConsoleUI.h"
 
+#include <chrono>
+#include <ctime>
+#include <functional>
 #include <iostream>
 
 #include "DemoData.h"
 #include "Exceptions.h"
+#include "PasswordPolicy.h"
 #include "Storage.h"
 #include "Utils.h"
 
 namespace {
-template <typename F>
-void guarded(F&& action) {
-    try {
-        action();
-    } catch (const ScheduleConflictException& e) {
-        std::cout << "[Конфликт] " << e.what() << "\n  Подсказка: воспользуйтесь поиском свободного окна в меню «Сессии».\n";
-    } catch (const EquipmentUnavailableException& e) {
-        std::cout << "[Оборудование] " << e.what() << "\n  Подсказка: отметьте прибор исправным или уберите его из зала.\n";
-    } catch (const NotFoundException& e) {
-        std::cout << "[Не найдено] " << e.what() << "\n  Подсказка: проверьте введённый ID в списке.\n";
-    } catch (const ValidationException& e) {
-        std::cout << "[Ввод] " << e.what() << "\n  Повторите операцию.\n";
-    } catch (const FileException& e) {
-        std::cout << "[Файл] " << e.what() << '\n';
-    } catch (const StudioException& e) {  
-        std::cout << "[Ошибка] " << e.what() << '\n';
-    } catch (const std::exception& e) {
-        std::cout << "[Системная ошибка] " << e.what() << '\n';
+
+    template <typename F>
+    void guarded(F&& action) {
+        try {
+            action();
+        }
+        catch (const AuthenticationException& e) {
+            std::cout << "[Вход] " << e.what() << '\n';
+        }
+        catch (const AccountLockedException& e) {
+            std::cout << "[Блокировка] " << e.what() << '\n';
+        }
+        catch (const WeakPasswordException& e) {
+            std::cout << "[Слабый пароль]\n";
+            for (const auto& v : e.violations()) {
+                std::cout << "  - " << v << '\n';
+            }
+        }
+        catch (const PermissionDeniedException& e) {
+            std::cout << "[Доступ запрещён] " << e.what() << '\n';
+        }
+        catch (const ScheduleConflictException& e) {
+            std::cout << "[Конфликт] " << e.what() << "\n  Подсказка: воспользуйтесь поиском свободного окна в меню «Сессии».\n";
+        }
+        catch (const EquipmentUnavailableException& e) {
+            std::cout << "[Оборудование] " << e.what() << "\n  Подсказка: отметьте прибор исправным или уберите его из зала.\n";
+        }
+        catch (const NotFoundException& e) {
+            std::cout << "[Не найдено] " << e.what() << "\n  Подсказка: проверьте введённый ID в списке.\n";
+        }
+        catch (const ValidationException& e) {
+            std::cout << "[Ввод] " << e.what() << "\n  Повторите операцию.\n";
+        }
+        catch (const FileException& e) {
+            std::cout << "[Файл] " << e.what() << '\n';
+        }
+        catch (const StudioException& e) {
+            std::cout << "[Ошибка] " << e.what() << '\n';
+        }
+        catch (const std::exception& e) {
+            std::cout << "[Системная ошибка] " << e.what() << '\n';
+        }
     }
+
+    DateTime askDateTime(const std::string& prompt) {
+        return DateTime::parse(util::readLine(std::cin, prompt + " (ГГГГ-ММ-ДД ЧЧ:ММ)"));
+    }
+
 }
 
-DateTime askDateTime(const std::string& prompt) { return DateTime::parse(util::readLine(std::cin, prompt + " (ГГГГ-ММ-ДД ЧЧ:ММ)")); }
-
-}  
-
 ConsoleUI::ConsoleUI(Studio& studio, std::string dataFile, std::string logFile, std::string reportFile)
-    : studio_(studio), dataFile_(std::move(dataFile)), logFile_(std::move(logFile)), reportFile_(std::move(reportFile)) {
+    : studio_(studio),
+    auth_(studio),
+    dataFile_(std::move(dataFile)),
+    logFile_(std::move(logFile)),
+    reportFile_(std::move(reportFile)) {
     studio_.setLogger([this](const std::string& msg) {
         try {
             Storage::appendLog(logFile_, msg);
-        } catch (const FileException&) {  
         }
-    });
+        catch (const FileException&) {
+        }
+        });
 }
 
-int ConsoleUI::choose(const std::string& title, const std::vector<std::string>& items) const {
+DateTime ConsoleUI::currentDateTime() const {
+    const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    std::tm tmLocal{};
+#ifdef _WIN32
+    localtime_s(&tmLocal, &now);
+#else
+    localtime_r(&now, &tmLocal);
+#endif
+    return DateTime(tmLocal.tm_year + 1900, tmLocal.tm_mon + 1, tmLocal.tm_mday, tmLocal.tm_hour, tmLocal.tm_min);
+}
+
+int ConsoleUI::choose(const std::string& title, const std::vector<std::string>& items, const std::string& zeroLabel) const {
     std::cout << "\n=== " << title << " ===\n";
     for (std::size_t i = 0; i < items.size(); ++i) std::cout << i + 1 << ". " << items[i] << '\n';
-    std::cout << "0. Назад\n";
+    std::cout << "0. " << zeroLabel << '\n';
     try {
         return util::parseInt(util::readLine(std::cin, "Выбор"), "пункт меню");
-    } catch (const ValidationException& e) {
+    }
+    catch (const ValidationException& e) {
         if (std::cin.eof()) return 0;
         std::cout << e.what() << '\n';
         return -1;
@@ -59,160 +105,417 @@ int ConsoleUI::choose(const std::string& title, const std::vector<std::string>& 
 void ConsoleUI::run() {
     std::cout << "Информационная система студии звукозаписи\n";
     while (true) {
-        const int c = choose("ГЛАВНОЕ МЕНЮ", {"Клиенты", "Персонал (звукорежиссёры, продюсеры)", "Залы и оборудование", "Проекты",
-                                              "Сессии записи", "Счета и оплата", "Отчёты и статистика", "Файлы (сохранить/загрузить)",});
-        if (c == 0) break;
-        switch (c) {
-            case 1: clientsMenu(); break;
-            case 2: staffMenu(); break;
-            case 3: roomsMenu(); break;
-            case 4: projectsMenu(); break;
-            case 5: sessionsMenu(); break;
-            case 6: invoicesMenu(); break;
-            case 7: reportsMenu(); break;
-            case 8: fileMenu(); break;
-            case 9: guarded([&] { seedDemoData(studio_); std::cout << "Демо-данные добавлены.\n"; }); break;
-            default: std::cout << "Нет такого пункта.\n";
+        if (!auth_.currentUser()) {
+            if (!authScreen()) break;
+        }
+        else {
+            mainMenu();
         }
     }
-    guarded([&] { Storage::save(studio_, dataFile_); std::cout << "Данные сохранены в " << dataFile_ << ".\n"; });
+    guarded([&] {
+        Storage::save(studio_, dataFile_);
+        std::cout << "Данные сохранены в " << dataFile_ << ".\n";
+        });
+}
+
+bool ConsoleUI::authScreen() {
+    if (auth_.needsBootstrap()) {
+        std::cout << "\nВ системе нет ни одного администратора. Создайте первую учётную запись администратора.\n";
+        bootstrapScreen();
+        return !std::cin.eof();
+    }
+
+    const int c = choose("АВТОРИЗАЦИЯ", { "Войти в систему", "Зарегистрироваться как клиент" }, "Выход из программы");
+    if (c == 0) return false;
+    switch (c) {
+    case 1: loginScreen(); break;
+    case 2: registerClientScreen(); break;
+    default: std::cout << "Нет такого пункта.\n";
+    }
+    return !std::cin.eof();
+}
+
+void ConsoleUI::bootstrapScreen() {
+    guarded([&] {
+        const std::string login = util::readLine(std::cin, "Логин администратора (4-20 символов)");
+        const std::string password = util::readLine(std::cin, "Пароль");
+        std::cout << "Надёжность пароля: " << PasswordPolicy::strengthScore(password) << "/4\n";
+        const std::string confirm = util::readLine(std::cin, "Подтверждение пароля");
+        const int id = auth_.bootstrapAdmin(login, password, confirm);
+        std::cout << "Администратор создан (ID пользователя #" << id << "). Теперь выполните вход.\n";
+        });
+}
+
+void ConsoleUI::registerClientScreen() {
+    guarded([&] {
+        const std::string login = util::readLine(std::cin, "Логин (4-20 символов)");
+        const std::string password = util::readLine(std::cin, "Пароль");
+        std::cout << "Надёжность пароля: " << PasswordPolicy::strengthScore(password) << "/4\n";
+        const std::string confirm = util::readLine(std::cin, "Подтверждение пароля");
+
+        Client cl;
+        cl.setName(util::readLine(std::cin, "ФИО"));
+        cl.setPhone(util::readLine(std::cin, "Телефон"));
+        cl.setEmail(util::readLine(std::cin, "Email"));
+        cl.setBandName(util::readLine(std::cin, "Название группы/артиста"));
+        cl.setDiscountPercent(0.0);
+
+        const int userId = auth_.registerClientAccount(login, password, confirm, std::move(cl));
+        std::cout << "Регистрация завершена (ID пользователя #" << userId << "). Теперь выполните вход.\n";
+        });
+}
+
+void ConsoleUI::loginScreen() {
+    guarded([&] {
+        const std::string login = util::readLine(std::cin, "Логин");
+        const std::string password = util::readLine(std::cin, "Пароль");
+        const User& u = auth_.login(login, password, currentDateTime());
+        std::cout << "Добро пожаловать, " << u.getLogin() << " (" << roleLabel(u.getRole()) << ")!\n";
+        });
+}
+
+void ConsoleUI::mainMenu() {
+    const User* user = auth_.currentUser();
+    if (!user) return;
+    const Role role = user->getRole();
+
+    std::vector<std::string> labels;
+    std::vector<std::function<void()>> actions;
+
+    if (can(role, Permission::ManageClients)) {
+        labels.push_back("Клиенты");
+        actions.push_back([this] { clientsMenu(); });
+    }
+    if (can(role, Permission::ManageStaff)) {
+        labels.push_back("Персонал (звукорежиссёры, продюсеры)");
+        actions.push_back([this] { staffMenu(); });
+    }
+    if (can(role, Permission::ManageRooms) || can(role, Permission::ManageEquipment) || can(role, Permission::ReportEquipmentState)) {
+        labels.push_back("Залы и оборудование");
+        actions.push_back([this] { roomsMenu(); });
+    }
+    if (can(role, Permission::ManageProjects) || can(role, Permission::ViewOwnProjects)) {
+        labels.push_back("Проекты");
+        actions.push_back([this] { projectsMenu(); });
+    }
+    if (can(role, Permission::ViewAllSchedule) || can(role, Permission::ViewOwnSchedule) ||
+        can(role, Permission::PlanSessions) || can(role, Permission::ConfirmSessions)) {
+        labels.push_back("Сессии записи");
+        actions.push_back([this] { sessionsMenu(); });
+    }
+    if (can(role, Permission::ManageInvoices)) {
+        labels.push_back("Счета и оплата");
+        actions.push_back([this] { invoicesMenu(); });
+    }
+    if (can(role, Permission::ViewReports)) {
+        labels.push_back("Отчёты и статистика");
+        actions.push_back([this] { reportsMenu(); });
+    }
+    if (can(role, Permission::ManageUsers)) {
+        labels.push_back("Учётные записи");
+        actions.push_back([this] { usersMenu(); });
+        labels.push_back("Файлы (сохранить/загрузить)");
+        actions.push_back([this] { fileMenu(); });
+        labels.push_back("Заполнить демо-данными");
+        actions.push_back([this] {
+            guarded([&] {
+                auth_.require(Permission::ManageUsers);
+                seedDemoData(studio_);
+                std::cout << "Демо-данные добавлены.\n";
+                });
+            });
+    }
+
+    labels.push_back("Сменить пароль");
+    actions.push_back([this] { accountMenu(); });
+
+    const std::string title = "ГЛАВНОЕ МЕНЮ [" + user->getLogin() + " | " + roleLabel(role) + "]";
+    const int c = choose(title, labels, "Выйти из аккаунта");
+    if (c == 0) {
+        auth_.logout();
+        std::cout << "Вы вышли из учётной записи.\n";
+        return;
+    }
+    if (c < 1 || static_cast<std::size_t>(c) > actions.size()) {
+        std::cout << "Нет такого пункта.\n";
+        return;
+    }
+    actions[static_cast<std::size_t>(c - 1)]();
+}
+
+void ConsoleUI::usersMenu() {
+    while (true) {
+        const int c = choose("УЧЁТНЫЕ ЗАПИСИ", { "Список пользователей", "Создать аккаунт сотрудника (админ / звукорежиссёр)" });
+        if (c == 0) return;
+        guarded([&] {
+            auth_.require(Permission::ManageUsers);
+            switch (c) {
+            case 1:
+                studio_.users().print(std::cout);
+                break;
+            case 2: {
+                const int r = util::readInt(std::cin, "Роль (1-Администратор, 2-Звукорежиссёр)");
+                if (r != 1 && r != 2) throw ValidationException("роль должна быть 1 или 2");
+                const Role role = (r == 1) ? Role::ADMIN : Role::ENGINEER;
+                int linkedId = 0;
+                if (role == Role::ENGINEER) {
+                    linkedId = util::readInt(std::cin, "ID существующего звукорежиссёра");
+                }
+                const std::string login = util::readLine(std::cin, "Логин");
+                const std::string password = util::readLine(std::cin, "Пароль");
+                const int id = auth_.createStaffAccount(login, password, role, linkedId);
+                std::cout << "Создана учётная запись #" << id << ".\n";
+                break;
+            }
+            default:
+                std::cout << "Нет такого пункта.\n";
+            }
+            });
+    }
+}
+
+void ConsoleUI::accountMenu() {
+    guarded([&] {
+        const std::string oldPass = util::readLine(std::cin, "Текущий пароль");
+        const std::string newPass = util::readLine(std::cin, "Новый пароль");
+        std::cout << "Надёжность пароля: " << PasswordPolicy::strengthScore(newPass) << "/4\n";
+        const std::string confirm = util::readLine(std::cin, "Подтверждение нового пароля");
+        auth_.changePassword(oldPass, newPass, confirm);
+        std::cout << "Пароль успешно изменён.\n";
+        });
 }
 
 void ConsoleUI::clientsMenu() {
     while (true) {
-        const int c = choose("КЛИЕНТЫ", {"Список", "Добавить", "Изменить скидку", "Удалить", "Поиск (имя/группа, диапазон скидки)"});
+        const int c = choose("КЛИЕНТЫ", { "Список", "Добавить", "Изменить скидку", "Удалить", "Поиск (имя/группа, диапазон скидки)" });
         if (c == 0) return;
         guarded([&] {
+            auth_.require(Permission::ManageClients);
             switch (c) {
-                case 1: studio_.clients().print(std::cout); break;
-                case 2: {
-                    Client cl;
-                    std::cin >> cl;  
-                    std::cout << "Добавлен клиент с ID " << studio_.registerClient(std::move(cl)) << ".\n";
-                    break;
-                }
-                case 3: {
-                    const int id = util::readInt(std::cin, "ID клиента");
-                    studio_.setClientDiscount(id, util::readDouble(std::cin, "Новая скидка, %"));
-                    break;
-                }
-                case 4: studio_.removeClient(util::readInt(std::cin, "ID клиента")); break;
-                case 5: {
-                    const std::string sub = util::readLine(std::cin, "Часть имени/группы (пусто - любой)");
-                    const double mn = util::readDouble(std::cin, "Скидка от, %");
-                    const double mx = util::readDouble(std::cin, "Скидка до, %");
-                    const auto found = studio_.findClients(sub, mn, mx);
-                    for (const Client* p : found) std::cout << *p << '\n';
-                    std::cout << "Найдено: " << found.size() << '\n';
-                    break;
-                }
-                default: std::cout << "Нет такого пункта.\n";
+            case 1: studio_.clients().print(std::cout); break;
+            case 2: {
+                Client cl;
+                std::cin >> cl;
+                std::cout << "Добавлен клиент с ID " << studio_.registerClient(std::move(cl)) << ".\n";
+                break;
             }
-        });
+            case 3: {
+                const int id = util::readInt(std::cin, "ID клиента");
+                studio_.setClientDiscount(id, util::readDouble(std::cin, "Новая скидка, %"));
+                break;
+            }
+            case 4: studio_.removeClient(util::readInt(std::cin, "ID клиента")); break;
+            case 5: {
+                const std::string sub = util::readLine(std::cin, "Часть имени/группы (пусто - любой)");
+                const double mn = util::readDouble(std::cin, "Скидка от, %");
+                const double mx = util::readDouble(std::cin, "Скидка до, %");
+                const auto found = studio_.findClients(sub, mn, mx);
+                for (const Client* p : found) std::cout << *p << '\n';
+                std::cout << "Найдено: " << found.size() << '\n';
+                break;
+            }
+            default: std::cout << "Нет такого пункта.\n";
+            }
+            });
     }
 }
 
 void ConsoleUI::staffMenu() {
     while (true) {
-        const int c = choose("ПЕРСОНАЛ", {"Все участники (полиморфный вывод)", "Добавить звукорежиссёра", "Добавить продюсера",
-                                          "Удалить звукорежиссёра", "Удалить продюсера"});
+        const int c = choose("ПЕРСОНАЛ", { "Все участники (полиморфный вывод)", "Добавить звукорежиссёра", "Добавить продюсера",
+                                          "Удалить звукорежиссёра", "Удалить продюсера" });
         if (c == 0) return;
         guarded([&] {
+            auth_.require(Permission::ManageStaff);
             switch (c) {
-                case 1:
-                    for (const Person* p : studio_.allPeople())
-                        std::cout << *p << (p->hourlyCost() > 0 ? "" : "  (почасовой оплаты нет)") << '\n';
-                    break;
-                case 2: {
-                    SoundEngineer e;
-                    std::cin >> e;
-                    std::cout << "Добавлен звукорежиссёр с ID " << studio_.registerEngineer(std::move(e)) << ".\n";
-                    break;
-                }
-                case 3: {
-                    Producer p;
-                    std::cin >> p;
-                    std::cout << "Добавлен продюсер с ID " << studio_.registerProducer(std::move(p)) << ".\n";
-                    break;
-                }
-                case 4: studio_.removeEngineer(util::readInt(std::cin, "ID звукорежиссёра")); break;
-                case 5: studio_.removeProducer(util::readInt(std::cin, "ID продюсера")); break;
-                default: std::cout << "Нет такого пункта.\n";
+            case 1:
+                for (const Person* p : studio_.allPeople())
+                    std::cout << *p << (p->hourlyCost() > 0 ? "" : "  (почасовой оплаты нет)") << '\n';
+                break;
+            case 2: {
+                SoundEngineer e;
+                std::cin >> e;
+                std::cout << "Добавлен звукорежиссёр с ID " << studio_.registerEngineer(std::move(e)) << ".\n";
+                break;
             }
-        });
+            case 3: {
+                Producer p;
+                std::cin >> p;
+                std::cout << "Добавлен продюсер с ID " << studio_.registerProducer(std::move(p)) << ".\n";
+                break;
+            }
+            case 4: studio_.removeEngineer(util::readInt(std::cin, "ID звукорежиссёра")); break;
+            case 5: studio_.removeProducer(util::readInt(std::cin, "ID продюсера")); break;
+            default: std::cout << "Нет такого пункта.\n";
+            }
+            });
     }
 }
 
 void ConsoleUI::roomsMenu() {
+    const User* user = auth_.currentUser();
+    if (!user) return;
+    const Role role = user->getRole();
+
     while (true) {
-        const int c = choose("ЗАЛЫ И ОБОРУДОВАНИЕ", {"Список залов", "Добавить зал", "Список оборудования", "Добавить оборудование",
-                                                     "Установить оборудование в зал", "Снять оборудование из зала",
-                                                     "Отметить неисправным", "Отметить исправным", "Удалить оборудование"});
+        std::vector<std::string> items;
+        std::vector<int> codes;
+
+        if (can(role, Permission::ManageRooms)) {
+            items.push_back("Список залов"); codes.push_back(1);
+            items.push_back("Добавить зал"); codes.push_back(2);
+        }
+        if (can(role, Permission::ManageEquipment) || can(role, Permission::ReportEquipmentState)) {
+            items.push_back("Список оборудования"); codes.push_back(3);
+        }
+        if (can(role, Permission::ManageEquipment)) {
+            items.push_back("Добавить оборудование"); codes.push_back(4);
+            items.push_back("Установить оборудование в зал"); codes.push_back(5);
+            items.push_back("Снять оборудование из зала"); codes.push_back(6);
+        }
+        if (can(role, Permission::ReportEquipmentState)) {
+            items.push_back("Отметить неисправным"); codes.push_back(7);
+            items.push_back("Отметить исправным"); codes.push_back(8);
+        }
+        if (can(role, Permission::ManageEquipment)) {
+            items.push_back("Удалить оборудование"); codes.push_back(9);
+        }
+
+        const int c = choose("ЗАЛЫ И ОБОРУДОВАНИЕ", items);
         if (c == 0) return;
+        if (c < 1 || static_cast<std::size_t>(c) > codes.size()) {
+            std::cout << "Нет такого пункта.\n";
+            continue;
+        }
+        const int code = codes[static_cast<std::size_t>(c - 1)];
         guarded([&] {
-            switch (c) {
-                case 1: studio_.rooms().print(std::cout); break;
-                case 2: {
-                    StudioRoom r;
-                    std::cin >> r;
-                    std::cout << "Добавлен зал с ID " << studio_.registerRoom(std::move(r)) << ".\n";
-                    break;
-                }
-                case 3: studio_.equipment().print(std::cout); break;
-                case 4: {
-                    Equipment e;
-                    std::cin >> e;
-                    std::cout << "Добавлено оборудование с ID " << studio_.registerEquipment(std::move(e)) << ".\n";
-                    break;
-                }
-                case 5: {
-                    const int room = util::readInt(std::cin, "ID зала");
-                    studio_.installEquipment(room, util::readInt(std::cin, "ID оборудования"));
-                    break;
-                }
-                case 6: {
-                    const int room = util::readInt(std::cin, "ID зала");
-                    studio_.uninstallEquipment(room, util::readInt(std::cin, "ID оборудования"));
-                    break;
-                }
-                case 7: studio_.reportBroken(util::readInt(std::cin, "ID оборудования")); break;
-                case 8: studio_.repairEquipment(util::readInt(std::cin, "ID оборудования")); break;
-                case 9: studio_.removeEquipment(util::readInt(std::cin, "ID оборудования")); break;
-                default: std::cout << "Нет такого пункта.\n";
+            switch (code) {
+            case 1:
+                auth_.require(Permission::ManageRooms);
+                studio_.rooms().print(std::cout);
+                break;
+            case 2: {
+                auth_.require(Permission::ManageRooms);
+                StudioRoom r;
+                std::cin >> r;
+                std::cout << "Добавлен зал с ID " << studio_.registerRoom(std::move(r)) << ".\n";
+                break;
             }
-        });
+            case 3:
+                auth_.require(Permission::ReportEquipmentState);
+                studio_.equipment().print(std::cout);
+                break;
+            case 4: {
+                auth_.require(Permission::ManageEquipment);
+                Equipment e;
+                std::cin >> e;
+                std::cout << "Добавлено оборудование с ID " << studio_.registerEquipment(std::move(e)) << ".\n";
+                break;
+            }
+            case 5: {
+                auth_.require(Permission::ManageEquipment);
+                const int room = util::readInt(std::cin, "ID зала");
+                studio_.installEquipment(room, util::readInt(std::cin, "ID оборудования"));
+                break;
+            }
+            case 6: {
+                auth_.require(Permission::ManageEquipment);
+                const int room = util::readInt(std::cin, "ID зала");
+                studio_.uninstallEquipment(room, util::readInt(std::cin, "ID оборудования"));
+                break;
+            }
+            case 7:
+                auth_.require(Permission::ReportEquipmentState);
+                studio_.reportBroken(util::readInt(std::cin, "ID оборудования"));
+                break;
+            case 8:
+                auth_.require(Permission::ReportEquipmentState);
+                studio_.repairEquipment(util::readInt(std::cin, "ID оборудования"));
+                break;
+            case 9:
+                auth_.require(Permission::ManageEquipment);
+                studio_.removeEquipment(util::readInt(std::cin, "ID оборудования"));
+                break;
+            }
+            });
     }
 }
 
 void ConsoleUI::projectsMenu() {
+    const User* user = auth_.currentUser();
+    if (!user) return;
+    const Role role = user->getRole();
+
     while (true) {
-        const int c = choose("ПРОЕКТЫ", {"Список", "Создать проект", "Перевести на следующий этап", "Удалить"});
+        std::vector<std::string> items;
+        std::vector<int> codes;
+
+        if (role == Role::CLIENT) {
+            items.push_back("Мои проекты"); codes.push_back(10);
+        }
+        else {
+            items.push_back("Список"); codes.push_back(1);
+        }
+        if (role == Role::ADMIN) {
+            items.push_back("Создать проект"); codes.push_back(2);
+        }
+        if (can(role, Permission::ManageProjects)) {
+            items.push_back("Перевести на следующий этап"); codes.push_back(3);
+        }
+        if (role == Role::ADMIN) {
+            items.push_back("Удалить"); codes.push_back(4);
+        }
+
+        const int c = choose("ПРОЕКТЫ", items);
         if (c == 0) return;
+        if (c < 1 || static_cast<std::size_t>(c) > codes.size()) {
+            std::cout << "Нет такого пункта.\n";
+            continue;
+        }
+        const int code = codes[static_cast<std::size_t>(c - 1)];
         guarded([&] {
-            switch (c) {
-                case 1: studio_.projects().print(std::cout); break;
-                case 2: {
-                    Project p;
-                    std::cin >> p;
-                    std::cout << "Создан проект с ID " << studio_.createProject(std::move(p)) << ".\n";
-                    break;
-                }
-                case 3: {
-                    const int id = util::readInt(std::cin, "ID проекта");
-                    const auto next = static_cast<int>(studio_.projects().get(id).getStatus()) + 1;
-                    if (next > static_cast<int>(ProjectStatus::MASTERED)) throw ConstraintViolationException("проект уже завершён");
-                    studio_.advanceProject(id, static_cast<ProjectStatus>(next));
-                    std::cout << "Проект переведён на этап «" << statusLabel(static_cast<ProjectStatus>(next)) << "».\n";
-                    break;
-                }
-                case 4: studio_.removeProject(util::readInt(std::cin, "ID проекта")); break;
-                default: std::cout << "Нет такого пункта.\n";
+            switch (code) {
+            case 10: {
+                auth_.require(Permission::ViewOwnProjects);
+                const int cid = user->getLinkedPersonId();
+                const auto own = studio_.projects().findAll([cid](const Project& p) { return p.getClientId() == cid; });
+                if (own.empty()) std::cout << "(у вас пока нет проектов)\n";
+                for (const Project* p : own) std::cout << *p << '\n';
+                break;
             }
-        });
+            case 1:
+                auth_.require(Permission::ManageProjects);
+                studio_.projects().print(std::cout);
+                break;
+            case 2: {
+                auth_.require(Permission::ManageProjects);
+                if (role != Role::ADMIN) throw PermissionDeniedException("создание проекта");
+                Project p;
+                std::cin >> p;
+                std::cout << "Создан проект с ID " << studio_.createProject(std::move(p)) << ".\n";
+                break;
+            }
+            case 3: {
+                auth_.require(Permission::ManageProjects);
+                const int id = util::readInt(std::cin, "ID проекта");
+                const auto next = static_cast<int>(studio_.projects().get(id).getStatus()) + 1;
+                if (next > static_cast<int>(ProjectStatus::MASTERED)) throw ConstraintViolationException("проект уже завершён");
+                studio_.advanceProject(id, static_cast<ProjectStatus>(next));
+                std::cout << "Проект переведён на этап «" << statusLabel(static_cast<ProjectStatus>(next)) << "».\n";
+                break;
+            }
+            case 4:
+                auth_.require(Permission::ManageProjects);
+                if (role != Role::ADMIN) throw PermissionDeniedException("удаление проекта");
+                studio_.removeProject(util::readInt(std::cin, "ID проекта"));
+                break;
+            }
+            });
     }
 }
 
 void ConsoleUI::createSession() {
+    auth_.require(Permission::PlanSessions);
     const int t = util::readInt(std::cin, "Тип (1-запись, 2-сведение, 3-мастеринг, 4-репетиция)");
     if (t < 1 || t > 4) throw ValidationException("тип сессии должен быть от 1 до 4");
     const auto type = static_cast<SessionType>(t - 1);
@@ -226,151 +529,208 @@ void ConsoleUI::createSession() {
     d.start = askDateTime("Начало");
     d.durationHours = util::readDouble(std::cin, "Длительность, ч (0.5-12)");
     d.rentedEquipmentIds = util::parseIntList(util::readLine(std::cin, "ID арендуемого оборудования через запятую (пусто - нет)"));
-    static const char* labels[] = {"Число треков", "Число стемов", "Число форматов выдачи", "Число музыкантов"};
+    static const char* labels[] = { "Число треков", "Число стемов", "Число форматов выдачи", "Число музыкантов" };
     const int param = util::readInt(std::cin, labels[t - 1]);
 
     const int id = studio_.planSession(type, std::move(d), param);
     std::cout << "Сессия #" << id << " запланирована. Предварительная стоимость: "
-              << util::formatMoney(studio_.calculateSessionCost(id)) << ".\nДля резервирования времени подтвердите её.\n";
+        << util::formatMoney(studio_.calculateSessionCost(id)) << ".\nДля резервирования времени подтвердите её.\n";
 }
 
 void ConsoleUI::sessionsMenu() {
+    const User* user = auth_.currentUser();
+    if (!user) return;
+    const Role role = user->getRole();
+
     while (true) {
-        const int c = choose("СЕССИИ", {"Список (по времени)", "Запланировать сессию", "Подтвердить сессию", "Отменить сессию",
-                                        "Рассчитать стоимость", "Найти свободное окно"});
+        std::vector<std::string> items;
+        std::vector<int> codes;
+
+        if (can(role, Permission::ViewAllSchedule)) {
+            items.push_back("Список (все по времени)"); codes.push_back(1);
+        }
+        if (can(role, Permission::ViewOwnSchedule)) {
+            items.push_back("Мои сессии"); codes.push_back(7);
+        }
+        if (can(role, Permission::PlanSessions)) {
+            items.push_back("Запланировать сессию"); codes.push_back(2);
+        }
+        if (can(role, Permission::ConfirmSessions)) {
+            items.push_back("Подтвердить сессию"); codes.push_back(3);
+            items.push_back("Отменить сессию"); codes.push_back(4);
+            items.push_back("Рассчитать стоимость"); codes.push_back(5);
+            items.push_back("Найти свободное окно"); codes.push_back(6);
+        }
+
+        const int c = choose("СЕССИИ", items);
         if (c == 0) return;
+        if (c < 1 || static_cast<std::size_t>(c) > codes.size()) {
+            std::cout << "Нет такого пункта.\n";
+            continue;
+        }
+        const int code = codes[static_cast<std::size_t>(c - 1)];
         guarded([&] {
-            switch (c) {
-                case 1:
-                    for (const Session* s : studio_.sessionsSortedByStart()) std::cout << *s << '\n';
-                    if (studio_.sessions().empty()) std::cout << "(сессий нет)\n";
-                    break;
-                case 2: createSession(); break;
-                case 3: {
-                    const int id = util::readInt(std::cin, "ID сессии");
-                    studio_.confirmSession(id);
-                    std::cout << "Сессия подтверждена.\n";
-                    break;
+            switch (code) {
+            case 1:
+                auth_.require(Permission::ViewAllSchedule);
+                for (const Session* s : studio_.sessionsSortedByStart()) std::cout << *s << '\n';
+                if (studio_.sessions().empty()) std::cout << "(сессий нет)\n";
+                break;
+            case 7: {
+                auth_.require(Permission::ViewOwnSchedule);
+                const int pid = user->getLinkedPersonId();
+                bool any = false;
+                for (const Session* s : studio_.sessionsSortedByStart()) {
+                    const bool mine = (role == Role::CLIENT && s->clientId() == pid) ||
+                        (role == Role::ENGINEER && s->engineerId() == pid) ||
+                        (role == Role::ADMIN);
+                    if (mine) {
+                        std::cout << *s << '\n';
+                        any = true;
+                    }
                 }
-                case 4: studio_.cancelSession(util::readInt(std::cin, "ID сессии")); break;
-                case 5: {
-                    const int id = util::readInt(std::cin, "ID сессии");
-                    std::cout << "Стоимость: " << util::formatMoney(studio_.calculateSessionCost(id)) << '\n';
-                    break;
-                }
-                case 6: {
-                    const int room = util::readInt(std::cin, "ID зала");
-                    const int eng = util::readInt(std::cin, "ID звукорежиссёра");
-                    const DateTime day = DateTime::parse(util::readLine(std::cin, "День (ГГГГ-ММ-ДД)"));
-                    const double h = util::readDouble(std::cin, "Длительность, ч");
-                    if (auto slot = studio_.findFreeSlot(room, eng, day, h)) std::cout << "Ближайшее свободное время: " << *slot << '\n';
-                    else std::cout << "В этот день свободных окон нет.\n";
-                    break;
-                }
-                default: std::cout << "Нет такого пункта.\n";
+                if (!any) std::cout << "(сессий нет)\n";
+                break;
             }
-        });
+            case 2:
+                createSession();
+                break;
+            case 3: {
+                auth_.require(Permission::ConfirmSessions);
+                const int id = util::readInt(std::cin, "ID сессии");
+                studio_.confirmSession(id);
+                std::cout << "Сессия подтверждена.\n";
+                break;
+            }
+            case 4:
+                auth_.require(Permission::ConfirmSessions);
+                studio_.cancelSession(util::readInt(std::cin, "ID сессии"));
+                break;
+            case 5: {
+                auth_.require(Permission::ConfirmSessions);
+                const int id = util::readInt(std::cin, "ID сессии");
+                std::cout << "Стоимость: " << util::formatMoney(studio_.calculateSessionCost(id)) << '\n';
+                break;
+            }
+            case 6: {
+                auth_.require(Permission::ConfirmSessions);
+                const int room = util::readInt(std::cin, "ID зала");
+                const int eng = util::readInt(std::cin, "ID звукорежиссёра");
+                const DateTime day = DateTime::parse(util::readLine(std::cin, "День (ГГГГ-ММ-ДД)"));
+                const double h = util::readDouble(std::cin, "Длительность, ч");
+                if (auto slot = studio_.findFreeSlot(room, eng, day, h)) std::cout << "Ближайшее свободное время: " << *slot << '\n';
+                else std::cout << "В этот день свободных окон нет.\n";
+                break;
+            }
+            }
+            });
     }
 }
 
 void ConsoleUI::invoicesMenu() {
     while (true) {
-        const int c = choose("СЧЕТА", {"Список", "Выставить счёт по сессии", "Принять оплату", "Показать квитанцию"});
+        const int c = choose("СЧЕТА", { "Список", "Выставить счёт по сессии", "Принять оплату", "Показать квитанцию" });
         if (c == 0) return;
         guarded([&] {
+            auth_.require(Permission::ManageInvoices);
             switch (c) {
-                case 1: studio_.invoices().print(std::cout); break;
-                case 2: {
-                    const int id = studio_.issueInvoice(util::readInt(std::cin, "ID подтверждённой сессии"));
-                    std::cout << "Выставлен счёт #" << id << ".\n";
-                    break;
-                }
-                case 3: {
-                    const int id = util::readInt(std::cin, "ID счёта");
-                    studio_.payInvoice(id, askDateTime("Дата и время оплаты"));
-                    std::cout << studio_.invoices().get(id).getReceiptDetails();
-                    break;
-                }
-                case 4: std::cout << studio_.invoices().get(util::readInt(std::cin, "ID счёта")).getReceiptDetails(); break;
-                default: std::cout << "Нет такого пункта.\n";
+            case 1: studio_.invoices().print(std::cout); break;
+            case 2: {
+                const int id = studio_.issueInvoice(util::readInt(std::cin, "ID подтверждённой сессии"));
+                std::cout << "Выставлен счёт #" << id << ".\n";
+                break;
             }
-        });
+            case 3: {
+                const int id = util::readInt(std::cin, "ID счёта");
+                studio_.payInvoice(id, askDateTime("Дата и время оплаты"));
+                std::cout << studio_.invoices().get(id).getReceiptDetails();
+                break;
+            }
+            case 4: std::cout << studio_.invoices().get(util::readInt(std::cin, "ID счёта")).getReceiptDetails(); break;
+            default: std::cout << "Нет такого пункта.\n";
+            }
+            });
     }
 }
 
 void ConsoleUI::printStatistics() const {
     const StudioStats st = studio_.statistics();
     std::cout << "Клиентов: " << st.clients << ", звукорежиссёров: " << st.engineers << ", залов: " << st.rooms
-              << ", оборудования: " << st.equipment << ", проектов: " << st.projects << '\n'
-              << "Сессий: " << st.sessionsTotal << " (подтверждено " << st.sessionsConfirmed << ", отменено " << st.sessionsCancelled << ")\n"
-              << "Оплачено: " << util::formatMoney(st.revenuePaid) << ", ожидает оплаты: " << util::formatMoney(st.revenueUnpaid) << '\n';
+        << ", оборудования: " << st.equipment << ", проектов: " << st.projects << '\n'
+        << "Сессий: " << st.sessionsTotal << " (подтверждено " << st.sessionsConfirmed << ", отменено " << st.sessionsCancelled << ")\n"
+        << "Оплачено: " << util::formatMoney(st.revenuePaid) << ", ожидает оплаты: " << util::formatMoney(st.revenueUnpaid) << '\n';
     if (st.maxInvoice) {
         std::cout << "Максимальный счёт: #" << st.maxInvoice->getId() << " (" << util::formatMoney(st.maxInvoice->getAmount()) << "), минимальный: #"
-                  << st.minInvoice->getId() << " (" << util::formatMoney(st.minInvoice->getAmount()) << "), средний: "
-                  << util::formatMoney(st.averageInvoice) << '\n';
+            << st.minInvoice->getId() << " (" << util::formatMoney(st.minInvoice->getAmount()) << "), средний: "
+            << util::formatMoney(st.averageInvoice) << '\n';
     }
     if (const Client* top = studio_.topClient()) std::cout << "Клиент с наибольшей выручкой: " << top->getName() << '\n';
 }
 
 void ConsoleUI::reportsMenu() {
     while (true) {
-        const int c = choose("ОТЧЁТЫ", {"Общая статистика", "Сессии по типам", "Загрузка звукорежиссёров (часы)", "Оборудование по типам",
-                                        "Неисправное оборудование", "Жанры проектов", "Последние события", "Сформировать текстовый отчёт в файл"});
+        const int c = choose("ОТЧЁТЫ", { "Общая статистика", "Сессии по типам", "Загрузка звукорежиссёров (часы)", "Оборудование по типам",
+                                        "Неисправное оборудование", "Жанры проектов", "Последние события", "Сформировать текстовый отчёт в файл" });
         if (c == 0) return;
         guarded([&] {
+            auth_.require(Permission::ViewReports);
             switch (c) {
-                case 1: printStatistics(); break;
-                case 2:
-                    for (const auto& [name, n] : studio_.sessionCountByType()) std::cout << name << ": " << n << '\n';
-                    break;
-                case 3:
-                    for (const auto& [id, h] : studio_.engineerHours()) {
-                        const auto* e = studio_.engineers().find(id);
-                        std::cout << (e ? e->getName() : "#" + std::to_string(id)) << ": " << h << " ч\n";
-                    }
-                    break;
-                case 4:
-                    for (const auto& [type, list] : studio_.equipmentByType()) {
-                        std::cout << typeLabel(type) << " (" << list.size() << "):\n";
-                        for (const Equipment* e : list) std::cout << "  " << *e << '\n';
-                    }
-                    break;
-                case 5: {
-                    const auto broken = studio_.brokenEquipment();
-                    for (const Equipment* e : broken) std::cout << *e << '\n';
-                    if (broken.empty()) std::cout << "Неисправного оборудования нет.\n";
-                    break;
+            case 1: printStatistics(); break;
+            case 2:
+                for (const auto& [name, n] : studio_.sessionCountByType()) std::cout << name << ": " << n << '\n';
+                break;
+            case 3:
+                for (const auto& [id, h] : studio_.engineerHours()) {
+                    const auto* e = studio_.engineers().find(id);
+                    std::cout << (e ? e->getName() : "#" + std::to_string(id)) << ": " << h << " ч\n";
                 }
-                case 6:
-                    for (const auto& g : studio_.projectGenres()) std::cout << g << '\n';
-                    break;
-                case 7:
-                    for (const auto& msg : studio_.recentActivity()) std::cout << "- " << msg << '\n';
-                    break;
-                case 8:
-                    Storage::writeReport(studio_, reportFile_);
-                    std::cout << "Отчёт записан в " << reportFile_ << ".\n";
-                    break;
-                default: std::cout << "Нет такого пункта.\n";
+                break;
+            case 4:
+                for (const auto& [type, list] : studio_.equipmentByType()) {
+                    std::cout << typeLabel(type) << " (" << list.size() << "):\n";
+                    for (const Equipment* e : list) std::cout << "  " << *e << '\n';
+                }
+                break;
+            case 5: {
+                const auto broken = studio_.brokenEquipment();
+                for (const Equipment* e : broken) std::cout << *e << '\n';
+                if (broken.empty()) std::cout << "Неисправного оборудования нет.\n";
+                break;
             }
-        });
+            case 6:
+                for (const auto& g : studio_.projectGenres()) std::cout << g << '\n';
+                break;
+            case 7:
+                for (const auto& msg : studio_.recentActivity()) std::cout << "- " << msg << '\n';
+                break;
+            case 8:
+                Storage::writeReport(studio_, reportFile_);
+                std::cout << "Отчёт записан в " << reportFile_ << ".\n";
+                break;
+            default: std::cout << "Нет такого пункта.\n";
+            }
+            });
     }
 }
 
 void ConsoleUI::fileMenu() {
     while (true) {
-        const int c = choose("ФАЙЛЫ", {"Сохранить данные", "Загрузить данные"});
+        const int c = choose("ФАЙЛЫ", { "Сохранить данные", "Загрузить данные" });
         if (c == 0) return;
         guarded([&] {
+            auth_.require(Permission::ManageUsers);
             if (c == 1) {
                 Storage::save(studio_, dataFile_);
                 std::cout << "Сохранено в " << dataFile_ << ".\n";
-            } else if (c == 2) {
+            }
+            else if (c == 2) {
                 Storage::load(studio_, dataFile_);
-                std::cout << "Данные загружены из " << dataFile_ << ".\n";
-            } else {
+                auth_.logout();
+                std::cout << "Данные загружены из " << dataFile_ << ". Выполните вход заново.\n";
+            }
+            else {
                 std::cout << "Нет такого пункта.\n";
             }
-        });
+            });
     }
 }

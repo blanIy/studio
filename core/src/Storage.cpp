@@ -1,4 +1,4 @@
-#include "Storage.h"
+﻿#include "Storage.h"
 
 #include <chrono>
 #include <ctime>
@@ -11,31 +11,32 @@
 
 namespace {
 
-constexpr const char* kHeader = "STUDIO_DB";
-constexpr const char* kVersion = "1";
+    constexpr const char* kHeader = "STUDIO_DB";
+    constexpr const char* kVersion = "1";
 
-std::string now() {
-    const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-    std::ostringstream o;
-    o << std::put_time(std::localtime(&t), "%Y-%m-%d %H:%M:%S");
-    return o.str();
+    std::string now() {
+        const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        std::ostringstream o;
+        o << std::put_time(std::localtime(&t), "%Y-%m-%d %H:%M:%S");
+        return o.str();
+    }
+
+    void parseRecord(Studio& s, const std::vector<std::string>& f) {
+        const std::string& tag = f[0];
+        const std::vector<std::string> rest(f.begin() + 1, f.end());
+        if (tag == "CLIENT") s.restore(Client::fromFields(rest));
+        else if (tag == "ENGINEER") s.restore(SoundEngineer::fromFields(rest));
+        else if (tag == "USER") s.restore(User::fromFields(rest));
+        else if (tag == "PRODUCER") s.restore(Producer::fromFields(rest));
+        else if (tag == "EQUIP") s.restore(Equipment::fromFields(rest));
+        else if (tag == "ROOM") s.restore(StudioRoom::fromFields(rest));
+        else if (tag == "PROJECT") s.restore(Project::fromFields(rest));
+        else if (tag == "SESSION") s.restore(sessionFromFields(rest));
+        else if (tag == "INVOICE") s.restore(Invoice::fromFields(rest));
+        else throw ValidationException("неизвестный тип записи «" + tag + "»");
+    }
+
 }
-
-void parseRecord(Studio& s, const std::vector<std::string>& f) {
-    const std::string& tag = f[0];
-    const std::vector<std::string> rest(f.begin() + 1, f.end());
-    if (tag == "CLIENT") s.restore(Client::fromFields(rest));
-    else if (tag == "ENGINEER") s.restore(SoundEngineer::fromFields(rest));
-    else if (tag == "PRODUCER") s.restore(Producer::fromFields(rest));
-    else if (tag == "EQUIP") s.restore(Equipment::fromFields(rest));
-    else if (tag == "ROOM") s.restore(StudioRoom::fromFields(rest));
-    else if (tag == "PROJECT") s.restore(Project::fromFields(rest));
-    else if (tag == "SESSION") s.restore(sessionFromFields(rest));
-    else if (tag == "INVOICE") s.restore(Invoice::fromFields(rest));
-    else throw ValidationException("неизвестный тип записи «" + tag + "»");
-}
-
-}  
 
 void Storage::save(const Studio& studio, const std::string& path) {
     const std::string tmpPath = path + ".tmp";
@@ -45,6 +46,7 @@ void Storage::save(const Studio& studio, const std::string& path) {
         out << kHeader << '|' << kVersion << '\n';
         for (const auto& x : studio.clients()) out << x.toRecord() << '\n';
         for (const auto& x : studio.engineers()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.users()) out << x.toRecord() << '\n';
         for (const auto& x : studio.producers()) out << x.toRecord() << '\n';
         for (const auto& x : studio.equipment()) out << x.toRecord() << '\n';
         for (const auto& x : studio.rooms()) out << x.toRecord() << '\n';
@@ -56,7 +58,7 @@ void Storage::save(const Studio& studio, const std::string& path) {
     }
     std::error_code ec;
     std::filesystem::rename(tmpPath, path, ec);
-    if (ec) {  
+    if (ec) {
         std::filesystem::remove(path, ec);
         std::filesystem::rename(tmpPath, path, ec);
         if (ec) throw FileException("не удалось заменить файл " + path + ": " + ec.message());
@@ -67,7 +69,7 @@ void Storage::load(Studio& studio, const std::string& path) {
     std::ifstream in(path);
     if (!in) throw FileException("не удалось открыть файл для чтения: " + path);
 
-    Studio fresh; 
+    Studio fresh;
     std::string line;
     std::size_t lineNo = 0;
     bool headerSeen = false;
@@ -80,18 +82,23 @@ void Storage::load(Studio& studio, const std::string& path) {
                 if (fields.size() != 2 || fields[0] != kHeader || fields[1] != kVersion)
                     throw ValidationException("неверный заголовок файла");
                 headerSeen = true;
-            } else {
+            }
+            else {
                 parseRecord(fresh, fields);
             }
-        } catch (const DataCorruptionException&) {
+        }
+        catch (const DataCorruptionException&) {
             throw;
-        } catch (const StudioException& e) {
+        }
+        catch (const StudioException& e) {
             throw DataCorruptionException("строка " + std::to_string(lineNo) + ": " + e.what());
         }
     }
     if (in.bad()) throw FileException("ошибка чтения файла: " + path);
     if (!headerSeen) throw DataCorruptionException("файл пуст или не содержит заголовка");
+    auto logger = studio.logger();  // сохраняем журнал: перенос Studio его сбросил бы
     studio = std::move(fresh);
+    studio.setLogger(std::move(logger));
 }
 
 void Storage::appendLog(const std::string& path, const std::string& message) {

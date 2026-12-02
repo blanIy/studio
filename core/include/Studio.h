@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <deque>
 #include <functional>
 #include <map>
@@ -16,6 +16,7 @@
 #include "Repository.h"
 #include "Session.h"
 #include "StudioRoom.h"
+#include "User.h"
 
 struct StudioStats {
     std::size_t clients = 0, engineers = 0, rooms = 0, equipment = 0, projects = 0;
@@ -25,23 +26,21 @@ struct StudioStats {
     const Invoice* minInvoice = nullptr;
 };
 
-// Фасад предметной области: вся бизнес-логика находится здесь, а не в обработчиках интерфейса.
 class Studio {
 public:
-    static constexpr int kOpenHour = 8;    // студия работает с 08:00
-    static constexpr int kCloseHour = 24;  // до 24:00
+    static constexpr int kOpenHour = 8;
+    static constexpr int kCloseHour = 24;
 
     Studio();
 
-    // --- Регистрация (id назначается автоматически) ---
     int registerClient(Client c);
     int registerEngineer(SoundEngineer e);
     int registerProducer(Producer p);
     int registerEquipment(Equipment e);
     int registerRoom(StudioRoom r);
     int createProject(Project p);
+    int registerUser(User u);
 
-    // --- Изменение и удаление (с контролем связей) ---
     void setClientDiscount(int clientId, double percent);
     void removeClient(int id);
     void removeEngineer(int id);
@@ -54,17 +53,14 @@ public:
     void repairEquipment(int equipmentId);
     void advanceProject(int projectId, ProjectStatus next);
 
-    // --- Сессии и финансы ---
     int planSession(SessionType type, SessionData data, int param);
-    void confirmSession(int sessionId);   // проверка расписания и оборудования
+    void confirmSession(int sessionId);
     void cancelSession(int sessionId);
     double calculateSessionCost(int sessionId) const;
     int issueInvoice(int sessionId);
     void payInvoice(int invoiceId, const DateTime& when);
-    // Собственный алгоритм: первое свободное окно в зале и у инженера в указанный день.
     std::optional<DateTime> findFreeSlot(int roomId, int engineerId, const DateTime& day, double hours) const;
 
-    // --- Доступ только для чтения ---
     const Repository<Client>& clients() const { return clients_; }
     const Repository<SoundEngineer>& engineers() const { return engineers_; }
     const Repository<Producer>& producers() const { return producers_; }
@@ -73,9 +69,10 @@ public:
     const Repository<Project>& projects() const { return projects_; }
     const Repository<std::unique_ptr<Session>>& sessions() const { return sessions_; }
     const Repository<Invoice>& invoices() const { return invoices_; }
+    const Repository<User>& users() const { return users_; }
+    Repository<User>& usersMutable() { return users_; }
 
-    // --- Выборки и статистика (STL) ---
-    std::vector<const Person*> allPeople() const;  // полиморфная коллекция
+    std::vector<const Person*> allPeople() const;
     std::vector<const Client*> findClients(const std::string& nameSubstr, double minDiscount, double maxDiscount) const;
     std::vector<const Session*> sessionsSortedByStart() const;
     std::vector<const Equipment*> brokenEquipment() const;
@@ -89,8 +86,8 @@ public:
     const std::deque<std::string>& recentActivity() const { return activity_; }
 
     void setLogger(std::function<void(const std::string&)> logger) { logger_ = std::move(logger); }
+    const std::function<void(const std::string&)>& logger() const { return logger_; }
 
-    // --- Восстановление из файла (с проверкой связей) ---
     void restore(Client c);
     void restore(SoundEngineer e);
     void restore(Producer p);
@@ -99,13 +96,15 @@ public:
     void restore(Project p);
     void restore(std::unique_ptr<Session> s);
     void restore(Invoice i);
+    void restore(User u);
 
 private:
+    void validateUserRefsAndLogin(const User& u) const;
     void validateSessionRefs(const Session& s) const;
     void checkWorkingHours(const Session& s) const;
     void checkAvailability(const Session& s) const;
     void logEvent(const std::string& msg);
-    int roomOfEquipment(int equipmentId) const;  // 0 если не установлено
+    int roomOfEquipment(int equipmentId) const;
 
     Repository<Client> clients_;
     Repository<SoundEngineer> engineers_;
@@ -115,6 +114,7 @@ private:
     Repository<Project> projects_;
     Repository<std::unique_ptr<Session>> sessions_;
     Repository<Invoice> invoices_;
+    Repository<User> users_;
     std::deque<std::string> activity_;
     std::function<void(const std::string&)> logger_;
 };
