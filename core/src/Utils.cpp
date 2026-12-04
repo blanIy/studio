@@ -1,5 +1,6 @@
-﻿#include "Utils.h"
+#include "Utils.h"
 
+#include <cctype>
 #include <iomanip>
 #include <iostream>
 
@@ -13,6 +14,30 @@ std::string trim(const std::string& s) {
     if (b == std::string::npos) return "";
     const auto e = s.find_last_not_of(ws);
     return s.substr(b, e - b + 1);
+}
+
+// Приведение к нижнему регистру с учётом кириллицы (русский, белорусский, украинский алфавиты).
+std::string toLowerUtf8(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (std::size_t i = 0; i < s.size();) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c < 0x80) {
+            out.push_back(static_cast<char>(std::tolower(c)));
+            ++i;
+        } else if ((c & 0xE0) == 0xC0 && i + 1 < s.size()) {
+            unsigned cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu);
+            if (cp >= 0x410 && cp <= 0x42F) cp += 32;        // А-Я -> а-я
+            else if (cp >= 0x400 && cp <= 0x40F) cp += 80;   // Ё, Ў, І и др. -> ё, ў, і
+            out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3Fu)));
+            i += 2;
+        } else {
+            out.push_back(static_cast<char>(c));
+            ++i;
+        }
+    }
+    return out;
 }
 
 std::string escape(const std::string& s) {
@@ -108,4 +133,4 @@ std::string readLine(std::istream& is, const std::string& prompt) {
 int readInt(std::istream& is, const std::string& prompt) { return parseInt(readLine(is, prompt), prompt); }
 double readDouble(std::istream& is, const std::string& prompt) { return parseDouble(readLine(is, prompt), prompt); }
 
-} 
+}  // namespace util

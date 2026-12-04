@@ -1,0 +1,108 @@
+﻿#include "WavInfo.h"
+
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <system_error>
+
+namespace {
+
+    std::uint32_t readU32LE(const std::uint8_t* p) noexcept {
+        return static_cast<std::uint32_t>(p[0]) |
+            (static_cast<std::uint32_t>(p[1]) << 8U) |
+            (static_cast<std::uint32_t>(p[2]) << 16U) |
+            (static_cast<std::uint32_t>(p[3]) << 24U);
+    }
+
+}
+
+std::optional<int> wavDurationSeconds(const std::filesystem::path& file) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(file, ec) || ec) {
+        return std::nullopt;
+    }
+
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        return std::nullopt;
+    }
+
+    std::array<std::uint8_t, 12> riffHeader{};
+    in.read(reinterpret_cast<char*>(riffHeader.data()), static_cast<std::streamsize>(riffHeader.size()));
+    if (in.gcount() != 12) {
+        return std::nullopt;
+    }
+    if (std::memcmp(riffHeader.data(), "RIFF", 4) != 0 || std::memcmp(riffHeader.data() + 8, "WAVE", 4) != 0) {
+        return std::nullopt;
+    }
+
+    std::optional<std::uint32_t> byteRate;
+    std::optional<std::uint32_t> dataSize;
+
+    while (in && (!byteRate.has_value() || !dataSize.has_value())) {
+        std::array<std::uint8_t, 8> chunkHeader{};
+        in.read(reinterpret_cast<char*>(chunkHeader.data()), static_cast<std::streamsize>(chunkHeader.size()));
+        if (in.gcount() == 0) {
+            break;
+        }
+        if (in.gcount() != 8) {
+            return std::nullopt;
+        }
+
+        const std::uint32_t chunkSize = readU32LE(chunkHeader.data() + 4);
+        const std::uint64_t paddedSkip = static_cast<std::uint64_t>(chunkSize) + (chunkSize & 1U);
+
+        if (std::memcmp(chunkHeader.data(), "fmt ", 4) == 0) {
+            if (chunkSize < 16U) {
+                return std::nullopt;
+            }
+            std::array<std::uint8_t, 16> fmtBody{};
+            in.read(reinterpret_cast<char*>(fmtBody.data()), static_cast<std::streamsize>(fmtBody.size()));
+            if (in.gcount() != 16) {
+                return std::nullopt;
+            }
+            const std::uint32_t rate = readU32LE(fmtBody.data() + 8);
+            if (rate == 0U) {
+                return std::nullopt;
+            }
+            byteRate = rate;
+
+            const std::uint64_t rem = paddedSkip - 16ULL;
+            if (rem > 0ULL) {
+                in.seekg(static_cast<std::streamoff>(rem), std::ios::cur);
+                if (!in) return std::nullopt;
+            }
+        }
+        else if (std::memcmp(chunkHeader.data(), "data", 4) == 0) {
+            const std::streampos posBefore = in.tellg();
+            in.seekg(0, std::ios::end);
+            const std::streampos posEnd = in.tellg();
+            if (posBefore == std::streampos(-1) || posEnd == std::streampos(-1) || posEnd < posBefore) {
+                return std::nullopt;
+            }
+            const auto available = static_cast<std::uint64_t>(posEnd - posBefore);
+            if (available < chunkSize) {
+                return std::nullopt;
+            }
+            dataSize = chunkSize;
+            in.seekg(posBefore);
+            if (!in) return std::nullopt;
+            in.seekg(static_cast<std::streamoff>(paddedSkip), std::ios::cur);
+            if (!in && !in.eof()) return std::nullopt;
+        }
+        else {
+            in.seekg(static_cast<std::streamoff>(paddedSkip), std::ios::cur);
+            if (!in) return std::nullopt;
+        }
+    }
+
+    if (!byteRate.has_value() || !dataSize.has_value() || *byteRate == 0U) {
+        return std::nullopt;
+    }
+
+    const std::uint64_t num = static_cast<std::uint64_t>(*dataSize);
+    const std::uint64_t den = static_cast<std::uint64_t>(*byteRate);
+    const std::uint64_t seconds = (num + den - 1ULL) / den;
+    return static_cast<int>(seconds);
+}

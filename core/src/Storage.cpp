@@ -31,6 +31,7 @@ namespace {
         else if (tag == "EQUIP") s.restore(Equipment::fromFields(rest));
         else if (tag == "ROOM") s.restore(StudioRoom::fromFields(rest));
         else if (tag == "PROJECT") s.restore(Project::fromFields(rest));
+        else if (tag == "TRACK") s.restore(Track::fromFields(rest));
         else if (tag == "SESSION") s.restore(sessionFromFields(rest));
         else if (tag == "INVOICE") s.restore(Invoice::fromFields(rest));
         else throw ValidationException("неизвестный тип записи «" + tag + "»");
@@ -51,6 +52,7 @@ void Storage::save(const Studio& studio, const std::string& path) {
         for (const auto& x : studio.equipment()) out << x.toRecord() << '\n';
         for (const auto& x : studio.rooms()) out << x.toRecord() << '\n';
         for (const auto& x : studio.projects()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.tracks()) out << x.toRecord() << '\n';
         for (const auto& x : studio.sessions()) out << x->toRecord() << '\n';
         for (const auto& x : studio.invoices()) out << x.toRecord() << '\n';
         out.flush();

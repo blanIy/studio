@@ -16,6 +16,7 @@
 #include "Repository.h"
 #include "Session.h"
 #include "StudioRoom.h"
+#include "Track.h"
 #include "User.h"
 
 struct StudioStats {
@@ -40,6 +41,7 @@ public:
     int registerRoom(StudioRoom r);
     int createProject(Project p);
     int registerUser(User u);
+    int addTrack(Track t);
 
     void setClientDiscount(int clientId, double percent);
     void removeClient(int id);
@@ -47,6 +49,7 @@ public:
     void removeProducer(int id);
     void removeEquipment(int id);
     void removeProject(int id);
+    void removeTrack(int id);
     void installEquipment(int roomId, int equipmentId);
     void uninstallEquipment(int roomId, int equipmentId);
     void reportBroken(int equipmentId);
@@ -71,10 +74,13 @@ public:
     const Repository<Invoice>& invoices() const { return invoices_; }
     const Repository<User>& users() const { return users_; }
     Repository<User>& usersMutable() { return users_; }
+    const Repository<Track>& tracks() const { return tracks_; }
+    Repository<Track>& tracksMutable() { return tracks_; }
 
     std::vector<const Person*> allPeople() const;
     std::vector<const Client*> findClients(const std::string& nameSubstr, double minDiscount, double maxDiscount) const;
     std::vector<const Session*> sessionsSortedByStart() const;
+    std::vector<const Track*> tracksOfProject(int projectId) const;
     std::vector<const Equipment*> brokenEquipment() const;
     std::map<EquipmentType, std::vector<const Equipment*>> equipmentByType() const;
     std::map<std::string, int> sessionCountByType() const;
@@ -97,9 +103,11 @@ public:
     void restore(std::unique_ptr<Session> s);
     void restore(Invoice i);
     void restore(User u);
+    void restore(Track t);
 
 private:
     void validateUserRefsAndLogin(const User& u) const;
+    void validateTrackRules(const Track& t) const;
     void validateSessionRefs(const Session& s) const;
     void checkWorkingHours(const Session& s) const;
     void checkAvailability(const Session& s) const;
@@ -115,6 +123,7 @@ private:
     Repository<std::unique_ptr<Session>> sessions_;
     Repository<Invoice> invoices_;
     Repository<User> users_;
+    Repository<Track> tracks_;
     std::deque<std::string> activity_;
     std::function<void(const std::string&)> logger_;
 };

@@ -19,6 +19,10 @@ std::string permissionLabel(Permission p) {
     case Permission::RequestBooking: return "подача заявки на бронирование";
     case Permission::ViewOwnProjects: return "просмотр своих проектов";
     case Permission::ReportEquipmentState: return "изменение состояния оборудования";
+    case Permission::UploadTracks: return "загрузка треков";
+    case Permission::ListenOwnTracks: return "прослушивание доступных треков";
+    case Permission::ListenAllTracks: return "прослушивание всех треков";
+    case Permission::DeleteTracks: return "удаление треков";
     }
     return "неизвестная операция";
 }
@@ -33,6 +37,8 @@ bool can(Role role, Permission perm) {
         case Permission::ViewAllSchedule:
         case Permission::ManageProjects:
         case Permission::ReportEquipmentState:
+        case Permission::UploadTracks:
+        case Permission::ListenOwnTracks:
             return true;
         default:
             return false;
@@ -42,6 +48,7 @@ bool can(Role role, Permission perm) {
         case Permission::RequestBooking:
         case Permission::ViewOwnSchedule:
         case Permission::ViewOwnProjects:
+        case Permission::ListenOwnTracks:
             return true;
         default:
             return false;

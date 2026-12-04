@@ -24,7 +24,8 @@ namespace {
 
 Studio::Studio()
     : clients_("Клиент"), engineers_("Звукорежиссёр"), producers_("Продюсер"), equipment_("Оборудование"),
-    rooms_("Зал"), projects_("Проект"), sessions_("Сессия"), invoices_("Счёт"), users_("Пользователь") {
+    rooms_("Зал"), projects_("Проект"), sessions_("Сессия"), invoices_("Счёт"),
+    users_("Пользователь"), tracks_("Трек") {
 }
 
 void Studio::logEvent(const std::string& msg) {
@@ -46,6 +47,29 @@ void Studio::validateUserRefsAndLogin(const User& u) const {
     }
     else if (u.getRole() == Role::ENGINEER) {
         engineers_.get(u.getLinkedPersonId());
+    }
+}
+
+void Studio::validateTrackRules(const Track& t) const {
+    const Project& pr = projects_.get(t.getProjectId());
+    users_.get(t.getUploadedByUserId());
+
+    if (t.getVersion() == TrackVersion::MIX && pr.getStatus() < ProjectStatus::RECORDING) {
+        throw ConstraintViolationException("загрузка микса возможна только начиная с этапа «запись»");
+    }
+    if (t.getVersion() == TrackVersion::MASTER && pr.getStatus() < ProjectStatus::MIXING) {
+        throw ConstraintViolationException("загрузка мастера возможна только начиная с этапа «сведение»");
+    }
+
+    const std::string lowerTitle = util::toLowerUtf8(t.getTitle());
+    const Track* dup = tracks_.findIf([&](const Track& existing) {
+        return existing.getProjectId() == t.getProjectId() &&
+            existing.getVersion() == t.getVersion() &&
+            util::toLowerUtf8(existing.getTitle()) == lowerTitle;
+        });
+    if (dup) {
+        throw ConstraintViolationException("в проекте #" + std::to_string(t.getProjectId()) +
+            " уже есть трек «" + t.getTitle() + "» версии " + versionLabel(t.getVersion()));
     }
 }
 
@@ -115,6 +139,17 @@ int Studio::registerUser(User u) {
     return id;
 }
 
+int Studio::addTrack(Track t) {
+    validateTrackRules(t);
+    t.setId(tracks_.nextId());
+    const int id = t.getId();
+    const std::string title = t.getTitle();
+    const int projectId = t.getProjectId();
+    tracks_.add(std::move(t));
+    logEvent("Добавлен трек #" + std::to_string(id) + " «" + title + "» в проект #" + std::to_string(projectId));
+    return id;
+}
+
 void Studio::setClientDiscount(int clientId, double percent) {
     clients_.get(clientId).setDiscountPercent(percent);
     logEvent("Клиенту #" + std::to_string(clientId) + " установлена скидка " + util::num(percent) + "%");
@@ -165,8 +200,16 @@ void Studio::removeProject(int id) {
     projects_.get(id);
     if (sessions_.findIf([id](const std::unique_ptr<Session>& s) { return s->projectId() == id; }))
         throw ConstraintViolationException("проект #" + std::to_string(id) + " используется в сессиях");
+    if (tracks_.findIf([id](const Track& t) { return t.getProjectId() == id; }))
+        throw ConstraintViolationException("у проекта #" + std::to_string(id) + " есть загруженные треки");
     projects_ -= id;
     logEvent("Удалён проект #" + std::to_string(id));
+}
+
+void Studio::removeTrack(int id) {
+    tracks_.get(id);
+    tracks_ -= id;
+    logEvent("Удалён трек #" + std::to_string(id));
 }
 
 void Studio::installEquipment(int roomId, int equipmentId) {
@@ -352,6 +395,19 @@ std::vector<const Session*> Studio::sessionsSortedByStart() const {
     return v;
 }
 
+std::vector<const Track*> Studio::tracksOfProject(int projectId) const {
+    projects_.get(projectId);
+    std::vector<const Track*> v;
+    for (const auto& t : tracks_) {
+        if (t.getProjectId() == projectId) v.push_back(&t);
+    }
+    mergeSort(v, [](const Track* a, const Track* b) {
+        if (a->getAddedAt() != b->getAddedAt()) return a->getAddedAt() < b->getAddedAt();
+        return a->getId() < b->getId();
+        });
+    return v;
+}
+
 std::vector<const Equipment*> Studio::brokenEquipment() const {
     std::vector<const Equipment*> v;
     for (const auto& e : equipment_)
@@ -459,4 +515,10 @@ void Studio::restore(Invoice i) {
 void Studio::restore(User u) {
     validateUserRefsAndLogin(u);
     users_.add(std::move(u));
+}
+
+void Studio::restore(Track t) {
+    projects_.get(t.getProjectId());
+    users_.get(t.getUploadedByUserId());
+    tracks_.add(std::move(t));
 }

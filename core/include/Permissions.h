@@ -18,7 +18,11 @@ enum class Permission {
     ManageInvoices,
     RequestBooking,
     ViewOwnProjects,
-    ReportEquipmentState
+    ReportEquipmentState,
+    UploadTracks,
+    ListenOwnTracks,
+    ListenAllTracks,
+    DeleteTracks
 };
 
 std::string permissionLabel(Permission p);
