@@ -395,6 +395,53 @@ std::vector<const Session*> Studio::sessionsSortedByStart() const {
     return v;
 }
 
+std::vector<const Project*> Studio::projectsOfClient(int clientId) const {
+    std::vector<const Project*> v;
+    for (const auto& p : projects_) {
+        if (p.getClientId() == clientId) v.push_back(&p);
+    }
+    mergeSort(v, [](const Project* a, const Project* b) { return a->getId() < b->getId(); });
+    return v;
+}
+
+std::vector<const Project*> Studio::projectsOfEngineer(int engineerId) const {
+    std::vector<const Project*> v;
+    for (const auto& p : projects_) {
+        const bool hasSession = sessions_.findIf([&](const std::unique_ptr<Session>& s) {
+            return s->projectId() == p.getId() &&
+                s->engineerId() == engineerId &&
+                s->status() != SessionStatus::CANCELLED;
+            }) != nullptr;
+        if (hasSession) v.push_back(&p);
+    }
+    mergeSort(v, [](const Project* a, const Project* b) { return a->getId() < b->getId(); });
+    return v;
+}
+
+std::vector<const Session*> Studio::upcomingSessionsOfClient(int clientId, const DateTime& now, std::size_t limit) const {
+    std::vector<const Session*> result;
+    for (const Session* s : sessionsSortedByStart()) {
+        if (s->clientId() != clientId) continue;
+        if (s->status() == SessionStatus::CANCELLED) continue;
+        if (s->end() < now) continue;
+        result.push_back(s);
+        if (limit > 0 && result.size() >= limit) break;
+    }
+    return result;
+}
+
+std::vector<const Session*> Studio::upcomingSessionsOfEngineer(int engineerId, const DateTime& now, std::size_t limit) const {
+    std::vector<const Session*> result;
+    for (const Session* s : sessionsSortedByStart()) {
+        if (s->engineerId() != engineerId) continue;
+        if (s->status() == SessionStatus::CANCELLED) continue;
+        if (s->end() < now) continue;
+        result.push_back(s);
+        if (limit > 0 && result.size() >= limit) break;
+    }
+    return result;
+}
+
 std::vector<const Track*> Studio::tracksOfProject(int projectId) const {
     projects_.get(projectId);
     std::vector<const Track*> v;
@@ -467,7 +514,15 @@ StudioStats Studio::statistics() const {
     st.sessionsConfirmed = static_cast<std::size_t>(std::count_if(sessions_.begin(), sessions_.end(),
         [](const std::unique_ptr<Session>& s) { return s->status() == SessionStatus::CONFIRMED; }));
     st.sessionsCancelled = countIf(sessions_, [](const std::unique_ptr<Session>& s) { return s->status() == SessionStatus::CANCELLED; });
-    for (const auto& i : invoices_) (i.isPaid() ? st.revenuePaid : st.revenueUnpaid) += i.getAmount();
+    for (const auto& i : invoices_) {
+        if (i.isPaid()) {
+            st.revenuePaid += i.getAmount();
+        }
+        else {
+            st.revenueUnpaid += i.getAmount();
+            ++st.invoicesUnpaid;
+        }
+    }
     if (!invoices_.empty()) {
         const auto [mn, mx] = std::minmax_element(invoices_.begin(), invoices_.end(),
             [](const Invoice& a, const Invoice& b) { return a.getAmount() < b.getAmount(); });

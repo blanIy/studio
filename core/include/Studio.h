@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <cstddef>
 #include <deque>
 #include <functional>
 #include <map>
@@ -22,6 +23,7 @@
 struct StudioStats {
     std::size_t clients = 0, engineers = 0, rooms = 0, equipment = 0, projects = 0;
     std::size_t sessionsTotal = 0, sessionsConfirmed = 0, sessionsCancelled = 0;
+    std::size_t invoicesUnpaid = 0;
     double revenuePaid = 0.0, revenueUnpaid = 0.0, averageInvoice = 0.0;
     const Invoice* maxInvoice = nullptr;
     const Invoice* minInvoice = nullptr;
@@ -80,6 +82,10 @@ public:
     std::vector<const Person*> allPeople() const;
     std::vector<const Client*> findClients(const std::string& nameSubstr, double minDiscount, double maxDiscount) const;
     std::vector<const Session*> sessionsSortedByStart() const;
+    std::vector<const Project*> projectsOfClient(int clientId) const;
+    std::vector<const Project*> projectsOfEngineer(int engineerId) const;
+    std::vector<const Session*> upcomingSessionsOfClient(int clientId, const DateTime& now, std::size_t limit = 0) const;
+    std::vector<const Session*> upcomingSessionsOfEngineer(int engineerId, const DateTime& now, std::size_t limit = 0) const;
     std::vector<const Track*> tracksOfProject(int projectId) const;
     std::vector<const Equipment*> brokenEquipment() const;
     std::map<EquipmentType, std::vector<const Equipment*>> equipmentByType() const;

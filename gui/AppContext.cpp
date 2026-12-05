@@ -1,0 +1,131 @@
+﻿#include "AppContext.h"
+
+#include <chrono>
+#include <ctime>
+#include <iomanip>
+#include <sstream>
+#include <system_error>
+
+#include <QDate>
+#include <QTime>
+
+#include "Exceptions.h"
+#include "Person.h"
+#include "Storage.h"
+#include "User.h"
+
+AppContext::AppContext(const std::filesystem::path& baseDir)
+    : dataFilePath_(baseDir / kDefaultDataFileName),
+    logFilePath_(baseDir / kDefaultLogFileName),
+    studio_(),
+    auth_(studio_),
+    tracks_(studio_, auth_, baseDir / kDefaultMediaDirName) {
+    const auto logPathStr = logFilePath_.string();
+    studio_.setLogger([logPathStr](const std::string& msg) {
+        try {
+            Storage::appendLog(logPathStr, msg);
+        }
+        catch (const FileException&) {
+        }
+        });
+}
+
+bool AppContext::dataFileExists() const {
+    std::error_code ec;
+    return std::filesystem::exists(dataFilePath_, ec) && !ec;
+}
+
+void AppContext::load() {
+    Storage::load(studio_, dataFilePath_.string());
+    auth_.logout();
+}
+
+void AppContext::resetEmpty() {
+    auto savedLogger = studio_.logger();
+    studio_ = Studio();
+    studio_.setLogger(std::move(savedLogger));
+    auth_.logout();
+}
+
+void AppContext::save() const {
+    Storage::save(studio_, dataFilePath_.string());
+}
+
+bool AppContext::saveQuietly() const noexcept {
+    try {
+        save();
+        return true;
+    }
+    catch (...) {
+        return false;
+    }
+}
+
+QString AppContext::backupDataFile() {
+    std::error_code ec;
+    if (!std::filesystem::exists(dataFilePath_, ec) || ec) {
+        throw FileException("исходный файл данных не найден: " + dataFilePath_.string());
+    }
+
+    const std::time_t nowTime = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    std::tm tmLocal{};
+#ifdef _WIN32
+    localtime_s(&tmLocal, &nowTime);
+#else
+    localtime_r(&nowTime, &tmLocal);
+#endif
+    std::ostringstream stamp;
+    stamp << std::put_time(&tmLocal, "%Y%m%d-%H%M%S");
+
+    std::filesystem::path backupPath = dataFilePath_.parent_path() /
+        (dataFilePath_.filename().string() + ".bak-" + stamp.str());
+    int suffix = 1;
+    while (std::filesystem::exists(backupPath, ec) && !ec) {
+        backupPath = dataFilePath_.parent_path() /
+            (dataFilePath_.filename().string() + ".bak-" + stamp.str() + "-" + std::to_string(suffix++));
+    }
+
+    std::filesystem::rename(dataFilePath_, backupPath, ec);
+    if (ec) {
+        throw FileException("не удалось создать резервную копию «" + backupPath.string() + "»: " + ec.message());
+    }
+    return QString::fromStdString(backupPath.string());
+}
+
+DateTime AppContext::now() const {
+    return toCoreDateTime(QDateTime::currentDateTime());
+}
+
+DateTime AppContext::toCoreDateTime(const QDateTime& qdt) {
+    const QDate d = qdt.date();
+    const QTime t = qdt.time();
+    return DateTime(d.year(), d.month(), d.day(), t.hour(), t.minute());
+}
+
+QDateTime AppContext::toQDateTime(const DateTime& dt) {
+    const int mins = dt.minuteOfDay();
+    const int hour = mins / 60;
+    const int minute = mins % 60;
+    return QDateTime(QDate(dt.year(), dt.month(), dt.day()), QTime(hour, minute));
+}
+
+QString AppContext::dataFilePath() const {
+    return QString::fromStdString(dataFilePath_.string());
+}
+
+QString AppContext::currentUserDisplayName() const {
+    const User* u = auth_.currentUser();
+    if (!u) return QString();
+
+    if (u->getRole() == Role::CLIENT) {
+        if (const Client* c = studio_.clients().find(u->getLinkedPersonId())) {
+            return QString::fromStdString(c->getName());
+        }
+    }
+    else if (u->getRole() == Role::ENGINEER) {
+        if (const SoundEngineer* e = studio_.engineers().find(u->getLinkedPersonId())) {
+            return QString::fromStdString(e->getName());
+        }
+    }
+    return QString::fromStdString(u->getLogin());
+}
