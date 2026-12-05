@@ -2,15 +2,18 @@
 
 #include <QApplication>
 #include <QCoreApplication>
-#include <QFile>
+#include <QDialog>
 #include <QMessageBox>
 #include <QObject>
-#include <QStyleHints>
 
 #include "AppContext.h"
+#include "Branding.h"
 #include "Exceptions.h"
-#include "LoginWindow.h"
+#include "LoginDialog.h"
 #include "MainWindow.h"
+#include "RegisterDialog.h"
+#include "ThemeManager.h"
+#include "User.h"
 
 namespace {
 
@@ -90,19 +93,10 @@ namespace {
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("RecordingStudio"));
+    app.setApplicationName(QString::fromUtf8(branding::kStudioName.data(),
+        static_cast<int>(branding::kStudioName.size())));
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-    if (auto* hints = app.styleHints()) {
-        hints->setColorScheme(Qt::ColorScheme::Light);
-    }
-#endif
-    app.setStyle(QStringLiteral("Fusion"));
-
-    QFile qssFile(QStringLiteral(":/style.qss"));
-    if (qssFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        app.setStyleSheet(QString::fromUtf8(qssFile.readAll()));
-    }
+    ThemeManager themeManager(app);
 
     const std::filesystem::path exeDir = std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString());
     AppContext context(exeDir);
@@ -111,23 +105,37 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    LoginWindow loginWindow(context);
-    MainWindow mainWindow(context);
+    MainWindow mainWindow(context, themeManager);
 
-    QObject::connect(&loginWindow, &LoginWindow::loginSucceeded, [&]() {
-        loginWindow.hide();
-        mainWindow.rebuildForCurrentUser();
-        mainWindow.show();
+    QObject::connect(&mainWindow, &MainWindow::loginRequested, [&](Role initialRole) {
+        LoginDialog dlg(context, themeManager, &mainWindow);
+        dlg.setInitialRole(initialRole);
+        if (dlg.exec() == QDialog::Accepted) {
+            mainWindow.rebuildForCurrentUser();
+        }
         });
 
-    QObject::connect(&mainWindow, &MainWindow::logoutRequested, [&]() {
-        mainWindow.hide();
-        loginWindow.prepareForShow();
-        loginWindow.show();
-        });
+    mainWindow.showGuestMode();
+    mainWindow.show();
 
-    loginWindow.prepareForShow();
-    loginWindow.show();
+    if (context.auth().needsBootstrap()) {
+        const auto answer = QMessageBox::information(
+            &mainWindow,
+            QString::fromUtf8("Первичная настройка"),
+            QString::fromUtf8("В базе ещё нет учётных записей. Создать учётную запись администратора сейчас?"),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::Yes);
+        if (answer == QMessageBox::Yes) {
+            RegisterDialog regDlg(context, themeManager, true, &mainWindow);
+            if (regDlg.exec() == QDialog::Accepted) {
+                LoginDialog loginDlg(context, themeManager, &mainWindow);
+                loginDlg.setInitialRole(Role::ADMIN);
+                if (loginDlg.exec() == QDialog::Accepted) {
+                    mainWindow.rebuildForCurrentUser();
+                }
+            }
+        }
+    }
 
     return app.exec();
 }

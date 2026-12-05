@@ -1,35 +1,37 @@
 ﻿#include "PlaceholderPage.h"
 
 #include <QFrame>
-#include <QLabel>
 #include <QSizePolicy>
 #include <QVBoxLayout>
 
-PlaceholderPage::PlaceholderPage(const QString& sectionTitle, int targetStage, QWidget* parent)
+#include "EmptyState.h"
+#include "ThemeManager.h"
+
+PlaceholderPage::PlaceholderPage(const QString& sectionTitle,
+    int targetStage,
+    ThemeManager& themeManager,
+    QWidget* parent)
     : QWidget(parent) {
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(24, 24, 24, 24);
-    rootLayout->addStretch(1);
+    rootLayout->setSpacing(0);
 
     auto* card = new QFrame(this);
     card->setObjectName(QStringLiteral("CardFrame"));
-    card->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+    card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     rootLayout->addWidget(card);
 
     auto* cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(24, 24, 24, 24);
-    cardLayout->setSpacing(10);
+    cardLayout->setSpacing(0);
 
-    auto* titleLabel = new QLabel(sectionTitle, card);
-    titleLabel->setObjectName(QStringLiteral("TitleLabel"));
-    cardLayout->addWidget(titleLabel);
-
-    auto* infoLabel = new QLabel(
-        QString::fromUtf8("Раздел «%1» будет реализован на этапе %2.").arg(sectionTitle).arg(targetStage),
+    auto* empty = new EmptyState(
+        QStringLiteral("clock"),
+        QString::fromUtf8("%1 в разработке").arg(sectionTitle),
+        QString::fromUtf8("Раздел появится на этапе %1").arg(targetStage),
+        themeManager,
         card);
-    infoLabel->setObjectName(QStringLiteral("SubtitleLabel"));
-    infoLabel->setWordWrap(true);
-    cardLayout->addWidget(infoLabel);
-
-    rootLayout->addStretch(1);
+    cardLayout->addWidget(empty);
 }

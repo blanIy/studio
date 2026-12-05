@@ -1,27 +1,49 @@
 ﻿#pragma once
+#include <QString>
 #include <QWidget>
+#include <vector>
 
+class QFrame;
 class QGridLayout;
 class QLabel;
+class QResizeEvent;
 class QTableWidget;
 class AppContext;
+class EmptyState;
+class ImagePanel;
+class MetricCard;
+class Session;
+class ThemeManager;
 
 class DashboardPage : public QWidget {
     Q_OBJECT
 public:
-    explicit DashboardPage(AppContext& context, QWidget* parent = nullptr);
+    explicit DashboardPage(AppContext& context,
+        ThemeManager& themeManager,
+        QWidget* parent = nullptr);
 
     void refresh();
 
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+
+private slots:
+    void refreshTableTheme();
+
 private:
-    void addMetricCard(int row, int col, const QString& caption, const QString& value);
     void clearCards();
+    void relayoutCards();
+    void populateSessionsTable(const std::vector<const Session*>& shownSessions);
+    QColor statusColorFor(const QString& statusKey) const;
 
     AppContext& context_;
+    ThemeManager& themeManager_;
+    ImagePanel* heroBanner_ = nullptr;
     QLabel* greetingLabel_ = nullptr;
-    QLabel* roleHintLabel_ = nullptr;
+    QLabel* roleMetaLabel_ = nullptr;
     QGridLayout* cardsLayout_ = nullptr;
+    std::vector<MetricCard*> metricCards_;
     QLabel* tableTitleLabel_ = nullptr;
     QTableWidget* sessionsTable_ = nullptr;
-    QLabel* emptyLabel_ = nullptr;
+    EmptyState* emptyState_ = nullptr;
 };

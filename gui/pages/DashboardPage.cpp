@@ -1,140 +1,243 @@
 ﻿#include "DashboardPage.h"
 
+#include <QColor>
+#include <QDateTime>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QLocale>
+#include <QResizeEvent>
 #include <QScrollArea>
 #include <QSizePolicy>
 #include <QTableWidget>
+#include <QTableWidgetItem>
 #include <QVBoxLayout>
-#include <vector>
 
 #include "AppContext.h"
+#include "EmptyState.h"
+#include "ImagePanel.h"
+#include "MetricCard.h"
 #include "Person.h"
 #include "Project.h"
 #include "Session.h"
 #include "Studio.h"
 #include "StudioRoom.h"
+#include "ThemeManager.h"
 #include "User.h"
 
-DashboardPage::DashboardPage(AppContext& context, QWidget* parent)
-    : QWidget(parent), context_(context) {
+DashboardPage::DashboardPage(AppContext& context, ThemeManager& themeManager, QWidget* parent)
+    : QWidget(parent), context_(context), themeManager_(themeManager) {
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+
     auto* rootLayout = new QVBoxLayout(this);
     rootLayout->setContentsMargins(0, 0, 0, 0);
 
     auto* scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);
     scrollArea->setFrameShape(QFrame::NoFrame);
+    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     rootLayout->addWidget(scrollArea);
 
     auto* container = new QWidget(scrollArea);
+    container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     scrollArea->setWidget(container);
 
     auto* mainLayout = new QVBoxLayout(container);
-    mainLayout->setContentsMargins(20, 20, 20, 20);
+    mainLayout->setContentsMargins(24, 24, 24, 24);
     mainLayout->setSpacing(16);
 
-    greetingLabel_ = new QLabel(container);
-    greetingLabel_->setObjectName(QStringLiteral("TitleLabel"));
-    mainLayout->addWidget(greetingLabel_);
+    heroBanner_ = new ImagePanel(QStringLiteral("dashboard_banner.jpg"), themeManager_, container);
+    heroBanner_->setObjectName(QStringLiteral("HeroCard"));
+    heroBanner_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
 
-    roleHintLabel_ = new QLabel(container);
-    roleHintLabel_->setObjectName(QStringLiteral("SubtitleLabel"));
-    mainLayout->addWidget(roleHintLabel_);
+    auto* heroLayout = new QVBoxLayout(heroBanner_);
+    heroLayout->setContentsMargins(24, 20, 24, 20);
+    heroLayout->setSpacing(6);
+
+    greetingLabel_ = new QLabel(heroBanner_);
+    greetingLabel_->setProperty("role", QStringLiteral("h1"));
+    greetingLabel_->setWordWrap(true);
+    heroLayout->addWidget(greetingLabel_);
+
+    roleMetaLabel_ = new QLabel(heroBanner_);
+    roleMetaLabel_->setProperty("role", QStringLiteral("caption"));
+    roleMetaLabel_->setWordWrap(true);
+    heroLayout->addWidget(roleMetaLabel_);
+
+    mainLayout->addWidget(heroBanner_);
 
     cardsLayout_ = new QGridLayout();
     cardsLayout_->setSpacing(12);
     mainLayout->addLayout(cardsLayout_);
 
     tableTitleLabel_ = new QLabel(QString::fromUtf8("Ближайшие сессии"), container);
-    tableTitleLabel_->setObjectName(QStringLiteral("TitleLabel"));
+    tableTitleLabel_->setProperty("role", QStringLiteral("h2"));
     mainLayout->addWidget(tableTitleLabel_);
 
     sessionsTable_ = new QTableWidget(container);
-    sessionsTable_->setColumnCount(5);
+    sessionsTable_->setColumnCount(7);
     sessionsTable_->setHorizontalHeaderLabels({
         QString::fromUtf8("ID"),
         QString::fromUtf8("Тип"),
         QString::fromUtf8("Начало"),
         QString::fromUtf8("Длительность, ч"),
-        QString::fromUtf8("Зал / статус")
+        QString::fromUtf8("Клиент"),
+        QString::fromUtf8("Инженер"),
+        QString::fromUtf8("Статус")
         });
+    sessionsTable_->setAlternatingRowColors(true);
+    sessionsTable_->setShowGrid(false);
     sessionsTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     sessionsTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
     sessionsTable_->setSelectionMode(QAbstractItemView::SingleSelection);
     sessionsTable_->verticalHeader()->setVisible(false);
+    sessionsTable_->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     sessionsTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     sessionsTable_->horizontalHeader()->setStretchLastSection(true);
     sessionsTable_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     mainLayout->addWidget(sessionsTable_, 1);
 
-    emptyLabel_ = new QLabel(QString::fromUtf8("Ближайших сессий нет."), container);
-    emptyLabel_->setObjectName(QStringLiteral("SubtitleLabel"));
-    mainLayout->addWidget(emptyLabel_);
+    emptyState_ = new EmptyState(
+        QStringLiteral("calendar"),
+        QString::fromUtf8("Ближайших сессий нет"),
+        QString::fromUtf8("Запланированные или подтверждённые сессии появятся здесь."),
+        themeManager_,
+        container);
+    mainLayout->addWidget(emptyState_, 1);
+
+    mainLayout->addStretch(1);
+
+    connect(&themeManager_, &ThemeManager::themeChanged, this, &DashboardPage::refreshTableTheme);
+}
+
+void DashboardPage::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    relayoutCards();
 }
 
 void DashboardPage::clearCards() {
     while (QLayoutItem* item = cardsLayout_->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->deleteLater();
-        }
         delete item;
+    }
+    for (MetricCard* card : metricCards_) {
+        card->hide();
+        card->deleteLater();
+    }
+    metricCards_.clear();
+}
+
+void DashboardPage::relayoutCards() {
+    if (metricCards_.empty()) {
+        return;
+    }
+    while (QLayoutItem* item = cardsLayout_->takeAt(0)) {
+        delete item;
+    }
+    const int cols = (width() >= 900) ? 3 : 2;
+    for (std::size_t i = 0; i < metricCards_.size(); ++i) {
+        const int idx = static_cast<int>(i);
+        cardsLayout_->addWidget(metricCards_[i], idx / cols, idx % cols);
     }
 }
 
-void DashboardPage::addMetricCard(int row, int col, const QString& caption, const QString& value) {
-    auto* card = new QFrame(this);
-    card->setObjectName(QStringLiteral("CardFrame"));
-    card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+QColor DashboardPage::statusColorFor(const QString& statusKey) const {
+    if (statusKey == QStringLiteral("CONFIRMED")) {
+        return themeManager_.color(QStringLiteral("success"));
+    }
+    if (statusKey == QStringLiteral("PLANNED")) {
+        return themeManager_.color(QStringLiteral("warning"));
+    }
+    if (statusKey == QStringLiteral("CANCELLED")) {
+        return themeManager_.color(QStringLiteral("danger"));
+    }
+    return themeManager_.color(QStringLiteral("info"));
+}
 
-    auto* layout = new QVBoxLayout(card);
-    layout->setContentsMargins(16, 14, 16, 14);
-    layout->setSpacing(6);
+void DashboardPage::refreshTableTheme() {
+    if (!sessionsTable_ || !sessionsTable_->isVisible()) {
+        return;
+    }
+    for (int row = 0; row < sessionsTable_->rowCount(); ++row) {
+        QTableWidgetItem* statusItem = sessionsTable_->item(row, 6);
+        if (!statusItem) {
+            continue;
+        }
+        const QString code = statusItem->data(Qt::UserRole).toString();
+        statusItem->setForeground(QBrush(statusColorFor(code)));
+    }
+}
 
-    auto* capLabel = new QLabel(caption, card);
-    capLabel->setObjectName(QStringLiteral("SubtitleLabel"));
-    capLabel->setWordWrap(true);
-    layout->addWidget(capLabel);
+void DashboardPage::populateSessionsTable(const std::vector<const Session*>& shownSessions) {
+    const Studio& st = context_.studio();
+    sessionsTable_->setRowCount(static_cast<int>(shownSessions.size()));
 
-    auto* valLabel = new QLabel(value, card);
-    valLabel->setObjectName(QStringLiteral("TitleLabel"));
-    layout->addWidget(valLabel);
+    for (int row = 0; row < static_cast<int>(shownSessions.size()); ++row) {
+        const Session* s = shownSessions[static_cast<std::size_t>(row)];
 
-    cardsLayout_->addWidget(card, row, col);
+        const Client* client = st.clients().find(s->clientId());
+        const QString clientName = client ? QString::fromStdString(client->getName())
+            : QString::fromUtf8("Клиент #%1").arg(s->clientId());
+
+        const SoundEngineer* eng = st.engineers().find(s->engineerId());
+        const QString engName = eng ? QString::fromStdString(eng->getName())
+            : QString::fromUtf8("Инженер #%1").arg(s->engineerId());
+
+        const QString code = QString::fromStdString(toString(s->status()));
+        const QString statusText = QString::fromUtf8("● %1").arg(QString::fromUtf8(statusLabel(s->status()).c_str()));
+
+        auto* statusItem = new QTableWidgetItem(statusText);
+        statusItem->setData(Qt::UserRole, code);
+        statusItem->setForeground(QBrush(statusColorFor(code)));
+
+        sessionsTable_->setItem(row, 0, new QTableWidgetItem(QString::number(s->getId())));
+        sessionsTable_->setItem(row, 1, new QTableWidgetItem(QString::fromUtf8(s->typeName().c_str())));
+        sessionsTable_->setItem(row, 2, new QTableWidgetItem(QString::fromStdString(s->start().toString())));
+        sessionsTable_->setItem(row, 3, new QTableWidgetItem(QString::number(s->durationHours(), 'f', 1)));
+        sessionsTable_->setItem(row, 4, new QTableWidgetItem(clientName));
+        sessionsTable_->setItem(row, 5, new QTableWidgetItem(engName));
+        sessionsTable_->setItem(row, 6, statusItem);
+    }
 }
 
 void DashboardPage::refresh() {
     clearCards();
 
     const User* user = context_.auth().currentUser();
-    if (!user) return;
+    if (!user) {
+        return;
+    }
 
     const Studio& st = context_.studio();
     const Role role = user->getRole();
+    const DateTime nowDt = context_.now();
+    const QDateTime qNow = AppContext::toQDateTime(nowDt);
+    const QLocale ruLocale(QLocale::Russian);
+    const QString formattedDate = ruLocale.toString(qNow.date(), QStringLiteral("dddd, d MMMM yyyy"));
 
     greetingLabel_->setText(QString::fromUtf8("Добро пожаловать, %1").arg(context_.currentUserDisplayName()));
-    roleHintLabel_->setText(QString::fromUtf8("Роль: %1 | Логин: %2")
-        .arg(QString::fromUtf8(roleLabel(role).c_str()))
-        .arg(QString::fromStdString(user->getLogin())));
+    roleMetaLabel_->setText(QString::fromUtf8("%1 • %2")
+        .arg(QString::fromUtf8(roleLabel(role).c_str()), formattedDate));
 
     if (role == Role::ADMIN) {
         const StudioStats stats = st.statistics();
-        addMetricCard(0, 0, QString::fromUtf8("Клиенты"), QString::number(stats.clients));
-        addMetricCard(0, 1, QString::fromUtf8("Звукорежиссёры"), QString::number(stats.engineers));
-        addMetricCard(0, 2, QString::fromUtf8("Проекты"), QString::number(stats.projects));
-        addMetricCard(1, 0, QString::fromUtf8("Сессии всего"), QString::number(stats.sessionsTotal));
-        addMetricCard(1, 1, QString::fromUtf8("Неоплаченные счета"), QString::number(stats.invoicesUnpaid));
+        const QString unpaidToken = (stats.invoicesUnpaid > 0) ? QStringLiteral("warning") : QStringLiteral("accent");
+
+        metricCards_.push_back(new MetricCard(QStringLiteral("users"), QString::fromUtf8("Клиенты"), QString::number(stats.clients), themeManager_, QStringLiteral("accent"), this));
+        metricCards_.push_back(new MetricCard(QStringLiteral("mic"), QString::fromUtf8("Звукорежиссёры"), QString::number(stats.engineers), themeManager_, QStringLiteral("accent"), this));
+        metricCards_.push_back(new MetricCard(QStringLiteral("folder"), QString::fromUtf8("Проекты"), QString::number(stats.projects), themeManager_, QStringLiteral("accent"), this));
+        metricCards_.push_back(new MetricCard(QStringLiteral("calendar"), QString::fromUtf8("Сессии всего"), QString::number(stats.sessionsTotal), themeManager_, QStringLiteral("accent"), this));
+        metricCards_.push_back(new MetricCard(QStringLiteral("alert"), QString::fromUtf8("Неоплаченные счета"), QString::number(stats.invoicesUnpaid), themeManager_, unpaidToken, this));
+
+        relayoutCards();
 
         tableTitleLabel_->hide();
         sessionsTable_->hide();
-        emptyLabel_->hide();
+        emptyState_->hide();
         return;
     }
 
     const int personId = user->getLinkedPersonId();
-    const DateTime nowDt = context_.now();
-
     std::size_t ownProjectsCount = 0;
     std::vector<const Session*> allUpcoming;
 
@@ -147,17 +250,19 @@ void DashboardPage::refresh() {
         allUpcoming = st.upcomingSessionsOfEngineer(personId, nowDt, 0);
     }
 
-    addMetricCard(0, 0, QString::fromUtf8("Мои проекты"), QString::number(ownProjectsCount));
-    addMetricCard(0, 1, QString::fromUtf8("Ближайших сессий"), QString::number(allUpcoming.size()));
+    metricCards_.push_back(new MetricCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(ownProjectsCount), themeManager_, QStringLiteral("accent"), this));
+    metricCards_.push_back(new MetricCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайших сессий"), QString::number(allUpcoming.size()), themeManager_, QStringLiteral("accent"), this));
+
+    relayoutCards();
 
     tableTitleLabel_->show();
     if (allUpcoming.empty()) {
         tableTitleLabel_->setText(QString::fromUtf8("Ближайшие сессии"));
         sessionsTable_->hide();
-        emptyLabel_->show();
+        emptyState_->show();
     }
     else {
-        emptyLabel_->hide();
+        emptyState_->hide();
         sessionsTable_->show();
 
         const std::size_t shownCount = allUpcoming.size() > 5 ? 5 : allUpcoming.size();
@@ -165,21 +270,8 @@ void DashboardPage::refresh() {
             ? QString::fromUtf8("Ближайшие сессии (показаны первые 5)")
             : QString::fromUtf8("Ближайшие сессии"));
 
-        sessionsTable_->setRowCount(static_cast<int>(shownCount));
-        for (int row = 0; row < static_cast<int>(shownCount); ++row) {
-            const Session* s = allUpcoming[static_cast<std::size_t>(row)];
-            const StudioRoom* room = st.rooms().find(s->roomId());
-            const QString roomName = room ? QString::fromStdString(room->getName())
-                : QString::fromUtf8("Зал #%1").arg(s->roomId());
-            const QString roomAndStatus = QString::fromUtf8("%1 (%2)")
-                .arg(roomName)
-                .arg(QString::fromUtf8(statusLabel(s->status()).c_str()));
-
-            sessionsTable_->setItem(row, 0, new QTableWidgetItem(QString::number(s->getId())));
-            sessionsTable_->setItem(row, 1, new QTableWidgetItem(QString::fromUtf8(s->typeName().c_str())));
-            sessionsTable_->setItem(row, 2, new QTableWidgetItem(QString::fromStdString(s->start().toString())));
-            sessionsTable_->setItem(row, 3, new QTableWidgetItem(QString::number(s->durationHours(), 'f', 1)));
-            sessionsTable_->setItem(row, 4, new QTableWidgetItem(roomAndStatus));
-        }
+        std::vector<const Session*> shown(allUpcoming.begin(),
+            allUpcoming.begin() + static_cast<std::ptrdiff_t>(shownCount));
+        populateSessionsTable(shown);
     }
 }
