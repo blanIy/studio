@@ -95,7 +95,7 @@ std::vector<const OrderItem*> OrderService::myTasks() const {
     for (const auto& i : studio_.orderItems())
         if (!i.data().hasSlot && i.data().engineerId == engineerId) out.push_back(&i);
     const auto done = [](const OrderItem* i) { return i->status() == OrderItemStatus::DONE; };
-    std::sort(out.begin(), out.end(), [&](const OrderItem* a, const OrderItem* b) {
+    std::sort(out.begin(), out.end(), [&done](const OrderItem* a, const OrderItem* b) {
         if (done(a) != done(b)) return !done(a);
         if (a->data().createdAt != b->data().createdAt) return a->data().createdAt < b->data().createdAt;
         return a->getId() < b->getId();

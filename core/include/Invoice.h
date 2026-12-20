@@ -27,7 +27,9 @@ public:
     bool operator==(const Invoice& o) const { return id_ == o.id_; }
 
 private:
-    int id_ = 0, sessionId_ = 0, clientId_ = 0;
+    int id_ = 0;
+    int sessionId_ = 0;
+    int clientId_ = 0;
     double amount_ = 0.0;
     bool paid_ = false;
     std::string paymentDate_;

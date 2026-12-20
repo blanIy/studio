@@ -13,7 +13,7 @@ constexpr char kPairSeparator = '\x1E';
 constexpr char kKeyValueSeparator = '\x1F';
 
 bool hasForbiddenControl(const std::string& s, bool allowNewline) {
-    return std::any_of(s.begin(), s.end(), [&](unsigned char c) {
+    return std::any_of(s.begin(), s.end(), [&allowNewline](unsigned char c) {
         if (c == '\n' || c == '\t' || c == '\r') return !allowNewline;
         return c < 0x20;
     });
@@ -30,7 +30,7 @@ std::string lowerExtension(const std::string& path) {
 }
 
 bool isOneOf(const std::string& v, std::initializer_list<const char*> list) {
-    return std::any_of(list.begin(), list.end(), [&](const char* x) { return v == x; });
+    return std::any_of(list.begin(), list.end(), [&v](const char* x) { return v == x; });
 }
 
 std::vector<std::string> splitBy(const std::string& s, char sep) {

@@ -52,7 +52,7 @@ void Studio::audit(AuditCategory category, const std::string& text) {
 
 void Studio::validateUserRefsAndLogin(const User& u) const {
     const std::string lowerLogin = toLowerAscii(u.getLogin());
-    const User* dup = users_.findIf([&](const User& existing) {
+    const User* dup = users_.findIf([&lowerLogin](const User& existing) {
         return toLowerAscii(existing.getLogin()) == lowerLogin;
         });
     if (dup) {
@@ -78,7 +78,7 @@ void Studio::validateTrackRules(const Track& t) const {
     }
 
     const std::string lowerTitle = util::toLowerUtf8(t.getTitle());
-    const Track* dup = tracks_.findIf([&](const Track& existing) {
+    const Track* dup = tracks_.findIf([&t, &lowerTitle](const Track& existing) {
         return existing.getProjectId() == t.getProjectId() &&
             existing.getVersion() == t.getVersion() &&
             util::toLowerUtf8(existing.getTitle()) == lowerTitle;
@@ -281,7 +281,7 @@ void Studio::removeService(int id) {
 
 bool Studio::serviceNameTaken(const std::string& name, int exceptId) const {
     const std::string lower = util::toLowerUtf8(util::trim(name));
-    return std::any_of(services_.begin(), services_.end(), [&](const std::unique_ptr<Service>& s) {
+    return std::any_of(services_.begin(), services_.end(), [&exceptId, &lower](const std::unique_ptr<Service>& s) {
         return s->getId() != exceptId && util::toLowerUtf8(s->getName()) == lower;
     });
 }
@@ -386,7 +386,7 @@ bool Studio::serviceHasOrders(int serviceId) const {
 }
 
 bool Studio::tariffInUse(int serviceId, int tariffId) const {
-    return orderItems_.findIf([&](const OrderItem& i) {
+    return orderItems_.findIf([&serviceId, &tariffId](const OrderItem& i) {
                return i.data().serviceId == serviceId && i.data().params.tariffId == tariffId;
            }) != nullptr;
 }
@@ -418,7 +418,7 @@ std::vector<int> Studio::notifyUser(int userId, NotificationData data) {
     data.userId = userId;
     if (data.createdAt == DateTime()) data.createdAt = currentTime();
     if (!data.key.empty() &&
-        notifications_.findIf([&](const Notification& n) { return n.getUserId() == userId && n.data().key == data.key; }))
+        notifications_.findIf([&userId, &data](const Notification& n) { return n.getUserId() == userId && n.data().key == data.key; }))
         return {};
     data.id = notifications_.nextId();
     const int id = data.id;
@@ -817,7 +817,8 @@ std::vector<DateTime> Studio::freeSlots(int roomId, int engineerId, const DateTi
     const long long dur = std::llround(hours * 60.0);
     std::vector<DateTime> result;
     for (long long m = kOpenHour * 60; m + dur <= kCloseHour * 60; m += kSlotStepMinutes) {
-        const long long s = dayStart + m, e = s + dur;
+        const long long s = dayStart + m;
+        const long long e = s + dur;
         if (isRoomOrClientBusy(roomId, opt.clientId, s, e, opt.ignoreSessionId)) continue;
         if (!canTakeSession(engineerId, opt.skill, DateTime::fromMinutes(s), hours, opt.ignoreSessionId)) continue;
         result.push_back(DateTime::fromMinutes(s));
@@ -834,10 +835,11 @@ std::vector<DateTime> Studio::freeSlotsAnyEngineer(int roomId, const DateTime& d
     const long long dur = std::llround(hours * 60.0);
     std::vector<DateTime> result;
     for (long long m = kOpenHour * 60; m + dur <= kCloseHour * 60; m += kSlotStepMinutes) {
-        const long long s = dayStart + m, e = s + dur;
+        const long long s = dayStart + m;
+        const long long e = s + dur;
         if (isRoomOrClientBusy(roomId, opt.clientId, s, e, opt.ignoreSessionId)) continue;
         const DateTime start = DateTime::fromMinutes(s);
-        const bool anyone = std::any_of(engineers_.begin(), engineers_.end(), [&](const SoundEngineer& eng) {
+        const bool anyone = std::any_of(engineers_.begin(), engineers_.end(), [&opt, &start, &hours, this](const SoundEngineer& eng) {
             return canTakeSession(eng.getId(), opt.skill, start, hours, opt.ignoreSessionId);
         });
         if (anyone) result.push_back(start);
@@ -893,7 +895,7 @@ std::vector<int> Studio::moveSession(int sessionId, int roomId, const DateTime& 
 }
 
 std::string Studio::describeSession(const Session& s) const {
-    const StudioRoom* room = rooms_.findIf([&](const StudioRoom& r) { return r.getId() == s.roomId(); });
+    const StudioRoom* room = rooms_.findIf([&s](const StudioRoom& r) { return r.getId() == s.roomId(); });
     return s.typeName() + " " + s.start().toString() + (room ? ", " + room->getName() : std::string());
 }
 
@@ -1172,7 +1174,7 @@ std::vector<const Person*> Studio::allPeople() const {
 
 std::vector<const Client*> Studio::findClients(const std::string& nameSubstr, double minDiscount, double maxDiscount) const {
     const std::string needle = util::toLowerUtf8(nameSubstr);
-    return clients_.findAll([&](const Client& c) {
+    return clients_.findAll([&minDiscount, &maxDiscount, &needle](const Client& c) {
         if (c.getDiscountPercent() < minDiscount || c.getDiscountPercent() > maxDiscount) return false;
         if (needle.empty()) return true;
         return util::toLowerUtf8(c.getName()).find(needle) != std::string::npos ||
@@ -1408,7 +1410,7 @@ void Studio::restore(AuditEntry e) {
 
 void Studio::restore(Notification n) {
     const NotificationData& d = n.data();
-    const User* u = users_.findIf([&](const User& x) { return x.getId() == d.userId; });
+    const User* u = users_.findIf([&d](const User& x) { return x.getId() == d.userId; });
     if (u == nullptr) throw ConstraintViolationException("адресат уведомления #" + std::to_string(d.userId) + " не найден");
     if (d.sessionId != 0) sessions_.get(d.sessionId);
     notifications_.add(std::move(n));

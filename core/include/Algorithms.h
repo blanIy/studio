@@ -35,7 +35,9 @@ void mergeSortImpl(std::vector<T>& v, std::vector<T>& tmp, std::size_t lo, std::
     const std::size_t mid = lo + (hi - lo) / 2;
     mergeSortImpl(v, tmp, lo, mid, less);
     mergeSortImpl(v, tmp, mid, hi, less);
-    std::size_t i = lo, j = mid, k = lo;
+    std::size_t i = lo;
+    std::size_t j = mid;
+    std::size_t k = lo;
     while (i < mid && j < hi) tmp[k++] = less(v[j], v[i]) ? std::move(v[j++]) : std::move(v[i++]);
     while (i < mid) tmp[k++] = std::move(v[i++]);
     while (j < hi) tmp[k++] = std::move(v[j++]);

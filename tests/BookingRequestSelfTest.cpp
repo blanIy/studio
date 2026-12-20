@@ -63,30 +63,30 @@ namespace {
         const DateTime decided(2026, 12, 10, 11, 0);
 
         // Некорректные часы и typeParam
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 1, SessionType::RECORDING, 2, desired, 0.25);
             d.createdAt = created;
             BookingRequest r(d);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 1, SessionType::RECORDING, 2, desired, 12.5);
             d.createdAt = created;
             BookingRequest r(d);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 1, SessionType::RECORDING, 0, desired, 2.0);
             d.createdAt = created;
             BookingRequest r(d);
             });
 
         // Длина комментария и причины решения
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 1, SessionType::RECORDING, 2, desired, 2.0);
             d.createdAt = created;
             d.comment = std::string(BookingRequest::kMaxCommentLength + 1, 'a');
             BookingRequest r(d);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 0, SessionType::REHEARSAL, 3, desired, 2.0);
             d.createdAt = created;
             d.status = RequestStatus::REJECTED;
@@ -95,35 +95,35 @@ namespace {
             });
 
         // Инварианты статусов
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 1, SessionType::RECORDING, 2, desired, 2.0);
             d.createdAt = created;
             d.status = RequestStatus::PENDING;
             d.sessionId = 5;
             BookingRequest r(d);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 1, SessionType::RECORDING, 2, desired, 2.0);
             d.createdAt = created;
             d.status = RequestStatus::PENDING;
             d.decisionNote = "не должно быть";
             BookingRequest r(d);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 1, SessionType::RECORDING, 2, desired, 2.0);
             d.createdAt = created;
             d.status = RequestStatus::APPROVED;
             d.sessionId = 0;
             BookingRequest r(d);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 1, SessionType::RECORDING, 2, desired, 2.0);
             d.createdAt = created;
             d.status = RequestStatus::REJECTED;
             d.decisionNote = "";
             BookingRequest r(d);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&desired, &created] {
             RequestData d = makeRequestBase(1, 1, SessionType::RECORDING, 2, desired, 2.0);
             d.createdAt = created;
             d.status = RequestStatus::CANCELLED;
@@ -175,7 +175,7 @@ namespace {
         assert(cancelledRestored.getStatus() == RequestStatus::CANCELLED);
         assert(cancelledRestored.getDecidedAt() == decided);
 
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([] {
             BookingRequest::fromFields({ "1", "2", "3", "RECORDING", "2" });
             });
 
@@ -192,7 +192,7 @@ namespace {
             BookingRequest ok(d);
             assert(ok.getComment() == d.comment);
             d.comment = repeat("ж", 501);
-            expectThrows<ValidationException>([&] { BookingRequest bad(d); });
+            expectThrows<ValidationException>([&d] { BookingRequest bad(d); });
 
             d.comment.clear();
             BookingRequest pend(d);
@@ -200,7 +200,7 @@ namespace {
             okNote.reject(repeat("ф", 300), decided);
             assert(okNote.getStatus() == RequestStatus::REJECTED);
             BookingRequest badNote = pend;
-            expectThrows<ValidationException>([&] { badNote.reject(repeat("ф", 301), decided); });
+            expectThrows<ValidationException>([&badNote, &repeat, &decided] { badNote.reject(repeat("ф", 301), decided); });
             assert(badNote.getStatus() == RequestStatus::PENDING);
         }
     }
@@ -226,33 +226,33 @@ namespace {
             makeRequestBase(c1, 0, SessionType::REHEARSAL, 4, DateTime(2026, 12, 10, 12, 0), 2.0), now);
         assert(reqReh > 0);
 
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &c1, &now] {
             studio.submitRequest(
                 makeRequestBase(c1, 0, SessionType::RECORDING, 4, DateTime(2026, 12, 10, 15, 0), 2.0), now);
             });
 
         // Чужой проект запрещён
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &c1, &pOther, &now] {
             studio.submitRequest(
                 makeRequestBase(c1, pOther, SessionType::RECORDING, 4, DateTime(2026, 12, 10, 15, 0), 2.0), now);
             });
 
         // Сведение на проекте в статусе DEMO запрещено
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &c1, &pDemo, &now] {
             studio.submitRequest(
                 makeRequestBase(c1, pDemo, SessionType::MIXING, 6, DateTime(2026, 12, 10, 15, 0), 2.0), now);
             });
 
         // Время в прошлом, вне 08-24, через полночь
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&studio, &c1, &now] {
             studio.submitRequest(
                 makeRequestBase(c1, 0, SessionType::REHEARSAL, 3, DateTime(2026, 12, 10, 8, 59), 1.0), now);
             });
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &c1, &now] {
             studio.submitRequest(
                 makeRequestBase(c1, 0, SessionType::REHEARSAL, 3, DateTime(2026, 12, 11, 7, 30), 1.0), now);
             });
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &c1, &now] {
             studio.submitRequest(
                 makeRequestBase(c1, 0, SessionType::REHEARSAL, 3, DateTime(2026, 12, 11, 22, 0), 3.0), now);
             });
@@ -261,7 +261,7 @@ namespace {
         const DateTime slotA(2026, 12, 11, 10, 0);
         const int reqA = studio.submitRequest(
             makeRequestBase(c1, 0, SessionType::REHEARSAL, 3, slotA, 2.0), now);
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &c1, &slotA, &now] {
             studio.submitRequest(
                 makeRequestBase(c1, 0, SessionType::REHEARSAL, 4, slotA, 1.5), now);
             });
@@ -272,20 +272,20 @@ namespace {
             const int hour = 8 + static_cast<int>((i - 2) % 8) * 2;
             studio.submitRequest(makeRequestBase(c1, 0, SessionType::REHEARSAL, 2, DateTime(2026, 12, day, hour, 0), 1.0), now);
         }
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &c1, &now] {
             studio.submitRequest(
                 makeRequestBase(c1, 0, SessionType::REHEARSAL, 2, DateTime(2026, 12, 12, 10, 0), 1.0), now);
             });
 
         // Переходы из не-PENDING и пустая причина отклонения
         studio.cancelRequest(reqReh, now);
-        expectThrows<InvalidStatusTransitionException>([&] {
+        expectThrows<InvalidStatusTransitionException>([&studio, &reqReh, &now] {
             studio.cancelRequest(reqReh, now);
             });
-        expectThrows<InvalidStatusTransitionException>([&] {
+        expectThrows<InvalidStatusTransitionException>([&studio, &reqReh, &now] {
             studio.rejectRequest(reqReh, "поздно", now);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&studio, &reqA, &now] {
             studio.rejectRequest(reqA, "   ", now);
             });
 
@@ -306,7 +306,7 @@ namespace {
         assert(createdSession.start() == DateTime(2026, 12, 11, 11, 0));
         assert(createdSession.durationHours() == 1.5);
 
-        expectThrows<InvalidStatusTransitionException>([&] {
+        expectThrows<InvalidStatusTransitionException>([&studio, &reqA, &okApproval, &now] {
             studio.approveRequest(reqA, okApproval, now);
             });
 
@@ -318,7 +318,7 @@ namespace {
         conflictApproval.engineerId = e2;
 
         const std::size_t sessionsBeforeConflict = studio.sessions().size();
-        expectThrows<ScheduleConflictException>([&] {
+        expectThrows<ScheduleConflictException>([&studio, &reqConflict, &conflictApproval, &now] {
             studio.approveRequest(reqConflict, conflictApproval, now);
             });
         assert(studio.sessions().size() == sessionsBeforeConflict);
@@ -333,7 +333,7 @@ namespace {
         brokenApproval.engineerId = e1;
 
         const std::size_t sessionsBeforeBroken = studio.sessions().size();
-        expectThrows<EquipmentUnavailableException>([&] {
+        expectThrows<EquipmentUnavailableException>([&studio, &reqBroken, &brokenApproval, &now] {
             studio.approveRequest(reqBroken, brokenApproval, now);
             });
         assert(studio.sessions().size() == sessionsBeforeBroken);
@@ -389,7 +389,7 @@ namespace {
 
         // availableAssignments для не-PENDING -> ConstraintViolationException
         studio.rejectRequest(reqSlot2, "перенос", now);
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &reqSlot2] {
             studio.availableAssignments(reqSlot2);
             });
 
@@ -421,25 +421,25 @@ namespace {
         assert(studio.sessions().size() == sessionsBeforeEstimate + allTypes.size());
 
         // Неверные id и часы в estimateCost
-        expectThrows<NotFoundException>([&] {
+        expectThrows<NotFoundException>([&studio, &e2] {
             studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, 9999, e2);
             });
-        expectThrows<NotFoundException>([&] {
+        expectThrows<NotFoundException>([&studio, &r2] {
             studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, r2, 9999);
             });
-        expectThrows<NotFoundException>([&] {
+        expectThrows<NotFoundException>([&studio, &r2, &e2] {
             studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, r2, e2, 9999);
             });
-        expectThrows<NotFoundException>([&] {
+        expectThrows<NotFoundException>([&studio, &r2, &e2, &c1] {
             studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, r2, e2, c1, 9999);
             });
-        expectThrows<NotFoundException>([&] {
+        expectThrows<NotFoundException>([&studio, &r2, &e2, &c1] {
             studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, r2, e2, c1, 0, { 9999 });
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&studio, &r2, &e2] {
             studio.estimateCost(SessionType::REHEARSAL, 2, 0.2, r2, e2);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&studio, &r2, &e2] {
             studio.estimateCost(SessionType::REHEARSAL, 0, 1.0, r2, e2);
             });
 
@@ -459,13 +459,13 @@ namespace {
             makeRequestBase(c2, 0, SessionType::REHEARSAL, 2, DateTime(2026, 12, 18, 15, 0), 1.0), now);
         studio.cancelRequest(reqCancelled, now);
 
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &c2] {
             studio.removeClient(c2);
             });
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &p1] {
             studio.removeProject(p1);
             });
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &e2] {
             studio.removeEngineer(e2);
             });
 
@@ -535,7 +535,7 @@ namespace {
         Studio targetStudio;
         const int tc = targetStudio.registerClient(Client(0, "Живой", "+375297000001", "live@br.by", "L", 0.0));
         (void)tc;
-        expectThrows<DataCorruptionException>([&] {
+        expectThrows<DataCorruptionException>([&targetStudio, &badClientPath] {
             Storage::load(targetStudio, badClientPath.string());
             });
         assert(targetStudio.clients().size() == 1);
@@ -563,7 +563,7 @@ namespace {
                 }
             }
         }
-        expectThrows<DataCorruptionException>([&] {
+        expectThrows<DataCorruptionException>([&targetStudio, &badSessionPath] {
             Storage::load(targetStudio, badSessionPath.string());
             });
 
@@ -599,29 +599,29 @@ namespace {
         const int client2Id = studio.users().get(client2UserId).getLinkedPersonId();
 
         // Без входа -> AuthenticationException
-        expectThrows<AuthenticationException>([&] {
+        expectThrows<AuthenticationException>([&svc] {
             svc.visibleRequests();
             });
-        expectThrows<AuthenticationException>([&] {
+        expectThrows<AuthenticationException>([&svc, &client1Id, &now] {
             svc.submit(makeRequestBase(client1Id, 0, SessionType::REHEARSAL, 2, DateTime(2026, 12, 12, 10, 0), 1.0), now);
             });
 
         // ENGINEER -> PermissionDeniedException на всё
         auth.login("eng_user", "Studio#Mix2026", now);
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&svc] {
             svc.visibleRequests();
             });
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&svc] {
             svc.pendingForReview();
             });
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&svc, &client1Id, &now] {
             svc.submit(makeRequestBase(client1Id, 0, SessionType::REHEARSAL, 2, DateTime(2026, 12, 12, 10, 0), 1.0), now);
             });
         auth.logout();
 
         // CLIENT подаёт только за себя, видит только свои, не может approve/reject, не может отменить чужую
         auth.login("client1", "Band#Alpha2026", now);
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&client2Id, &svc, &now] {
             RequestData wrongClientReq = makeRequestBase(client2Id, 0, SessionType::REHEARSAL, 2, DateTime(2026, 12, 12, 10, 0), 1.0);
             svc.submit(wrongClientReq, now);
             });
@@ -631,23 +631,23 @@ namespace {
         assert(studio.requests().get(req1).getClientId() == client1Id);
 
         assert(svc.visibleRequests().size() == 1);
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&svc, &req1, &r1, &engId, &now] {
             svc.approve(req1, ApprovalData{ r1, engId, 0, {}, std::nullopt, std::nullopt }, now);
             });
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&svc, &req1, &now] {
             svc.reject(req1, "нельзя", now);
             });
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&svc, &req1] {
             svc.availableAssignments(req1);
             });
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&svc] {
             svc.pendingForReview();
             });
         auth.logout();
 
         auth.login("client2", "Band#Bravo2026", now);
         assert(svc.visibleRequests().empty());
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&svc, &req1, &now] {
             svc.cancel(req1, now);
             });
         auth.logout();

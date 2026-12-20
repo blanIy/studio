@@ -134,7 +134,7 @@ ExtendedSeedResult seedExtendedDemo(Studio& st, const std::filesystem::path& med
     // ----- база дат -----
     DateTime today = st.currentTime().dayStart();
     if (today.year() < 2024) today = DateTime(2026, 12, 15, 0, 0);
-    const auto at = [&](int day, int hour, int minute = 0) {
+    const auto at = [&today](int day, int hour, int minute = 0) {
         return DateTime::fromMinutes(today.toMinutes() + static_cast<long long>(day) * 24 * 60 + hour * 60 + minute);
     };
     st.noteTime(at(-30, 8));
@@ -151,7 +151,7 @@ ExtendedSeedResult seedExtendedDemo(Studio& st, const std::filesystem::path& med
     rooms.push_back(roomC);
 
     // ----- оборудование: зал C, дополнение зала A и склад запасных -----
-    const auto equip = [&](const char* model, EquipmentType type, double fee, bool critical) {
+    const auto equip = [&st](const char* model, EquipmentType type, double fee, bool critical) {
         return st.registerEquipment(Equipment(0, model, type, fee, critical, true));
     };
     st.installEquipment(roomC, equip("Neumann TLM 103", EquipmentType::MIC, 15.0, false));
@@ -181,13 +181,11 @@ ExtendedSeedResult seedExtendedDemo(Studio& st, const std::filesystem::path& med
     st.registerProducer(Producer(0, "Станислав Рэй", "+375291000023", "rey@studio.by", "электроника", 28.0));
     res.producers = 3;
     int producerId = 0;
-    for (const auto& p : st.producers()) {
-        producerId = p.getId();
-        break;
-    }
+    const auto firstProducer = st.producers().begin();
+    if (firstProducer != st.producers().end()) producerId = firstProducer->getId();
 
     // ----- учётные записи -----
-    const auto addUser = [&](const std::string& login, Role role, int personId) {
+    const auto addUser = [&st](const std::string& login, Role role, int personId) {
         const std::string salt = PasswordHasher::generateSalt();
         st.registerUser(User(0, login, salt, PasswordHasher::hash(kDemoPassword, salt), role, personId));
     };
@@ -195,12 +193,12 @@ ExtendedSeedResult seedExtendedDemo(Studio& st, const std::filesystem::path& med
     for (std::size_t i = 0; i < engineerIds.size(); ++i) addUser(kEngineers[i].login, Role::ENGINEER, engineerIds[i]);
 
     // ----- заказы: через настоящий сервис оформления, как у клиента -----
-    const auto serviceId = [&](const std::string& name) {
+    const auto serviceId = [&st](const std::string& name) {
         for (const auto& s : st.services())
             if (s->getName() == name) return s->getId();
         return 0;
     };
-    const auto tariffId = [&](int svc, int index) {
+    const auto tariffId = [&st](int svc, int index) {
         const auto& list = st.services().get(svc)->tariffs();
         return list.empty() ? 0 : list[static_cast<std::size_t>(index) % list.size()].id;
     };

@@ -36,7 +36,12 @@ struct CostContext {
 };
 
 struct SessionData {
-    int id = 0, clientId = 0, engineerId = 0, roomId = 0, projectId = 0, producerId = 0;
+    int id = 0;
+    int clientId = 0;
+    int engineerId = 0;
+    int roomId = 0;
+    int projectId = 0;
+    int producerId = 0;
     DateTime start;
     double durationHours = 1.0;
     std::vector<int> rentedEquipmentIds;

@@ -91,7 +91,7 @@ void testCanTakeSession() {
     assert(st.canTakeSession(mixOnly, Skill::MIXING, at(10), 1.0));
     assert(st.canTakeSession(mixOnly, std::nullopt, at(10), 1.0));
     assert(st.canTakeSession(0, Skill::RECORDING, at(10), 1.0));  // без инженера
-    expectThrows<NotFoundException>([&] { st.canTakeSession(999, Skill::RECORDING, at(10), 1.0); });
+    expectThrows<NotFoundException>([&st] { st.canTakeSession(999, Skill::RECORDING, at(10), 1.0); });
 
     // занятость и перерыв 30 минут
     const int s1 = w.book(e1, at(10), 1.0);
@@ -155,10 +155,10 @@ void testFreeSlots() {
     assert(empty.size() == 31 && empty.front() == at(8) && empty.back() == at(23));
     assert(w.studio.freeSlots(room, 0, kDay, 12.0).size() == 9);  // 08:00 ... 12:00
     assert(w.studio.freeSlots(room, 0, kDay, 12.0).back() == at(12));
-    expectThrows<ValidationException>([&] { w.studio.freeSlots(room, e1, kDay, 0.25); });
-    expectThrows<ValidationException>([&] { w.studio.freeSlots(room, e1, kDay, 13.0); });
-    expectThrows<NotFoundException>([&] { w.studio.freeSlots(999, e1, kDay, 1.0); });
-    expectThrows<NotFoundException>([&] { w.studio.freeSlots(room, 999, kDay, 1.0); });
+    expectThrows<ValidationException>([&w, &room, &e1] { w.studio.freeSlots(room, e1, kDay, 0.25); });
+    expectThrows<ValidationException>([&w, &room, &e1] { w.studio.freeSlots(room, e1, kDay, 13.0); });
+    expectThrows<NotFoundException>([&w, &e1] { w.studio.freeSlots(999, e1, kDay, 1.0); });
+    expectThrows<NotFoundException>([&w, &room] { w.studio.freeSlots(room, 999, kDay, 1.0); });
 
     const int client = w.addClient();
     const int s1 = w.book(e1, at(10), 1.0, room, client);
@@ -277,12 +277,12 @@ void testAdminEdits() {
     Studio& st = w.studio;
 
     // перенос
-    expectThrows<ValidationException>([&] { st.rescheduleSession(s1, at(15), "  ", kStamp); });
-    expectThrows<ConstraintViolationException>([&] { st.rescheduleSession(s1, at(7), "причина", kStamp); });
-    expectThrows<ConstraintViolationException>([&] { st.rescheduleSession(s1, at(23, 30), "причина", kStamp); });
+    expectThrows<ValidationException>([&st, &s1] { st.rescheduleSession(s1, at(15), "  ", kStamp); });
+    expectThrows<ConstraintViolationException>([&st, &s1] { st.rescheduleSession(s1, at(7), "причина", kStamp); });
+    expectThrows<ConstraintViolationException>([&st, &s1] { st.rescheduleSession(s1, at(23, 30), "причина", kStamp); });
     assert(st.sessions().get(s1)->start() == at(10) && st.sessions().get(s1)->adminAction() == AdminAction::NONE);
     w.book(e2, at(15), 1.0, room);  // зал занят в 15:00
-    expectThrows<ScheduleConflictException>([&] { st.rescheduleSession(s1, at(15), "причина", kStamp); });
+    expectThrows<ScheduleConflictException>([&st, &s1] { st.rescheduleSession(s1, at(15), "причина", kStamp); });
     assert(st.sessions().get(s1)->start() == at(10) && st.sessions().get(s1)->adminAction() == AdminAction::NONE);
     st.rescheduleSession(s1, at(10, 30), "Сдвиг на полчаса", kStamp);  // пересечение с самой собой допустимо
     assert(st.sessions().get(s1)->start() == at(10, 30));
@@ -292,15 +292,15 @@ void testAdminEdits() {
 
     // перерыв инженера после переноса
     const int s3 = w.book(e1, at(13), 1.0);
-    expectThrows<ConstraintViolationException>([&] { st.rescheduleSession(s1, at(11, 40), "причина", kStamp); });  // конец 12:40, до 13:00 только 20 минут
+    expectThrows<ConstraintViolationException>([&st, &s1] { st.rescheduleSession(s1, at(11, 40), "причина", kStamp); });  // конец 12:40, до 13:00 только 20 минут
     (void)s3;
 
     // смена инженера
-    expectThrows<ValidationException>([&] { st.reassignSession(s1, e2, "", kStamp); });
-    expectThrows<NotFoundException>([&] { st.reassignSession(s1, 999, "причина", kStamp); });
-    expectThrows<ConstraintViolationException>([&] { st.reassignSession(s1, mixOnly, "причина", kStamp); });
+    expectThrows<ValidationException>([&st, &s1, &e2] { st.reassignSession(s1, e2, "", kStamp); });
+    expectThrows<NotFoundException>([&st, &s1] { st.reassignSession(s1, 999, "причина", kStamp); });
+    expectThrows<ConstraintViolationException>([&st, &s1, &mixOnly] { st.reassignSession(s1, mixOnly, "причина", kStamp); });
     w.book(e2, at(10, 30), 1.0);  // e2 занят одновременно с s1
-    expectThrows<ScheduleConflictException>([&] { st.reassignSession(s1, e2, "причина", kStamp); });
+    expectThrows<ScheduleConflictException>([&st, &s1, &e2] { st.reassignSession(s1, e2, "причина", kStamp); });
     assert(st.sessions().get(s1)->engineerId() == e1 && st.sessions().get(s1)->adminAction() == AdminAction::RESCHEDULED);
     const int e4 = w.addEngineer("И4", SkillSet{Skill::RECORDING});
     st.reassignSession(s1, e4, "Болезнь инженера", kStamp);
@@ -314,7 +314,7 @@ void testAdminEdits() {
     rd.durationHours = 2.0;
     const int rental = st.planSession(SessionType::RENTAL, rd, 1);
     st.confirmSession(rental);
-    expectThrows<ConstraintViolationException>([&] { st.reassignSession(rental, e4, "причина", kStamp); });
+    expectThrows<ConstraintViolationException>([&st, &rental, &e4] { st.reassignSession(rental, e4, "причина", kStamp); });
     st.rescheduleSession(rental, at(18), "Перенос по просьбе студии", kStamp);
     assert(st.sessions().get(rental)->start() == at(18) && st.sessions().get(rental)->engineerId() == 0);
 
@@ -331,23 +331,23 @@ void testAdminEdits() {
     st.rescheduleSession(planned, at(15), "Согласовано с клиентом", kStamp);
     assert(st.sessions().get(planned)->start() == at(15) &&
            st.sessions().get(planned)->status() == SessionStatus::PLANNED);
-    expectThrows<ScheduleConflictException>([&] { st.confirmSession(planned); });
+    expectThrows<ScheduleConflictException>([&st, &planned] { st.confirmSession(planned); });
 
     // отмена администратором
-    expectThrows<ValidationException>([&] { st.cancelSessionByAdmin(s1, " ", kStamp); });
+    expectThrows<ValidationException>([&st, &s1] { st.cancelSessionByAdmin(s1, " ", kStamp); });
     assert(st.sessions().get(s1)->status() == SessionStatus::CONFIRMED);
     st.cancelSessionByAdmin(s1, "Зал закрыт на уборку", kStamp);
     assert(st.sessions().get(s1)->status() == SessionStatus::CANCELLED);
     assert(st.sessions().get(s1)->adminAction() == AdminAction::CANCELLED);
     assert(st.sessions().get(s1)->adminNote() == "Зал закрыт на уборку");
-    expectThrows<InvalidStatusTransitionException>([&] { st.cancelSessionByAdmin(s1, "ещё раз", kStamp); });
-    expectThrows<InvalidStatusTransitionException>([&] { st.rescheduleSession(s1, at(16), "причина", kStamp); });
-    expectThrows<InvalidStatusTransitionException>([&] { st.reassignSession(s1, e2, "причина", kStamp); });
+    expectThrows<InvalidStatusTransitionException>([&st, &s1] { st.cancelSessionByAdmin(s1, "ещё раз", kStamp); });
+    expectThrows<InvalidStatusTransitionException>([&st, &s1] { st.rescheduleSession(s1, at(16), "причина", kStamp); });
+    expectThrows<InvalidStatusTransitionException>([&st, &s1, &e2] { st.reassignSession(s1, e2, "причина", kStamp); });
     // освободившееся время снова доступно
     assert(st.canTakeSession(e4, Skill::RECORDING, at(10, 30), 1.0));
 
     // слишком длинная причина
-    expectThrows<ValidationException>([&] { st.rescheduleSession(rental, at(19), std::string(301, 'a'), kStamp); });
+    expectThrows<ValidationException>([&st, &rental] { st.rescheduleSession(rental, at(19), std::string(301, 'a'), kStamp); });
     assert(st.sessions().get(rental)->start() == at(18));
 }
 
@@ -375,7 +375,7 @@ void testAdminFieldsPersistence() {
     std::vector<std::string> bad(fields.begin() + 1, fields.end());
     bad[11] = "NONE";
     bad[12] = "причина без действия";
-    expectThrows<ValidationException>([&] { sessionFromFields(bad); });
+    expectThrows<ValidationException>([&bad] { sessionFromFields(bad); });
 }
 
 }  // namespace

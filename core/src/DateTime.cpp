@@ -51,8 +51,14 @@ DateTime::DateTime(int year, int month, int day, int hour, int minute)
 
 DateTime DateTime::parse(const std::string& text) {
     std::istringstream in(text);
-    int y = 0, m = 0, d = 0, h = 0, mi = 0;
-    char c1 = 0, c2 = 0, c3 = 0;
+    int y = 0;
+    int m = 0;
+    int d = 0;
+    int h = 0;
+    int mi = 0;
+    char c1 = 0;
+    char c2 = 0;
+    char c3 = 0;
     if (!(in >> y >> c1 >> m >> c2 >> d) || c1 != '-' || c2 != '-')
         throw ValidationException("дата должна иметь формат ГГГГ-ММ-ДД [ЧЧ:ММ]");
     in >> std::ws;
@@ -72,7 +78,9 @@ DateTime DateTime::fromMinutes(long long total) {
     long long days = total / 1440;
     long long rem = total % 1440;
     if (rem < 0) { rem += 1440; --days; }
-    int y = 0, m = 0, d = 0;
+    int y = 0;
+    int m = 0;
+    int d = 0;
     civilFromDays(days, y, m, d);
     return DateTime(y, m, d, static_cast<int>(rem / 60), static_cast<int>(rem % 60));
 }

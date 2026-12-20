@@ -61,7 +61,12 @@ struct Env {
     OrderService orders;
     NotificationService notes;
     EquipmentFailureService failures;
-    int clientId = 0, clientUser = 0, otherClientId = 0, otherUser = 0, adminUser = 0, volkovUser = 0;
+    int clientId = 0;
+    int clientUser = 0;
+    int otherClientId = 0;
+    int otherUser = 0;
+    int adminUser = 0;
+    int volkovUser = 0;
     int critical = 0;   // критичное исправное оборудование зала 1
     int rentable = 0;   // арендуемое некритичное оборудование зала 1
     std::vector<int> spares;
@@ -210,7 +215,7 @@ void testCheckoutNotificationsAndRollback() {
     const std::size_t before = r.st.notifications().size();
     MockPaymentGateway g2;
     PaymentDetails c2{"1", "H", "01/30", "1"};
-    expectThrows<FileException>([&] { broken.checkout({}, g2, c2, kNow); });
+    expectThrows<FileException>([&broken, &g2, &c2] { broken.checkout({}, g2, c2, kNow); });
     assert(r.st.notifications().size() == before);
     assert(r.st.orderItems().get(rec).isUnpaid());
 }
@@ -221,14 +226,14 @@ void testNotificationService() {
     (void)item;
     // без входа
     e.auth.logout();
-    expectThrows<PermissionDeniedException>([&] { e.notes.mine(); });
+    expectThrows<PermissionDeniedException>([&e] { e.notes.mine(); });
     e.asClient();
     const auto mine = e.notes.mine();
     assert(mine.size() == 1 && mine[0]->data().type == NotificationType::PAYMENT_CONFIRMED && !mine[0]->isRead());
     assert(e.notes.unreadCount() == 1);
     e.asOther();
     assert(e.notes.mine().empty() && e.notes.unreadCount() == 0);
-    expectThrows<PermissionDeniedException>([&] { e.notes.markRead(mine[0]->getId()); });
+    expectThrows<PermissionDeniedException>([&e, &mine] { e.notes.markRead(mine[0]->getId()); });
     e.asClient();
     e.notes.markRead(mine[0]->getId());
     assert(e.notes.unreadCount() == 0 && e.st.notifications().get(mine[0]->getId()).isRead());
@@ -311,9 +316,9 @@ void testFailureLevel1Spare() {
     const auto& rented = e.st.sessions().get(sid)->rentedEquipmentIds();
     assert(rented.size() == 1 && rented[0] == rep2.actions[0].spareId && e.st.roomOfEquipment(rented[0]) == 1);
     // исправное оборудование обрабатывать нельзя
-    expectThrows<ConstraintViolationException>([&] { e.failures.handle(rented[0], kNow); });
+    expectThrows<ConstraintViolationException>([&e, &rented] { e.failures.handle(rented[0], kNow); });
     // поломка, не затрагивающая будущие сессии
-    const int stockItem = [&] {
+    const int stockItem = [&e] {
         for (const auto& x : e.st.equipment())
             if (x.isWorking() && e.st.roomOfEquipment(x.getId()) == 0) return x.getId();
         return 0;
@@ -389,16 +394,16 @@ void testFailureOfferAcceptDeclineExpire() {
 
     // права: чужой клиент, администратор и гость не могут отвечать
     e.asOther();
-    expectThrows<PermissionDeniedException>([&] { e.failures.acceptOffer(offerId, 0, kNow); });
+    expectThrows<PermissionDeniedException>([&e, &offerId] { e.failures.acceptOffer(offerId, 0, kNow); });
     e.asAdmin();
-    expectThrows<PermissionDeniedException>([&] { e.failures.acceptOffer(offerId, 0, kNow); });
+    expectThrows<PermissionDeniedException>([&e, &offerId] { e.failures.acceptOffer(offerId, 0, kNow); });
     assert(e.failures.openOffers().size() == 1);
     e.asClient();
     assert(e.failures.myOffers().size() == 1);
-    expectThrows<ValidationException>([&] { e.failures.acceptOffer(offerId, 3, kNow); });
+    expectThrows<ValidationException>([&e, &offerId] { e.failures.acceptOffer(offerId, 3, kNow); });
     // выбранное окно успели занять: ответ отклоняется, предложение остаётся открытым
     e.foreignRental(2, at(21, 10, 30), 1.0);
-    expectThrows<ScheduleConflictException>([&] { e.failures.acceptOffer(offerId, 2, kNow); });
+    expectThrows<ScheduleConflictException>([&e, &offerId] { e.failures.acceptOffer(offerId, 2, kNow); });
     assert(e.st.offers().get(offerId).isOpen() && e.st.sessions().get(sid)->roomId() == 1);
     assert(e.st.orderItems().get(item).status() == OrderItemStatus::AWAITING_CLIENT);
     e.failures.acceptOffer(offerId, 0, kNow);
@@ -408,7 +413,7 @@ void testFailureOfferAcceptDeclineExpire() {
     assert(e.st.orderItems().get(item).status() == OrderItemStatus::PAID);
     assert(near(e.st.orderItems().get(item).data().refundedAmount, 40.0));  // разница в цене зала
     assert(countOf(e.st, e.adminUser, NotificationType::OFFER_ANSWERED) == 1);
-    expectThrows<InvalidStatusTransitionException>([&] { e.failures.acceptOffer(offerId, 0, kNow); });
+    expectThrows<InvalidStatusTransitionException>([&e, &offerId] { e.failures.acceptOffer(offerId, 0, kNow); });
 
     // --- вернуть деньги
     Env d;
@@ -451,7 +456,7 @@ void testFailureOfferAcceptDeclineExpire() {
     const int offer4 = n.failures.handle(n.critical, kNow).actions[0].offerId;
     assert(n.st.offers().get(offer4).data().options.empty());
     n.asClient();
-    expectThrows<ValidationException>([&] { n.failures.acceptOffer(offer4, 0, kNow); });
+    expectThrows<ValidationException>([&n, &offer4] { n.failures.acceptOffer(offer4, 0, kNow); });
     n.failures.declineOffer(offer4, kNow);
     assert(n.st.orderItems().get(item4).status() == OrderItemStatus::REFUNDED);
 }
@@ -487,7 +492,7 @@ void testFailureLogAndPersistence() {
     out << text;
     out.close();
     Studio untouched;
-    expectThrows<DataCorruptionException>([&] { Storage::load(untouched, kTmp + "/bad.db"); });
+    expectThrows<DataCorruptionException>([&untouched] { Storage::load(untouched, kTmp + "/bad.db"); });
 }
 
 }  // namespace

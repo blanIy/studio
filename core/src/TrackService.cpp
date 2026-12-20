@@ -85,7 +85,7 @@ bool TrackService::canAccessProject(const User& user, int projectId) const {
         return pr.getClientId() == user.getLinkedPersonId();
     case Role::ENGINEER: {
         const int engId = user.getLinkedPersonId();
-        return studio_.sessions().findIf([&](const std::unique_ptr<Session>& s) {
+        return studio_.sessions().findIf([&projectId, &engId](const std::unique_ptr<Session>& s) {
             return s->projectId() == projectId &&
                 s->engineerId() == engId &&
                 s->status() != SessionStatus::CANCELLED;

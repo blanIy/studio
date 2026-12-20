@@ -10,6 +10,11 @@
 class StudioRoom {
 public:
     StudioRoom() = default;
+    StudioRoom(const StudioRoom&) = default;
+    StudioRoom(StudioRoom&&) noexcept = default;
+    StudioRoom& operator=(const StudioRoom&) = default;
+    StudioRoom& operator=(StudioRoom&&) noexcept = default;
+    ~StudioRoom() = default;
     StudioRoom(int id, std::string name, double recordingRatePerHour, double rentalRatePerHour);
 
     int getId() const { return id_; }

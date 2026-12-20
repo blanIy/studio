@@ -28,11 +28,20 @@
 #include "User.h"
 
 struct StudioStats {
-    std::size_t clients = 0, engineers = 0, rooms = 0, equipment = 0, projects = 0;
-    std::size_t sessionsTotal = 0, sessionsConfirmed = 0, sessionsCancelled = 0;
-    std::size_t requestsTotal = 0, requestsPending = 0;
+    std::size_t clients = 0;
+    std::size_t engineers = 0;
+    std::size_t rooms = 0;
+    std::size_t equipment = 0;
+    std::size_t projects = 0;
+    std::size_t sessionsTotal = 0;
+    std::size_t sessionsConfirmed = 0;
+    std::size_t sessionsCancelled = 0;
+    std::size_t requestsTotal = 0;
+    std::size_t requestsPending = 0;
     std::size_t invoicesUnpaid = 0;
-    double revenuePaid = 0.0, revenueUnpaid = 0.0, averageInvoice = 0.0;
+    double revenuePaid = 0.0;
+    double revenueUnpaid = 0.0;
+    double averageInvoice = 0.0;
     const Invoice* maxInvoice = nullptr;
     const Invoice* minInvoice = nullptr;
 };

@@ -85,19 +85,19 @@ namespace {
     void testTrackValidationAndWav() {
         const DateTime now(2026, 12, 3, 12, 0);
 
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&now] {
             Track(0, 1, "", TrackVersion::DEMO, "1/a.wav", 10, now, 1);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&now] {
             Track(0, 1, "Virus", TrackVersion::DEMO, "1/a.exe", 10, now, 1);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&now] {
             Track(0, 1, "Traversal", TrackVersion::DEMO, "../secret.wav", 10, now, 1);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&now] {
             Track(0, 1, "Absolute", TrackVersion::DEMO, "/abs/path.wav", 10, now, 1);
             });
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&now] {
             Track(0, 1, "Backslash", TrackVersion::DEMO, "1\\a.wav", 10, now, 1);
             });
 
@@ -174,7 +174,7 @@ namespace {
             tf << "not audio";
         }
 
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&trackSvc, &wavSrc, &proj1, &now] {
             trackSvc.importTrack(wavSrc, proj1, "Первый микс", TrackVersion::MIX, "", now);
             });
         assert(studio.tracks().empty());
@@ -185,26 +185,26 @@ namespace {
         assert(studio.tracks().get(tr1).getDurationSeconds() == 1);
         assert(std::filesystem::exists(trackSvc.audioFilePath(tr1)));
 
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&trackSvc, &wavSrc, &proj1, &now] {
             trackSvc.importTrack(wavSrc, proj1, "интро демо", TrackVersion::DEMO, "", now);
             });
 
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([&trackSvc, &txtSrc, &proj1, &now] {
             trackSvc.importTrack(txtSrc, proj1, "Текст", TrackVersion::DEMO, "", now);
             });
         assert(studio.tracks().size() == 1);
 
-        expectThrows<ConstraintViolationException>([&] {
+        expectThrows<ConstraintViolationException>([&studio, &proj1] {
             studio.removeProject(proj1);
             });
 
         auth.logout();
 
         auth.login("kim_eng", "Eng2@2026", now);
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&trackSvc, &wavSrc, &proj1, &now] {
             trackSvc.importTrack(wavSrc, proj1, "Чужой трек", TrackVersion::DEMO, "", now);
             });
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&trackSvc, &tr1] {
             trackSvc.audioFilePath(tr1);
             });
         assert(trackSvc.visibleTracks().empty());
@@ -221,23 +221,23 @@ namespace {
         auth.login("artist1", "Client1@2026", now);
         assert(trackSvc.visibleTracks().size() == 1);
         assert(std::filesystem::exists(trackSvc.audioFilePath(tr1)));
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&trackSvc, &wavSrc, &proj1, &now] {
             trackSvc.importTrack(wavSrc, proj1, "От клиента", TrackVersion::DEMO, "", now);
             });
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&trackSvc, &tr1] {
             trackSvc.deleteTrack(tr1);
             });
         auth.logout();
 
         auth.login("artist2", "Client2@2026", now);
         assert(trackSvc.visibleTracks().empty());
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&trackSvc, &tr1] {
             trackSvc.audioFilePath(tr1);
             });
         auth.logout();
 
         // Путь с ".." отвергается уже при создании записи (в том числе при чтении испорченного файла)
-        expectThrows<ValidationException>([&] {
+        expectThrows<ValidationException>([] {
             Track::fromFields({ "99", "2", "Обход", "DEMO", "../outside.wav", "1", "2026-12-03 14:00", "1", "" });
             });
         auth.login("admin", "Studio@2026", now);

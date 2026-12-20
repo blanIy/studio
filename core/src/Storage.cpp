@@ -17,8 +17,14 @@ namespace {
 
     std::string now() {
         const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+        std::tm local{};
+#ifdef _WIN32
+        localtime_s(&local, &t);
+#else
+        localtime_r(&t, &local);
+#endif
         std::ostringstream o;
-        o << std::put_time(std::localtime(&t), "%Y-%m-%d %H:%M:%S");
+        o << std::put_time(&local, "%Y-%m-%d %H:%M:%S");
         return o.str();
     }
 

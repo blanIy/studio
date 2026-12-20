@@ -170,7 +170,7 @@ bool Service::isComplete() const {
 }
 
 const Tariff& Service::tariff(int tariffId) const {
-    const auto it = std::find_if(tariffs_.begin(), tariffs_.end(), [&](const Tariff& t) { return t.id == tariffId; });
+    const auto it = std::find_if(tariffs_.begin(), tariffs_.end(), [&tariffId](const Tariff& t) { return t.id == tariffId; });
     if (it == tariffs_.end()) throw NotFoundException("Тариф", tariffId);
     return *it;
 }
@@ -194,7 +194,7 @@ int Service::addTariff(Tariff t) {
 }
 
 void Service::updateTariff(const Tariff& updated) {
-    auto it = std::find_if(tariffs_.begin(), tariffs_.end(), [&](const Tariff& t) { return t.id == updated.id; });
+    auto it = std::find_if(tariffs_.begin(), tariffs_.end(), [&updated](const Tariff& t) { return t.id == updated.id; });
     if (it == tariffs_.end()) throw NotFoundException("Тариф", updated.id);
     Tariff copy = updated;
     copy.name = util::trim(copy.name);
@@ -225,7 +225,7 @@ void Service::restoreTariff(Tariff t) {
 }
 
 void Service::removeTariff(int tariffId) {
-    const auto it = std::find_if(tariffs_.begin(), tariffs_.end(), [&](const Tariff& t) { return t.id == tariffId; });
+    const auto it = std::find_if(tariffs_.begin(), tariffs_.end(), [&tariffId](const Tariff& t) { return t.id == tariffId; });
     if (it == tariffs_.end()) throw NotFoundException("Тариф", tariffId);
     if (active_ && tariffs_.size() == 1)
         throw ConstraintViolationException("нельзя удалить последний тариф активной услуги: сначала отключите услугу");

@@ -20,7 +20,7 @@ fs::path pathFromUtf8(const std::string& s) {
 }
 
 bool hasRole(const std::vector<OrderFile>& files, const char* role) {
-    return std::any_of(files.begin(), files.end(), [&](const OrderFile& f) { return f.role == role; });
+    return std::any_of(files.begin(), files.end(), [&role](const OrderFile& f) { return f.role == role; });
 }
 
 std::string safeStem(const std::string& fileName) {
@@ -38,7 +38,16 @@ std::string safeStem(const std::string& fileName) {
 // Очистка реквизитов карты в любом исходе оплаты
 struct CardGuard {
     explicit CardGuard(PaymentDetails& c) : card(c) {}
-    ~CardGuard() { card.clear(); }
+    CardGuard(const CardGuard&) = delete;
+    CardGuard& operator=(const CardGuard&) = delete;
+    ~CardGuard() {
+        try {
+            card.clear();
+        }
+        catch (...) {
+            // очистка реквизитов не должна выбрасывать исключения из деструктора
+        }
+    }
     PaymentDetails& card;
 };
 
@@ -85,7 +94,7 @@ CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clie
     plan.price = svc.price(d.params, studio_.pricingContext(clientId, d.params));
 
     // Описание и файлы по шаблону мастера
-    const auto text = [&](const char* key) { return util::trim(d.details.count(key) ? d.details.at(key) : std::string()); };
+    const auto text = [&d](const char* key) { return util::trim(d.details.count(key) ? d.details.at(key) : std::string()); };
     const bool needsProject = svc.model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING;
     if (needsProject) {
         if (text(DetailKey::kTrackTitle).empty()) throw ValidationException("укажите название трека");
@@ -145,7 +154,7 @@ CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clie
 void CheckoutService::checkNoOverlap(const OrderItemData& d, double hours, int clientId, const Plan* other,
                                      int exceptItemId) const {
     const long long a = d.slotStart.toMinutes(), b = a + std::llround(hours * 60.0);
-    const auto clash = [&](const OrderItemData& o, double oHours) {
+    const auto clash = [&b, &a, &d](const OrderItemData& o, double oHours) {
         const long long oa = o.slotStart.toMinutes(), ob = oa + std::llround(oHours * 60.0);
         if (oa < b && a < ob)
             throw ConstraintViolationException("позиции «" + d.serviceName + "» и «" + o.serviceName +
@@ -341,7 +350,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
             const OrderItem backup = item;
             const int itemId = item.getId();
 
-            const auto text = [&](const char* key) { return util::trim(d.details.count(key) ? d.details.at(key) : std::string()); };
+            const auto text = [&d](const char* key) { return util::trim(d.details.count(key) ? d.details.at(key) : std::string()); };
 
             // Проект по названию трека (повторное название использует тот же проект)
             int projectId = 0;
@@ -356,8 +365,8 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
                 if (projectId == 0) {
                     const std::string genre = text(DetailKey::kGenre);
                     projectId = studio_.createProject(Project(0, clientId, title, genre.empty() ? kDefaultGenre : genre));
-                    const int created = projectId;
-                    undo.push_back([this, created]() { studio_.removeProject(created); });
+                    const int newProjectId = projectId;
+                    undo.push_back([this, newProjectId]() { studio_.removeProject(newProjectId); });
                 }
                 // Материал принят: проект переходит на этап записи (откатить этап нельзя, он только вперёд)
                 if (needsRecordingStage && studio_.projects().get(projectId).getStatus() < ProjectStatus::RECORDING)
@@ -365,7 +374,8 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
             }
 
             // Сессия по оплаченному слоту
-            int sessionId = 0, engineerId = 0;
+            int sessionId = 0;
+            int engineerId = 0;
             if (plan.slotType) {
                 const SessionType type = *plan.slotType;
                 if (type != SessionType::RENTAL) {
@@ -433,7 +443,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
         }
 
         // Уведомления: клиенту, звукорежиссёрам и администраторам (откатываются вместе с оплатой)
-        const auto keep = [&created](const std::vector<int>& ids) { created.insert(created.end(), ids.begin(), ids.end()); };
+        const auto keep = [&created](const std::vector<int>& newIds) { created.insert(created.end(), newIds.begin(), newIds.end()); };
         undo.push_back([this, &created]() {
             for (int id : created) studio_.removeNotification(id);
         });

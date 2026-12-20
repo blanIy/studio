@@ -47,7 +47,14 @@ SessionData baseData(int clientId, int engineerId, int roomId, int projectId, co
 
 struct Fixture {
     Studio studio;
-    int client = 0, discounted = 0, eng = 0, eng2 = 0, room = 0, project = 0, producer = 0, mic = 0;
+    int client = 0;
+    int discounted = 0;
+    int eng = 0;
+    int eng2 = 0;
+    int room = 0;
+    int project = 0;
+    int producer = 0;
+    int mic = 0;
 
     Fixture() {
         client = studio.registerClient(Client(0, "Клиент", "+375291000001", "c@t.by", "Группа", 0.0));
@@ -126,9 +133,9 @@ void testCostFormulas() {
     // Репетиция считается как запись
     assert(near(f.studio.estimateCost(SessionType::REHEARSAL, 3, 2.0, f.room, f.eng), 140.0));
     // Ограничения параметров
-    expectThrows<ValidationException>([&] { f.studio.estimateCost(SessionType::MIXING, 7, 6.0, f.room, f.eng2); });
-    expectThrows<ValidationException>([&] { f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, f.room, 0); });
-    expectThrows<NotFoundException>([&] { f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, f.room, 9999); });
+    expectThrows<ValidationException>([&f] { f.studio.estimateCost(SessionType::MIXING, 7, 6.0, f.room, f.eng2); });
+    expectThrows<ValidationException>([&f] { f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, f.room, 0); });
+    expectThrows<NotFoundException>([&f] { f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, f.room, 9999); });
 }
 
 void testRentalSessionWithoutEngineer() {
@@ -139,15 +146,15 @@ void testRentalSessionWithoutEngineer() {
     f.studio.confirmSession(s1);
     assert(near(f.studio.calculateSessionCost(s1), 120.0));
     // запись без проекта и без инженера по-прежнему недопустима
-    expectThrows<ValidationException>([&] {
+    expectThrows<ValidationException>([&f, &t] {
         f.studio.planSession(SessionType::RECORDING, baseData(f.client, 0, f.room, f.project, t, 2.0), 1);
     });
-    expectThrows<ConstraintViolationException>([&] {
+    expectThrows<ConstraintViolationException>([&f, &t] {
         f.studio.planSession(SessionType::RECORDING, baseData(f.client, f.eng, f.room, 0, t, 2.0), 1);
     });
     // зал занят -> конфликт; инженер 0 не считается «занятым» вторым участником
     const int s2 = f.studio.planSession(SessionType::RENTAL, baseData(f.discounted, 0, f.room, 0, t, 1.0), 1);
-    expectThrows<ScheduleConflictException>([&] { f.studio.confirmSession(s2); });
+    expectThrows<ScheduleConflictException>([&f, &s2] { f.studio.confirmSession(s2); });
     const int room2 = f.studio.registerRoom(StudioRoom(0, "Зал 2", 50.0, 40.0));
     const int s3 = f.studio.planSession(SessionType::RENTAL, baseData(f.discounted, 0, room2, 0, t, 1.0), 1);
     f.studio.confirmSession(s3);
@@ -234,7 +241,7 @@ void testDemoDataAndStorage() {
         Studio untouched;
         seedDemoData(untouched);
         const std::size_t before = untouched.rooms().size();
-        expectThrows<DataCorruptionException>([&] { Storage::load(untouched, old); });
+        expectThrows<DataCorruptionException>([&untouched, &old] { Storage::load(untouched, old); });
         assert(untouched.rooms().size() == before);
         std::remove(old.c_str());
     }

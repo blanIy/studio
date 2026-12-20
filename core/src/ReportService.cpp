@@ -242,7 +242,8 @@ EfficiencyReport ReportService::efficiency(const DateTime& from, const DateTime&
 
     for (const bool smart : {true, false}) {
         std::map<DayKey, std::vector<TimeSpan>> state;
-        int assigned = 0, unassigned = 0;
+        int assigned = 0;
+        int unassigned = 0;
         for (const Session* s : sessions) {
             const long long a = s->start().toMinutes(), b = s->end().toMinutes();
             const long long day = s->start().dayStart().toMinutes();

@@ -52,7 +52,8 @@ double EquipmentFailureService::refundShare(const Session& s, double amount, con
 double EquipmentFailureService::roomPriceDifference(const Session& s, int oldRoomId, int newRoomId) const {
     const StudioRoom& a = studio_.rooms().get(oldRoomId);
     const StudioRoom& b = studio_.rooms().get(newRoomId);
-    double oldRate = 0.0, newRate = 0.0;
+    double oldRate = 0.0;
+    double newRate = 0.0;
     switch (s.type()) {
         case SessionType::RECORDING:
         case SessionType::REHEARSAL:
@@ -108,7 +109,7 @@ FailureReport EquipmentFailureService::handle(int equipmentId, const DateTime& n
         if (s->status() != SessionStatus::CONFIRMED || !(s->start() > now)) continue;
         if ((roomDown && s->roomId() == roomId) || rents(*s, equipmentId)) affected.push_back(s->getId());
     }
-    std::sort(affected.begin(), affected.end(), [&](int a, int b) {
+    std::sort(affected.begin(), affected.end(), [this](int a, int b) {
         const Session& x = *studio_.sessions().get(a);
         const Session& y = *studio_.sessions().get(b);
         return x.start() != y.start() ? x.start() < y.start() : a < b;

@@ -27,7 +27,11 @@ public:
     auto operator<=>(const DateTime&) const = default;
 
 private:
-    int year_ = 1970, month_ = 1, day_ = 1, hour_ = 0, minute_ = 0;
+    int year_ = 1970;
+    int month_ = 1;
+    int day_ = 1;
+    int hour_ = 0;
+    int minute_ = 0;
 };
 
 std::ostream& operator<<(std::ostream& os, const DateTime& dt);

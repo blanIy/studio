@@ -112,7 +112,7 @@ void ConsoleUI::run() {
             mainMenu();
         }
     }
-    guarded([&] {
+    guarded([this] {
         Storage::save(studio_, dataFile_);
         std::cout << "Данные сохранены в " << dataFile_ << ".\n";
         });
@@ -136,7 +136,7 @@ bool ConsoleUI::authScreen() {
 }
 
 void ConsoleUI::bootstrapScreen() {
-    guarded([&] {
+    guarded([this] {
         const std::string login = util::readLine(std::cin, "Логин администратора (4-20 символов)");
         const std::string password = util::readLine(std::cin, "Пароль");
         std::cout << "Надёжность пароля: " << PasswordPolicy::strengthScore(password) << "/4\n";
@@ -147,7 +147,7 @@ void ConsoleUI::bootstrapScreen() {
 }
 
 void ConsoleUI::registerClientScreen() {
-    guarded([&] {
+    guarded([this] {
         const std::string login = util::readLine(std::cin, "Логин (4-20 символов)");
         const std::string password = util::readLine(std::cin, "Пароль");
         std::cout << "Надёжность пароля: " << PasswordPolicy::strengthScore(password) << "/4\n";
@@ -166,7 +166,7 @@ void ConsoleUI::registerClientScreen() {
 }
 
 void ConsoleUI::loginScreen() {
-    guarded([&] {
+    guarded([this] {
         const std::string login = util::readLine(std::cin, "Логин");
         const std::string password = util::readLine(std::cin, "Пароль");
         const User& u = auth_.login(login, password, currentDateTime());
@@ -218,7 +218,7 @@ void ConsoleUI::mainMenu() {
         actions.push_back([this] { fileMenu(); });
         labels.push_back("Заполнить демо-данными");
         actions.push_back([this] {
-            guarded([&] {
+            guarded([this] {
                 auth_.require(Permission::ManageUsers);
                 seedDemoData(studio_);
                 std::cout << "Демо-данные добавлены.\n";
@@ -247,7 +247,7 @@ void ConsoleUI::usersMenu() {
     while (true) {
         const int c = choose("УЧЁТНЫЕ ЗАПИСИ", { "Список пользователей", "Создать аккаунт сотрудника (админ / звукорежиссёр)" });
         if (c == 0) return;
-        guarded([&] {
+        guarded([&c, this] {
             auth_.require(Permission::ManageUsers);
             switch (c) {
             case 1:
@@ -275,7 +275,7 @@ void ConsoleUI::usersMenu() {
 }
 
 void ConsoleUI::accountMenu() {
-    guarded([&] {
+    guarded([this] {
         const std::string oldPass = util::readLine(std::cin, "Текущий пароль");
         const std::string newPass = util::readLine(std::cin, "Новый пароль");
         std::cout << "Надёжность пароля: " << PasswordPolicy::strengthScore(newPass) << "/4\n";
@@ -289,7 +289,7 @@ void ConsoleUI::clientsMenu() {
     while (true) {
         const int c = choose("КЛИЕНТЫ", { "Список", "Добавить", "Изменить скидку", "Удалить", "Поиск (имя/группа, диапазон скидки)" });
         if (c == 0) return;
-        guarded([&] {
+        guarded([&c, this] {
             auth_.require(Permission::ManageClients);
             switch (c) {
             case 1: studio_.clients().print(std::cout); break;
@@ -325,7 +325,7 @@ void ConsoleUI::staffMenu() {
         const int c = choose("ПЕРСОНАЛ", { "Все участники (полиморфный вывод)", "Добавить звукорежиссёра", "Добавить продюсера",
                                           "Удалить звукорежиссёра", "Удалить продюсера" });
         if (c == 0) return;
-        guarded([&] {
+        guarded([&c, this] {
             auth_.require(Permission::ManageStaff);
             switch (c) {
             case 1:
@@ -388,7 +388,7 @@ void ConsoleUI::roomsMenu() {
             continue;
         }
         const int code = codes[static_cast<std::size_t>(c - 1)];
-        guarded([&] {
+        guarded([&code, this] {
             switch (code) {
             case 1:
                 auth_.require(Permission::ManageRooms);
@@ -473,7 +473,7 @@ void ConsoleUI::projectsMenu() {
             continue;
         }
         const int code = codes[static_cast<std::size_t>(c - 1)];
-        guarded([&] {
+        guarded([&code, &user, &role, this] {
             switch (code) {
             case 10: {
                 auth_.require(Permission::ViewOwnProjects);
@@ -569,7 +569,7 @@ void ConsoleUI::sessionsMenu() {
             continue;
         }
         const int code = codes[static_cast<std::size_t>(c - 1)];
-        guarded([&] {
+        guarded([&code, &user, &role, this] {
             switch (code) {
             case 1:
                 auth_.require(Permission::ViewAllSchedule);
@@ -631,7 +631,7 @@ void ConsoleUI::invoicesMenu() {
     while (true) {
         const int c = choose("СЧЕТА", { "Список", "Выставить счёт по сессии", "Принять оплату", "Показать квитанцию" });
         if (c == 0) return;
-        guarded([&] {
+        guarded([&c, this] {
             auth_.require(Permission::ManageInvoices);
             switch (c) {
             case 1: studio_.invoices().print(std::cout); break;
@@ -672,7 +672,7 @@ void ConsoleUI::reportsMenu() {
         const int c = choose("ОТЧЁТЫ", { "Общая статистика", "Сессии по типам", "Загрузка звукорежиссёров (часы)", "Оборудование по типам",
                                         "Неисправное оборудование", "Жанры проектов", "Последние события", "Сформировать текстовый отчёт в файл" });
         if (c == 0) return;
-        guarded([&] {
+        guarded([&c, this] {
             auth_.require(Permission::ViewReports);
             switch (c) {
             case 1: printStatistics(); break;
@@ -717,7 +717,7 @@ void ConsoleUI::fileMenu() {
     while (true) {
         const int c = choose("ФАЙЛЫ", { "Сохранить данные", "Загрузить данные" });
         if (c == 0) return;
-        guarded([&] {
+        guarded([&c, this] {
             auth_.require(Permission::ManageUsers);
             if (c == 1) {
                 Storage::save(studio_, dataFile_);

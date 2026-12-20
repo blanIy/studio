@@ -88,7 +88,8 @@ struct Env {
     ServiceCatalog catalog;
     int clientId = 0;      // скидка 0
     int discountClient = 0;  // скидка 10%
-    int engVolkov = 1, engKim = 2;
+    int engVolkov = 1;
+    int engKim = 2;
 
     explicit Env(const std::string& media = kMedia)
         : auth(st), checkout(st, auth, media), orders(st, auth), catalog(st, auth) {
@@ -161,11 +162,11 @@ struct Env {
 void testAddItemRulesAndPermissions() {
     Env e;
     // без входа и не клиент
-    expectThrows<PermissionDeniedException>([&] { e.checkout.addItem(e.rental(21, 10), kNow); });
+    expectThrows<PermissionDeniedException>([&e] { e.checkout.addItem(e.rental(21, 10), kNow); });
     e.asAdmin();
-    expectThrows<PermissionDeniedException>([&] { e.checkout.addItem(e.rental(21, 10), kNow); });
+    expectThrows<PermissionDeniedException>([&e] { e.checkout.addItem(e.rental(21, 10), kNow); });
     e.asVolkov();
-    expectThrows<PermissionDeniedException>([&] { e.checkout.myItems(); });
+    expectThrows<PermissionDeniedException>([&e] { e.checkout.myItems(); });
 
     e.asClient();
     const size_t sessionsBefore = e.st.sessions().size();
@@ -182,32 +183,32 @@ void testAddItemRulesAndPermissions() {
     // проверки позиции
     NewOrderItem n = e.recording(21, 15);
     n.details.erase(DetailKey::kTrackTitle);
-    expectThrows<ValidationException>([&] { e.checkout.addItem(n, kNow); });
+    expectThrows<ValidationException>([&e, &n] { e.checkout.addItem(n, kNow); });
     n = e.recording(21, 15);
     n.slotStart.reset();
-    expectThrows<ValidationException>([&] { e.checkout.addItem(n, kNow); });
-    expectThrows<ValidationException>([&] { e.checkout.addItem(e.recording(9, 12), kNow); });    // в прошлом
-    expectThrows<ConstraintViolationException>([&] { e.checkout.addItem(e.recording(21, 7), kNow); });  // до открытия
-    expectThrows<ConstraintViolationException>([&] { e.checkout.addItem(e.recording(21, 23, 2.0), kNow); });
-    expectThrows<ValidationException>([&] { e.checkout.addItem(e.recording(21, 15, 0.25), kNow); });
+    expectThrows<ValidationException>([&e, &n] { e.checkout.addItem(n, kNow); });
+    expectThrows<ValidationException>([&e] { e.checkout.addItem(e.recording(9, 12), kNow); });    // в прошлом
+    expectThrows<ConstraintViolationException>([&e] { e.checkout.addItem(e.recording(21, 7), kNow); });  // до открытия
+    expectThrows<ConstraintViolationException>([&e] { e.checkout.addItem(e.recording(21, 23, 2.0), kNow); });
+    expectThrows<ValidationException>([&e] { e.checkout.addItem(e.recording(21, 15, 0.25), kNow); });
     n = e.recording(21, 15);
     n.params.roomId = 99;
-    expectThrows<NotFoundException>([&] { e.checkout.addItem(n, kNow); });
+    expectThrows<NotFoundException>([&e, &n] { e.checkout.addItem(n, kNow); });
     n = e.recording(21, 15);
     n.requestedEngineerId = e.engKim;  // у Ким нет умения «запись»
-    expectThrows<ConstraintViolationException>([&] { e.checkout.addItem(n, kNow); });
+    expectThrows<ConstraintViolationException>([&e, &n] { e.checkout.addItem(n, kNow); });
     n.requestedEngineerId = e.engVolkov;
     e.checkout.addItem(n, kNow);
     NewOrderItem rent = e.rental(21, 18);
     rent.requestedEngineerId = e.engVolkov;
-    expectThrows<ValidationException>([&] { e.checkout.addItem(rent, kNow); });
-    expectThrows<NotFoundException>([&] { e.checkout.addItem([&] { NewOrderItem x; x.serviceId = 99; return x; }(), kNow); });
+    expectThrows<ValidationException>([&e, &rent] { e.checkout.addItem(rent, kNow); });
+    expectThrows<NotFoundException>([&e] { e.checkout.addItem([] { NewOrderItem x; x.serviceId = 99; return x; }(), kNow); });
     // оборудование: не из этого зала
     n = e.recording(22, 12);
     n.params.rentedEquipmentIds = {9999};
-    expectThrows<NotFoundException>([&] { e.checkout.addItem(n, kNow); });
+    expectThrows<NotFoundException>([&e, &n] { e.checkout.addItem(n, kNow); });
     // пересечение с другой неоплаченной позицией клиента (другой зал не спасает)
-    expectThrows<ConstraintViolationException>([&] { e.checkout.addItem(e.rental(21, 13), kNow); });
+    expectThrows<ConstraintViolationException>([&e] { e.checkout.addItem(e.rental(21, 13), kNow); });
     e.checkout.addItem(e.rental(21, 14), kNow);  // впритык допустимо
     // аренда оборудования входит в цену
     int rentableId = 0;
@@ -223,7 +224,7 @@ void testAddItemRulesAndPermissions() {
     e.asAdmin();
     e.catalog.setActive(2, false);
     e.asClient();
-    expectThrows<ConstraintViolationException>([&] { e.checkout.addItem(e.rental(25, 10), kNow); });
+    expectThrows<ConstraintViolationException>([&e] { e.checkout.addItem(e.rental(25, 10), kNow); });
     e.asAdmin();
     e.catalog.setActive(2, true);
     e.asClient();
@@ -240,16 +241,16 @@ void testItemLimitAndRemoval() {
     e.asClient();
     std::vector<int> ids;
     for (int i = 0; i < 20; ++i) ids.push_back(e.checkout.addItem(e.rental(11 + i / 5, 8 + (i % 5) * 3), kNow));
-    expectThrows<ConstraintViolationException>([&] { e.checkout.addItem(e.rental(14, 10), kNow); });
+    expectThrows<ConstraintViolationException>([&e] { e.checkout.addItem(e.rental(14, 10), kNow); });
     assert(e.checkout.unpaidItems().size() == 20);
     for (int id : ids) e.checkout.removeItem(id);
     assert(e.st.orders().size() == 0 && e.st.orderItems().size() == 0);  // пустой открытый заказ удалён
-    expectThrows<NotFoundException>([&] { e.checkout.removeItem(ids.front()); });
+    expectThrows<NotFoundException>([&e, &ids] { e.checkout.removeItem(ids.front()); });
 
     // чужую позицию удалить нельзя
     const int mine = e.checkout.addItem(e.rental(15, 10), kNow);
     e.asDiscount();
-    expectThrows<PermissionDeniedException>([&] { e.checkout.removeItem(mine); });
+    expectThrows<PermissionDeniedException>([&e, &mine] { e.checkout.removeItem(mine); });
     assert(e.checkout.myItems().empty());
 }
 
@@ -259,22 +260,22 @@ void testFilesAndTemplates() {
     // онлайн-сведение: нужны файлы
     NewOrderItem mix = e.mixingOnline();
     mix.files.clear();
-    expectThrows<ValidationException>([&] { e.checkout.addItem(mix, kNow); });
+    expectThrows<ValidationException>([&e, &mix] { e.checkout.addItem(mix, kNow); });
     mix = e.mixingOnline();
     mix.files[0].path = src("missing.wav");
-    expectThrows<ValidationException>([&] { e.checkout.addItem(mix, kNow); });
+    expectThrows<ValidationException>([&e, &mix] { e.checkout.addItem(mix, kNow); });
     writeFile("bad.exe");
     mix = e.mixingOnline();
     mix.files[0].path = src("bad.exe");
-    expectThrows<ValidationException>([&] { e.checkout.addItem(mix, kNow); });
+    expectThrows<ValidationException>([&e, &mix] { e.checkout.addItem(mix, kNow); });
     mix = e.mixingOnline();
     mix.files.push_back(file(FileRole::kCover, "cover.png"));  // обложка только у дистрибуции
-    expectThrows<ValidationException>([&] { e.checkout.addItem(mix, kNow); });
+    expectThrows<ValidationException>([&e, &mix] { e.checkout.addItem(mix, kNow); });
     mix = e.mixingOnline();
     for (int i = 0; i < 10; ++i) mix.files.push_back(file(FileRole::kAudio, "track2.mp3"));
-    expectThrows<ValidationException>([&] { e.checkout.addItem(mix, kNow); });  // больше 10 файлов
+    expectThrows<ValidationException>([&e, &mix] { e.checkout.addItem(mix, kNow); });  // больше 10 файлов
     mix = e.mixingOnline(7);
-    expectThrows<ValidationException>([&] { e.checkout.addItem(mix, kNow); });  // больше 6 треков
+    expectThrows<ValidationException>([&e, &mix] { e.checkout.addItem(mix, kNow); });  // больше 6 треков
     mix = e.mixingOnline(3);
     mix.params.tariffId = 2;
     const int mixId = e.checkout.addItem(mix, kNow);
@@ -285,7 +286,7 @@ void testFilesAndTemplates() {
     // у онлайн-позиции нельзя указывать время
     mix = e.mixingOnline();
     mix.slotStart = at(21, 10);
-    expectThrows<ValidationException>([&] { e.checkout.addItem(mix, kNow); });
+    expectThrows<ValidationException>([&e, &mix] { e.checkout.addItem(mix, kNow); });
     // огромный файл
     {
         std::ofstream big(src("big.wav"), std::ios::binary | std::ios::trunc);
@@ -294,7 +295,7 @@ void testFilesAndTemplates() {
     }
     mix = e.mixingOnline();
     mix.files[0].path = src("big.wav");
-    expectThrows<ValidationException>([&] { e.checkout.addItem(mix, kNow); });
+    expectThrows<ValidationException>([&e, &mix] { e.checkout.addItem(mix, kNow); });
 
     // сведение в студии: слот 2 часа на трек, файлы не нужны
     NewOrderItem off;
@@ -308,31 +309,31 @@ void testFilesAndTemplates() {
     const int offId = e.checkout.addItem(off, kNow);
     assert(e.st.orderItems().get(offId).data().hasSlot && near(e.st.orderItems().get(offId).data().price, 200.0));
     off.params.roomId = 0;
-    expectThrows<ValidationException>([&] { e.checkout.addItem(off, kNow); });  // не выбран зал
+    expectThrows<ValidationException>([&e, &off] { e.checkout.addItem(off, kNow); });  // не выбран зал
 
     // бриф: нужен жанр
     NewOrderItem lyrics;
     lyrics.serviceId = 4;
     lyrics.params.tariffId = 2;  // 250
-    expectThrows<ValidationException>([&] { e.checkout.addItem(lyrics, kNow); });
+    expectThrows<ValidationException>([&e, &lyrics] { e.checkout.addItem(lyrics, kNow); });
     lyrics.details[DetailKey::kGenre] = "поп";
     lyrics.details[DetailKey::kMood] = "грустное\nс переносом строки | и разделителем";
     const int lyricsId = e.checkout.addItem(lyrics, kNow);
     assert(near(e.st.orderItems().get(lyricsId).data().price, 250.0));
     lyrics.details[DetailKey::kComment] = std::string(1001, 'a');
-    expectThrows<ValidationException>([&] { e.checkout.addItem(lyrics, kNow); });
+    expectThrows<ValidationException>([&e, &lyrics] { e.checkout.addItem(lyrics, kNow); });
     lyrics.details.erase(DetailKey::kComment);
     lyrics.params.tariffId = 99;
-    expectThrows<NotFoundException>([&] { e.checkout.addItem(lyrics, kNow); });
+    expectThrows<NotFoundException>([&e, &lyrics] { e.checkout.addItem(lyrics, kNow); });
 
     // релиз: название, исполнитель и хотя бы один аудиофайл; обложка необязательна
     NewOrderItem rel = e.distribution();
     rel.details.erase(DetailKey::kArtist);
-    expectThrows<ValidationException>([&] { e.checkout.addItem(rel, kNow); });
+    expectThrows<ValidationException>([&e, &rel] { e.checkout.addItem(rel, kNow); });
     rel = e.distribution();
     rel.files.clear();
     rel.files.push_back(file(FileRole::kCover, "cover.png"));
-    expectThrows<ValidationException>([&] { e.checkout.addItem(rel, kNow); });
+    expectThrows<ValidationException>([&e, &rel] { e.checkout.addItem(rel, kNow); });
     rel = e.distribution();
     rel.files.push_back(file(FileRole::kCover, "cover.png"));
     e.checkout.addItem(rel, kNow);
@@ -343,10 +344,10 @@ void testFilesAndTemplates() {
     gift.params.tariffId = 1;
     gift.slotStart = at(23, 14);
     gift.details[DetailKey::kTrackTitle] = "Подарок";
-    expectThrows<ValidationException>([&] { e.checkout.addItem(gift, kNow); });  // нет минуса
+    expectThrows<ValidationException>([&e, &gift] { e.checkout.addItem(gift, kNow); });  // нет минуса
     gift.files.push_back(file(FileRole::kAudio, "track.wav"));
     gift.params.roomId = 1;
-    expectThrows<ValidationException>([&] { e.checkout.addItem(gift, kNow); });  // зал не тот, что в тарифе
+    expectThrows<ValidationException>([&e, &gift] { e.checkout.addItem(gift, kNow); });  // зал не тот, что в тарифе
     gift.params.roomId = 0;
     const int giftId = e.checkout.addItem(gift, kNow);
     assert(e.st.orderItems().get(giftId).data().params.roomId == 2 && near(e.st.orderItems().get(giftId).data().price, 200.0));
@@ -362,7 +363,7 @@ void testFilesAndTemplates() {
     assert(near(e.checkout.currentPrice(e.st.orderItems().get(offId)), 240.0));
     assert(near(e.checkout.unpaidTotal({offId}), 240.0));
     assert(near(e.st.orderItems().get(offId).data().price, 200.0));  // сохранённая цена не меняется до оплаты
-    expectThrows<NotFoundException>([&] { e.checkout.unpaidTotal({9999}); });
+    expectThrows<NotFoundException>([&e] { e.checkout.unpaidTotal({9999}); });
 }
 
 void testCheckoutSuccess() {
@@ -370,7 +371,7 @@ void testCheckoutSuccess() {
     e.asClient();
     const int rec = e.checkout.addItem(e.recording(21, 12), kNow);
     const int mix = e.checkout.addItem(e.mixingOnline(2), kNow);
-    const int rel = [&] {
+    const int rel = [&e] {
         NewOrderItem r = e.distribution();
         r.files.push_back(file(FileRole::kCover, "cover.png"));
         return e.checkout.addItem(r, kNow);
@@ -421,9 +422,9 @@ void testCheckoutSuccess() {
     assert(e.orders.statusText(m, kNow) == "Оплачено");
     // повторная оплата тех же позиций невозможна
     PaymentDetails card2{"4111111111111111", "IVAN", "12/30", "123"};
-    expectThrows<ConstraintViolationException>([&] { e.checkout.checkout({rec}, gateway, card2, kNow); });
+    expectThrows<ConstraintViolationException>([&e, &rec, &gateway, &card2] { e.checkout.checkout({rec}, gateway, card2, kNow); });
     assert(card2.cvv.empty());
-    expectThrows<ConstraintViolationException>([&] { e.checkout.checkout({}, gateway, card2, kNow); });
+    expectThrows<ConstraintViolationException>([&e, &gateway, &card2] { e.checkout.checkout({}, gateway, card2, kNow); });
     assert(gateway.chargeCount() == 1);
     // данные карты не попадают в файл базы
     const std::string path = kTmp + "/checkout.db";
@@ -450,7 +451,7 @@ void testPartialCheckoutAndDiscount() {
     // чужие позиции оплатить нельзя
     e.asClient();
     PaymentDetails card2{"1", "H", "01/30", "1"};
-    expectThrows<PermissionDeniedException>([&] { e.checkout.checkout({a}, gateway, card2, kNow); });
+    expectThrows<PermissionDeniedException>([&e, &a, &gateway, &card2] { e.checkout.checkout({a}, gateway, card2, kNow); });
     assert(gateway.chargeCount() == 1);
     // остаток оплачивается отдельным заказом
     e.asDiscount();
@@ -468,7 +469,7 @@ void testCheckoutFailuresChangeNothing() {
     const int rec = e.checkout.addItem(e.recording(21, 12), kNow);
     const int mix = e.checkout.addItem(e.mixingOnline(1), kNow);
     const size_t sessions = e.st.sessions().size(), requests = e.st.requests().size(), projects = e.st.projects().size();
-    const auto unchanged = [&]() {
+    const auto unchanged = [&e, &sessions, &requests, &projects, &rec, &mix]() {
         assert(e.st.sessions().size() == sessions && e.st.requests().size() == requests && e.st.projects().size() == projects);
         assert(e.st.orderItems().get(rec).status() == OrderItemStatus::UNPAID && e.st.orderItems().get(mix).isUnpaid());
         assert(e.st.orderItems().get(rec).data().sessionId == 0 && e.st.orderItems().get(rec).data().projectId == 0);
@@ -479,7 +480,7 @@ void testCheckoutFailuresChangeNothing() {
     // отказ платёжного шлюза
     DecliningGateway declining;
     PaymentDetails card{"4111111111111111", "IVAN", "12/30", "123"};
-    expectThrows<PaymentException>([&] { e.checkout.checkout({}, declining, card, kNow); });
+    expectThrows<PaymentException>([&e, &declining, &card] { e.checkout.checkout({}, declining, card, kNow); });
     assert(declining.charges == 1 && card.cardNumber.empty() && card.cvv.empty());
     unchanged();
 
@@ -498,7 +499,7 @@ void testCheckoutFailuresChangeNothing() {
     const size_t sessionsAfterForeign = e.st.sessions().size(), projectsAfterForeign = e.st.projects().size();
     MockPaymentGateway gateway;
     PaymentDetails card2{"4111111111111111", "IVAN", "12/30", "123"};
-    expectThrows<ScheduleConflictException>([&] { e.checkout.checkout({}, gateway, card2, kNow); });
+    expectThrows<ScheduleConflictException>([&e, &gateway, &card2] { e.checkout.checkout({}, gateway, card2, kNow); });
     assert(gateway.chargeCount() == 0 && card2.cvv.empty());
     assert(e.st.sessions().size() == sessionsAfterForeign && e.st.projects().size() == projectsAfterForeign);
     assert(e.st.orderItems().get(rec).isUnpaid() && e.st.orderItems().get(mix).isUnpaid());
@@ -507,7 +508,7 @@ void testCheckoutFailuresChangeNothing() {
     // исчезнувший файл тоже отклоняется до списания
     fs::remove(src("track.wav"));
     PaymentDetails card3{"1", "H", "01/30", "1"};
-    expectThrows<ValidationException>([&] { e.checkout.checkout({}, gateway, card3, kNow); });
+    expectThrows<ValidationException>([&e, &gateway, &card3] { e.checkout.checkout({}, gateway, card3, kNow); });
     assert(gateway.chargeCount() == 0);
     writeFile("track.wav");
     // услугу отключили после добавления
@@ -515,7 +516,7 @@ void testCheckoutFailuresChangeNothing() {
     e.catalog.setActive(3, false);
     e.asClient();
     PaymentDetails card4{"1", "H", "01/30", "1"};
-    expectThrows<ConstraintViolationException>([&] { e.checkout.checkout({}, gateway, card4, kNow); });
+    expectThrows<ConstraintViolationException>([&e, &gateway, &card4] { e.checkout.checkout({}, gateway, card4, kNow); });
     assert(gateway.chargeCount() == 0);
 }
 
@@ -528,7 +529,7 @@ void testCheckoutRollbackOnFailureInPhaseTwo() {
     const size_t sessions = e.st.sessions().size(), requests = e.st.requests().size(), projects = e.st.projects().size();
     MockPaymentGateway gateway;
     PaymentDetails card{"4111111111111111", "IVAN", "12/30", "123"};
-    expectThrows<FileException>([&] { e.checkout.checkout({}, gateway, card, kNow); });
+    expectThrows<FileException>([&e, &gateway, &card] { e.checkout.checkout({}, gateway, card, kNow); });
     // платёж возвращён, всё возвращено в исходное состояние
     assert(gateway.chargeCount() == 1 && gateway.refundedTransactions().size() == 1);
     assert(gateway.refundedTransactions()[0] == "MOCK-1" && card.cvv.empty());
@@ -553,21 +554,21 @@ void testOrderServiceQueueAndTasks() {
     e.checkout.checkout({}, gateway, card, kNow);
 
     // права
-    expectThrows<PermissionDeniedException>([&] { e.orders.queue(); });
-    expectThrows<PermissionDeniedException>([&] { e.orders.myTasks(); });
+    expectThrows<PermissionDeniedException>([&e] { e.orders.queue(); });
+    expectThrows<PermissionDeniedException>([&e] { e.orders.myTasks(); });
     e.asVolkov();
-    expectThrows<PermissionDeniedException>([&] { e.orders.queue(); });
-    expectThrows<PermissionDeniedException>([&] { e.orders.assignExecutor(mix, e.engKim); });
-    expectThrows<PermissionDeniedException>([&] { e.orders.myOrders(); });
+    expectThrows<PermissionDeniedException>([&e] { e.orders.queue(); });
+    expectThrows<PermissionDeniedException>([&e, &mix] { e.orders.assignExecutor(mix, e.engKim); });
+    expectThrows<PermissionDeniedException>([&e] { e.orders.myOrders(); });
     assert(e.orders.myTasks().empty());
 
     e.asAdmin();
     const auto queue = e.orders.queue();
     assert(queue.size() == 2 && queue[0]->getId() == mix && queue[1]->getId() == rel);  // слотовая позиция не в очереди
     assert(e.orders.allPaidItems().size() == 3);
-    expectThrows<ConstraintViolationException>([&] { e.orders.assignExecutor(mix, e.engVolkov); });  // нет умения «сведение»
-    expectThrows<ConstraintViolationException>([&] { e.orders.assignExecutor(rec, e.engVolkov); });  // слот ведёт сессия
-    expectThrows<NotFoundException>([&] { e.orders.assignExecutor(mix, 99); });
+    expectThrows<ConstraintViolationException>([&e, &mix] { e.orders.assignExecutor(mix, e.engVolkov); });  // нет умения «сведение»
+    expectThrows<ConstraintViolationException>([&e, &rec] { e.orders.assignExecutor(rec, e.engVolkov); });  // слот ведёт сессия
+    expectThrows<NotFoundException>([&e, &mix] { e.orders.assignExecutor(mix, 99); });
     e.orders.assignExecutor(mix, e.engKim);
     assert(e.st.orderItems().get(mix).data().engineerId == e.engKim);
     e.orders.assignExecutor(rel, e.engVolkov);  // у дистрибуции требований к умениям нет
@@ -575,10 +576,10 @@ void testOrderServiceQueueAndTasks() {
 
     e.asVolkov();
     assert(e.orders.myTasks().empty());
-    expectThrows<PermissionDeniedException>([&] { e.orders.startWork(mix); });
+    expectThrows<PermissionDeniedException>([&e, &mix] { e.orders.startWork(mix); });
     e.asKim();
     assert(e.orders.myTasks().size() == 2);
-    expectThrows<NotFoundException>([&] { e.orders.finishWork(9999, kNow); });
+    expectThrows<NotFoundException>([&e] { e.orders.finishWork(9999, kNow); });
 }
 
 void testOrderStatusFlow() {
@@ -590,21 +591,21 @@ void testOrderStatusFlow() {
     PaymentDetails card{"1", "H", "01/30", "1"};
     e.checkout.checkout({}, gateway, card, kNow);
     e.asAdmin();
-    expectThrows<ConstraintViolationException>([&] { e.st.orderItemMutable(mix).start(); });  // без исполнителя
+    expectThrows<ConstraintViolationException>([&e, &mix] { e.st.orderItemMutable(mix).start(); });  // без исполнителя
     e.orders.assignExecutor(mix, e.engKim);
     e.asKim();
     e.orders.startWork(mix);
     assert(e.st.orderItems().get(mix).status() == OrderItemStatus::IN_PROGRESS);
-    expectThrows<InvalidStatusTransitionException>([&] { e.orders.startWork(mix); });
+    expectThrows<InvalidStatusTransitionException>([&e, &mix] { e.orders.startWork(mix); });
     e.orders.finishWork(mix, at(11, 10));
     assert(e.st.orderItems().get(mix).status() == OrderItemStatus::DONE && e.st.orderItems().get(mix).data().completedAt == at(11, 10));
-    expectThrows<InvalidStatusTransitionException>([&] { e.orders.finishWork(mix, at(11, 11)); });
+    expectThrows<InvalidStatusTransitionException>([&e, &mix] { e.orders.finishWork(mix, at(11, 11)); });
     assert(e.orders.myTasks().size() == 1 && e.orders.myTasks()[0]->status() == OrderItemStatus::DONE);
     e.asAdmin();
     assert(e.orders.queue().size() == 1);
     e.orders.adminFinish(rel, at(12, 9));
     assert(e.st.orderItems().get(rel).status() == OrderItemStatus::DONE && e.orders.queue().empty());
-    expectThrows<InvalidStatusTransitionException>([&] { e.orders.assignExecutor(mix, e.engKim); });
+    expectThrows<InvalidStatusTransitionException>([&e, &mix] { e.orders.assignExecutor(mix, e.engKim); });
     e.asClient();
     assert(e.orders.statusText(e.st.orderItems().get(mix), at(12, 0)) == "Выполнено");
 }
@@ -616,19 +617,19 @@ void testReferentialGuards() {
     e.checkout.addItem(e.mixingOnline(1), kNow);
     // услуга и тариф с позициями (даже неоплаченными) не удаляются
     e.asAdmin();
-    expectThrows<ConstraintViolationException>([&] { e.catalog.removeService(1); });
-    expectThrows<ConstraintViolationException>([&] { e.catalog.removeTariff(3, 1); });
+    expectThrows<ConstraintViolationException>([&e] { e.catalog.removeService(1); });
+    expectThrows<ConstraintViolationException>([&e] { e.catalog.removeTariff(3, 1); });
     e.catalog.removeTariff(3, 2);  // тариф без заказов удалить можно
     e.asClient();
     MockPaymentGateway gateway;
     PaymentDetails card{"1", "H", "01/30", "1"};
     e.checkout.checkout({}, gateway, card, kNow);
     e.asAdmin();
-    expectThrows<ConstraintViolationException>([&] { e.catalog.removeService(1); });
+    expectThrows<ConstraintViolationException>([&e] { e.catalog.removeService(1); });
     e.catalog.setActive(1, false);  // отключить можно
     const int projectId = e.st.orderItems().get(rec).data().projectId;
-    expectThrows<ConstraintViolationException>([&] { e.st.removeProject(projectId); });
-    expectThrows<ConstraintViolationException>([&] { e.st.removeClient(e.clientId); });
+    expectThrows<ConstraintViolationException>([&e, &projectId] { e.st.removeProject(projectId); });
+    expectThrows<ConstraintViolationException>([&e] { e.st.removeClient(e.clientId); });
     // услуга без заказов удаляется
     e.catalog.removeService(2);
     assert(e.st.services().size() == 6);
@@ -678,7 +679,7 @@ void testPersistence() {
     assert(sa.str() == sb.str());
 
     // повреждения: чужая позиция, неоплаченная позиция в оплаченном заказе
-    auto corruptAndLoad = [&](const std::string& from, const std::string& to) {
+    auto corruptAndLoad = [&sa](const std::string& from, const std::string& to) {
         std::string text = sa.str();
         const auto pos = text.find(from);
         assert(pos != std::string::npos);
@@ -709,7 +710,7 @@ void testPersistence() {
         out << text;
         out.close();
         Studio untouched;
-        expectThrows<DataCorruptionException>([&] { Storage::load(untouched, kTmp + "/bad2.db"); });
+        expectThrows<DataCorruptionException>([&untouched] { Storage::load(untouched, kTmp + "/bad2.db"); });
     }
 }
 

@@ -173,15 +173,15 @@ void testRevenueAndPayroll() {
 
     // ---- права
     e.asClient();
-    expectThrows<PermissionDeniedException>([&] { e.reports.revenue(from, to); });
-    expectThrows<PermissionDeniedException>([&] { e.reports.payrollSheet(from, to, asOf); });
-    expectThrows<PermissionDeniedException>([&] { e.reports.efficiency(from, to); });
-    expectThrows<PermissionDeniedException>([&] { e.reports.myPayroll(from, to, asOf); });
+    expectThrows<PermissionDeniedException>([&e, &from, &to] { e.reports.revenue(from, to); });
+    expectThrows<PermissionDeniedException>([&e, &from, &to, &asOf] { e.reports.payrollSheet(from, to, asOf); });
+    expectThrows<PermissionDeniedException>([&e, &from, &to] { e.reports.efficiency(from, to); });
+    expectThrows<PermissionDeniedException>([&e, &from, &to, &asOf] { e.reports.myPayroll(from, to, asOf); });
     e.asKim();
-    expectThrows<PermissionDeniedException>([&] { e.reports.revenue(from, to); });
-    expectThrows<PermissionDeniedException>([&] { e.reports.payrollSheet(from, to, asOf); });
-    expectThrows<PermissionDeniedException>([&] { e.reports.payroll(1, from, to, asOf); });
-    expectThrows<PermissionDeniedException>([&] { e.reports.studioResult(from, to, asOf); });
+    expectThrows<PermissionDeniedException>([&e, &from, &to] { e.reports.revenue(from, to); });
+    expectThrows<PermissionDeniedException>([&e, &from, &to, &asOf] { e.reports.payrollSheet(from, to, asOf); });
+    expectThrows<PermissionDeniedException>([&e, &from, &to, &asOf] { e.reports.payroll(1, from, to, asOf); });
+    expectThrows<PermissionDeniedException>([&e, &from, &to, &asOf] { e.reports.studioResult(from, to, asOf); });
 
     // ---- выручка
     e.asAdmin();
@@ -208,8 +208,8 @@ void testRevenueAndPayroll() {
     // период без заказов
     const RevenueReport empty = e.reports.revenue(at(1, 0), at(9, 0));
     assert(empty.orders == 0 && near(empty.net, 0.0) && near(empty.averageCheck, 0.0) && empty.byDay.size() == 9);
-    expectThrows<ValidationException>([&] { e.reports.revenue(at(10, 0), at(9, 0)); });
-    expectThrows<ValidationException>([&] { e.reports.revenue(DateTime(2026, 1, 1, 0, 0), DateTime(2027, 12, 31, 0, 0)); });
+    expectThrows<ValidationException>([&e] { e.reports.revenue(at(10, 0), at(9, 0)); });
+    expectThrows<ValidationException>([&e] { e.reports.revenue(DateTime(2026, 1, 1, 0, 0), DateTime(2027, 12, 31, 0, 0)); });
 
     // ---- оплата труда: Волков (25/ч, 40%) и Ким (35/ч, 40%)
     const PayrollReport volkov = e.reports.payroll(1, from, to, asOf);
@@ -261,12 +261,12 @@ void testEfficiency() {
     const int c1 = st.registerClient(Client(0, "Клиент 1", "+375293000001", "c1@s.by", "G1", 0));
     const int c2 = st.registerClient(Client(0, "Клиент 2", "+375293000002", "c2@s.by", "G2", 0));
     const int c3 = st.registerClient(Client(0, "Клиент 3", "+375293000003", "c3@s.by", "G3", 0));
-    auto project = [&](int client) {
+    auto project = [&st](int client) {
         const int p = st.createProject(Project(0, client, "П", "рок"));
         st.advanceProject(p, ProjectStatus::RECORDING);
         return p;
     };
-    auto book = [&](SessionType type, int client, int eng, int room, const DateTime& start, double hours) {
+    auto book = [&project, &st](SessionType type, int client, int eng, int room, const DateTime& start, double hours) {
         SessionData d;
         d.clientId = client;
         d.engineerId = eng;
@@ -302,7 +302,7 @@ void testEfficiency() {
     assert(wide.sessionsConsidered == 3);
     // без права доступа
     auth.logout();
-    expectThrows<PermissionDeniedException>([&] { reports.efficiency(at(20, 0), at(20, 0)); });
+    expectThrows<PermissionDeniedException>([&reports] { reports.efficiency(at(20, 0), at(20, 0)); });
     // пустой период
     auth.login("admin", "Studio@2026", kNow);
     const EfficiencyReport none = reports.efficiency(at(1, 0), at(2, 0));
@@ -323,7 +323,8 @@ void testFailureLogReport() {
     PaymentDetails card{"1", "H", "01/30", "1"};
     e.checkout.checkout({id}, g, card, kNow);
     EquipmentFailureService failures(e.st, e.auth);
-    int stock = 0, crit = 0;
+    int stock = 0;
+    int crit = 0;
     for (int eqId : e.st.rooms().get(1).equipmentIds())
         if (e.st.equipment().get(eqId).isCritical()) crit = eqId;
     for (const auto& x : e.st.equipment())
@@ -337,7 +338,7 @@ void testFailureLogReport() {
     assert(e.reports.failureLog(at(1, 0), at(11, 0)).empty());
     // звукорежиссёр может сообщить о поломке, но журнал поломок ему недоступен
     e.asVolkov();
-    expectThrows<PermissionDeniedException>([&] { e.reports.failureLog(at(12, 0), at(12, 0)); });
+    expectThrows<PermissionDeniedException>([&e] { e.reports.failureLog(at(12, 0), at(12, 0)); });
 }
 
 }  // namespace

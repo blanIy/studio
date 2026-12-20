@@ -32,7 +32,8 @@ public:
 private:
     int id_ = 0;
     int clientId_ = 0;
-    std::string title_, genre_;
+    std::string title_;
+    std::string genre_;
     ProjectStatus status_ = ProjectStatus::DEMO;
 };
 

@@ -84,7 +84,7 @@ namespace {
         auth.bootstrapAdmin("admin", "Studio@2026", "Studio@2026");
         assert(!auth.needsBootstrap());
 
-        expectThrows<WeakPasswordException>([&] {
+        expectThrows<WeakPasswordException>([&auth] {
             auth.registerClientAccount("ivan_k", "weak", "weak",
                 Client(0, "Иван Ковалёв", "+375291112233", "ivan@test.by", "Band", 0));
             });
@@ -96,15 +96,15 @@ namespace {
 
         const DateTime t0(2026, 12, 1, 10, 0);
         for (int i = 0; i < 4; ++i) {
-            expectThrows<AuthenticationException>([&] {
+            expectThrows<AuthenticationException>([&auth, &t0] {
                 auth.login("ivan_k", "Wrong@2026", t0);
                 });
         }
-        expectThrows<AccountLockedException>([&] {
+        expectThrows<AccountLockedException>([&auth, &t0] {
             auth.login("ivan_k", "Wrong@2026", t0);
             });
 
-        expectThrows<AccountLockedException>([&] {
+        expectThrows<AccountLockedException>([&auth, &t0] {
             auth.login("ivan_k", "Client@2026", t0.plusMinutes(2));
             });
 
@@ -112,7 +112,7 @@ namespace {
         assert(logged.getRole() == Role::CLIENT);
         assert(logged.getFailedAttempts() == 0);
 
-        expectThrows<PermissionDeniedException>([&] {
+        expectThrows<PermissionDeniedException>([&auth] {
             auth.require(Permission::ManageUsers);
             });
         auth.require(Permission::RequestBooking);
@@ -120,7 +120,7 @@ namespace {
         auth.changePassword("Client@2026", "NewClient@2026", "NewClient@2026");
         auth.logout();
 
-        expectThrows<AuthenticationException>([&] {
+        expectThrows<AuthenticationException>([&auth, &t0] {
             auth.login("ivan_k", "Client@2026", t0.plusMinutes(7));
             });
 

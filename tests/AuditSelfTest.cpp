@@ -71,18 +71,18 @@ struct Env {
 
 void testAccessAndLoginEntries() {
     Env e;
-    expectThrows<PermissionDeniedException>([&] { e.audit.entries(); });
+    expectThrows<PermissionDeniedException>([&e] { e.audit.entries(); });
     e.auth.login("artist1", "Client1@2026", kNow);
-    expectThrows<PermissionDeniedException>([&] { e.audit.entries(); });
-    expectThrows<PermissionDeniedException>([&] { e.audit.count(); });
+    expectThrows<PermissionDeniedException>([&e] { e.audit.entries(); });
+    expectThrows<PermissionDeniedException>([&e] { e.audit.count(); });
     e.auth.logout();
     e.auth.login("volkov_eng", "Sound#Pass2026", kNow);
-    expectThrows<PermissionDeniedException>([&] { e.audit.entries(); });
+    expectThrows<PermissionDeniedException>([&e] { e.audit.entries(); });
     e.auth.logout();
 
     // неудачные попытки входа: пароль и введённые данные карты в журнал не попадают
-    expectThrows<AuthenticationException>([&] { e.auth.login("admin", "WrongSecret#99", kNow); });
-    expectThrows<AuthenticationException>([&] { e.auth.login("nobody", "WrongSecret#99", kNow); });
+    expectThrows<AuthenticationException>([&e] { e.auth.login("admin", "WrongSecret#99", kNow); });
+    expectThrows<AuthenticationException>([&e] { e.auth.login("nobody", "WrongSecret#99", kNow); });
     e.auth.login("admin", "Studio@2026", kNow);
     const auto all = e.audit.entries();
     assert(all.size() == e.audit.count() && !all.empty());
@@ -187,7 +187,7 @@ void testFiltersAndLimit() {
     none.textContains = "нет такого текста";
     assert(e.audit.entries(none).empty());
     // пустой текст не допускается, слишком длинный обрезается
-    expectThrows<ValidationException>([&] { e.st.audit(AuditCategory::OTHER, "   "); });
+    expectThrows<ValidationException>([&e] { e.st.audit(AuditCategory::OTHER, "   "); });
     e.st.audit(AuditCategory::OTHER, std::string(700, 'z'));
     AuditFilter longOnes;
     longOnes.textContains = "zzzz";
@@ -202,7 +202,8 @@ void testCapacityAndPersistence() {
     for (std::size_t i = 0; i < Studio::kMaxAuditEntries + 100; ++i) e.st.audit(AuditCategory::OTHER, "Запись " + std::to_string(i));
     assert(e.st.auditLog().size() == Studio::kMaxAuditEntries);
     // самые старые записи вытеснены, новые остались
-    bool hasNewest = false, hasOldest = false;
+    bool hasNewest = false;
+    bool hasOldest = false;
     for (const auto& x : e.st.auditLog()) {
         if (x.getText() == "Запись " + std::to_string(Studio::kMaxAuditEntries + 99)) hasNewest = true;
         if (x.getText() == "Запись 0") hasOldest = true;
@@ -238,7 +239,7 @@ void testCapacityAndPersistence() {
     out << text;
     out.close();
     Studio untouched;
-    expectThrows<DataCorruptionException>([&] { Storage::load(untouched, kTmp + "/bad.db"); });
+    expectThrows<DataCorruptionException>([&untouched] { Storage::load(untouched, kTmp + "/bad.db"); });
     assert(untouched.auditLog().empty());
 }
 
