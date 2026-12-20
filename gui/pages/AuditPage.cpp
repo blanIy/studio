@@ -62,7 +62,7 @@ void AuditPage::refresh() {
     f.actorContains = Format::std8(actor_->text());
     f.limit = kLimit;
     std::vector<const AuditEntry*> entries;
-    if (!ui::guarded(this, [&]() { entries = context_.audit().entries(f); })) return;
+    if (!ui::guarded(this, [this, &entries, &f]() { entries = context_.audit().entries(f); })) return;
     table_->setUpdatesEnabled(false);
     table_->setRowCount(static_cast<int>(entries.size()));
     int row = 0;

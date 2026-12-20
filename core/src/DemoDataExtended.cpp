@@ -123,6 +123,214 @@ const OrderSeed kOrders[] = {
 
 }  // namespace
 
+namespace {
+
+// Общее состояние заполнения: база дат, залы, созданные люди.
+struct SeedContext {
+    Studio& st;
+    DateTime today;
+    std::vector<int> rooms;
+    std::vector<int> clientIds;
+    std::vector<int> engineerIds;
+    int producerId = 0;
+
+    DateTime at(int day, int hour, int minute = 0) const {
+        return DateTime::fromMinutes(today.toMinutes() + static_cast<long long>(day) * 24 * 60 + hour * 60 + minute);
+    }
+};
+
+struct ServiceIds {
+    int recording = 0;
+    int rental = 0;
+    int lyrics = 0;
+    int beat = 0;
+    int turnkey = 0;
+};
+
+bool isSlotKind(Kind k) {
+    return k == Kind::RECORDING || k == Kind::RENTAL;
+}
+
+void addRooms(SeedContext& c) {
+    Studio& st = c.st;
+    for (const auto& r : st.rooms()) c.rooms.push_back(r.getId());
+    while (c.rooms.size() < 2) {
+        const bool first = c.rooms.empty();
+        c.rooms.push_back(st.registerRoom(StudioRoom(0, first ? "Зал A" : "Зал B", first ? 70.0 : 50.0, first ? 60.0 : 40.0)));
+    }
+    c.rooms.resize(2);
+    c.rooms.push_back(st.registerRoom(StudioRoom(0, "Зал C", 60.0, 45.0)));
+}
+
+// Оборудование: зал C, дополнение залов A и B и склад запасных позиций.
+void addEquipment(SeedContext& c) {
+    Studio& st = c.st;
+    const auto equip = [&st](const char* model, EquipmentType type, double fee, bool critical) {
+        return st.registerEquipment(Equipment(0, model, type, fee, critical, true));
+    };
+    const int roomC = c.rooms[2];
+    st.installEquipment(roomC, equip("Neumann TLM 103", EquipmentType::MIC, 15.0, false));
+    st.installEquipment(roomC, equip("Audient iD44", EquipmentType::CONSOLE, 0.0, true));
+    st.installEquipment(roomC, equip("Yamaha HS8", EquipmentType::MONITOR, 0.0, true));
+    st.installEquipment(roomC, equip("Gibson Les Paul", EquipmentType::INSTRUMENT, 12.0, false));
+    st.installEquipment(roomC, equip("Roland TD-17 (ударные)", EquipmentType::INSTRUMENT, 15.0, false));
+    st.installEquipment(c.rooms[0], equip("Audio-Technica AT4050", EquipmentType::MIC, 12.0, false));
+    st.installEquipment(c.rooms[1], equip("Fender Stratocaster", EquipmentType::INSTRUMENT, 10.0, false));
+    equip("AKG C414 (резерв)", EquipmentType::MIC, 12.0, false);
+    equip("Ibanez RG (резерв)", EquipmentType::INSTRUMENT, 10.0, false);
+    equip("Focusrite Scarlett 18i20 (резерв)", EquipmentType::CONSOLE, 0.0, true);
+    equip("Adam A7X (резерв)", EquipmentType::MONITOR, 0.0, true);
+}
+
+void addPeople(SeedContext& c, ExtendedSeedResult& res) {
+    Studio& st = c.st;
+    for (const ClientSeed& s : kClients) {
+        c.clientIds.push_back(st.registerClient(Client(0, s.name, s.phone, s.email, s.band, s.discount)));
+        ++res.clients;
+    }
+    for (const EngineerSeed& e : kEngineers) {
+        c.engineerIds.push_back(st.registerEngineer(SoundEngineer(0, e.name, e.phone, e.email, e.skills, e.rate, e.years, e.percent)));
+        ++res.engineers;
+    }
+    st.registerProducer(Producer(0, "Артур Беляев", "+375291000021", "belyaev@studio.by", "хип-хоп", 25.0));
+    st.registerProducer(Producer(0, "Лилия Орлова", "+375291000022", "orlova@studio.by", "поп", 22.0));
+    st.registerProducer(Producer(0, "Станислав Рэй", "+375291000023", "rey@studio.by", "электроника", 28.0));
+    res.producers = 3;
+    const auto firstProducer = st.producers().begin();
+    if (firstProducer != st.producers().end()) c.producerId = firstProducer->getId();
+}
+
+void addAccounts(const SeedContext& c) {
+    const auto addUser = [&c](const std::string& login, Role role, int personId) {
+        const std::string salt = PasswordHasher::generateSalt();
+        c.st.registerUser(User(0, login, salt, PasswordHasher::hash(kDemoPassword, salt), role, personId));
+    };
+    for (std::size_t i = 0; i < c.clientIds.size(); ++i) addUser(kClients[i].login, Role::CLIENT, c.clientIds[i]);
+    for (std::size_t i = 0; i < c.engineerIds.size(); ++i) addUser(kEngineers[i].login, Role::ENGINEER, c.engineerIds[i]);
+}
+
+int serviceIdByName(const Studio& st, const std::string& name) {
+    for (const auto& s : st.services())
+        if (s->getName() == name) return s->getId();
+    return 0;
+}
+
+int tariffIdByIndex(const Studio& st, int serviceId, int index) {
+    const auto& list = st.services().get(serviceId)->tariffs();
+    return list.empty() ? 0 : list[static_cast<std::size_t>(index) % list.size()].id;
+}
+
+// Первое исправное оборудование зала с платой за аренду (или 0)
+int firstRentableEquipment(const Studio& st, int roomId) {
+    for (int eqId : st.rooms().get(roomId).equipmentIds()) {
+        const Equipment& eq = st.equipment().get(eqId);
+        if (eq.getRentalFee() > 0.0 && eq.isWorking()) return eqId;
+    }
+    return 0;
+}
+
+NewOrderItem buildSlotItem(const SeedContext& c, const ServiceIds& ids, const OrderSeed& o) {
+    NewOrderItem n;
+    n.details[DetailKey::kGenre] = o.genre;
+    n.serviceId = o.kind == Kind::RECORDING ? ids.recording : ids.rental;
+    n.params.roomId = c.rooms[static_cast<std::size_t>(o.room)];
+    n.params.hours = o.hours;
+    n.slotStart = c.at(o.day, o.hour);
+    if (o.kind == Kind::RECORDING) {
+        n.details[DetailKey::kTrackTitle] = o.title;
+        if (o.producer) n.params.producerId = c.producerId;
+    }
+    if (o.rent) {
+        const int eqId = firstRentableEquipment(c.st, n.params.roomId);
+        if (eqId != 0) n.params.rentedEquipmentIds.push_back(eqId);
+    }
+    return n;
+}
+
+NewOrderItem buildBriefItem(const SeedContext& c, const ServiceIds& ids, const OrderSeed& o) {
+    NewOrderItem n;
+    n.details[DetailKey::kGenre] = o.genre;
+    if (o.kind == Kind::LYRICS) n.serviceId = ids.lyrics;
+    else if (o.kind == Kind::BEAT) n.serviceId = ids.beat;
+    else n.serviceId = ids.turnkey;
+    n.params.tariffId = tariffIdByIndex(c.st, n.serviceId, o.tariff);
+    n.details[DetailKey::kMood] = "по брифу клиента";
+    n.details[DetailKey::kComment] = std::string("Проект «") + o.title + "»";
+    return n;
+}
+
+// Продвигает оплаченное задание без слота: назначение, начало работы, завершение
+void progressBriefItem(const SeedContext& c, int itemId, const OrderSeed& o) {
+    const Skill need = o.kind == Kind::LYRICS ? Skill::LYRICS : Skill::BEATS;
+    std::vector<int> candidates;
+    for (int id : c.engineerIds)
+        if (c.st.engineers().get(id).getSkills().has(need)) candidates.push_back(id);
+    if (candidates.empty()) return;
+    const int chosen = candidates[static_cast<std::size_t>(o.client + o.tariff) % candidates.size()];
+    OrderItem& item = c.st.orderItemMutable(itemId);
+    if (o.progress >= 1) item.assignExecutor(chosen);
+    if (o.progress >= 2) item.start();
+    if (o.progress >= 3) item.finish(c.at(o.day + 2, 18));
+}
+
+// Оформляет и оплачивает один заказ от имени клиента через настоящий сервис оформления
+void placeOrder(const SeedContext& c, const ServiceIds& ids, AuthService& auth, CheckoutService& checkout,
+                IPaymentGateway& gateway, const OrderSeed& o) {
+    const bool slot = isSlotKind(o.kind);
+    DateTime when = c.at(o.day, 9);
+    if (slot) when = o.day < 0 ? c.at(o.day - 3, 9) : c.at(0, 8);
+    c.st.noteTime(when);
+    auth.logout();
+    auth.login(kClients[o.client].login, kDemoPassword, when);
+    const NewOrderItem item = slot ? buildSlotItem(c, ids, o) : buildBriefItem(c, ids, o);
+    PaymentDetails card{"4111111111111111", "DEMO CLIENT", "12/30", "123"};
+    const int itemId = checkout.addItem(item, when);
+    checkout.checkout({itemId}, gateway, card, when);
+    if (!slot) progressBriefItem(c, itemId, o);
+}
+
+void placeAllOrders(const SeedContext& c, const std::filesystem::path& mediaDir, ExtendedSeedResult& res) {
+    ServiceIds ids;
+    ids.recording = serviceIdByName(c.st, "Запись трека");
+    ids.rental = serviceIdByName(c.st, "Аренда студии");
+    ids.lyrics = serviceIdByName(c.st, "Написание текста");
+    ids.beat = serviceIdByName(c.st, "Написание бита");
+    ids.turnkey = serviceIdByName(c.st, "Трек под ключ");
+
+    AuthService auth(c.st);
+    CheckoutService checkout(c.st, auth, mediaDir);
+    MockPaymentGateway gateway;
+    for (const OrderSeed& o : kOrders) {
+        try {
+            placeOrder(c, ids, auth, checkout, gateway, o);
+            ++res.orders;
+        }
+        catch (const StudioException&) {
+            ++res.skipped;
+        }
+    }
+    auth.logout();
+}
+
+// Статусы проектов по прошедшим записям: часть уже на сведении
+void advanceDemoProjects(Studio& st) {
+    int step = 0;
+    for (const auto& p : st.projects()) {
+        if (p.getTitle() == "Первый альбом" || p.getTitle() == "Сингл «Лето»") continue;
+        const ProjectStatus target = (step % 3 == 0) ? ProjectStatus::MIXING : ProjectStatus::RECORDING;
+        ++step;
+        try {
+            if (p.getStatus() < ProjectStatus::RECORDING) st.advanceProject(p.getId(), ProjectStatus::RECORDING);
+            if (target == ProjectStatus::MIXING && p.getStatus() < ProjectStatus::MIXING) st.advanceProject(p.getId(), ProjectStatus::MIXING);
+        }
+        catch (const StudioException&) {
+            // проект уже на нужном или более позднем этапе
+        }
+    }
+}
+
+}  // namespace
+
 ExtendedSeedResult seedExtendedDemo(Studio& st, const std::filesystem::path& mediaDir) {
     ExtendedSeedResult res;
     const auto already = st.clients().findIf([](const Client& c) { return c.getEmail() == kClients[0].email; });
@@ -131,161 +339,16 @@ ExtendedSeedResult seedExtendedDemo(Studio& st, const std::filesystem::path& med
     const std::string previousActor = st.actor();
     st.setActor("демо-данные");
 
-    // ----- база дат -----
-    DateTime today = st.currentTime().dayStart();
-    if (today.year() < 2024) today = DateTime(2026, 12, 15, 0, 0);
-    const auto at = [&today](int day, int hour, int minute = 0) {
-        return DateTime::fromMinutes(today.toMinutes() + static_cast<long long>(day) * 24 * 60 + hour * 60 + minute);
-    };
-    st.noteTime(at(-30, 8));
+    SeedContext ctx{st, st.currentTime().dayStart(), {}, {}, {}, 0};
+    if (ctx.today.year() < 2024) ctx.today = DateTime(2026, 12, 15, 0, 0);
+    st.noteTime(ctx.at(-30, 8));
 
-    // ----- залы -----
-    std::vector<int> rooms;
-    for (const auto& r : st.rooms()) rooms.push_back(r.getId());
-    while (rooms.size() < 2) {
-        rooms.push_back(st.registerRoom(StudioRoom(0, rooms.empty() ? "Зал A" : "Зал B", rooms.empty() ? 70.0 : 50.0,
-                                                    rooms.empty() ? 60.0 : 40.0)));
-    }
-    const int roomC = st.registerRoom(StudioRoom(0, "Зал C", 60.0, 45.0));
-    rooms.resize(2);
-    rooms.push_back(roomC);
-
-    // ----- оборудование: зал C, дополнение зала A и склад запасных -----
-    const auto equip = [&st](const char* model, EquipmentType type, double fee, bool critical) {
-        return st.registerEquipment(Equipment(0, model, type, fee, critical, true));
-    };
-    st.installEquipment(roomC, equip("Neumann TLM 103", EquipmentType::MIC, 15.0, false));
-    st.installEquipment(roomC, equip("Audient iD44", EquipmentType::CONSOLE, 0.0, true));
-    st.installEquipment(roomC, equip("Yamaha HS8", EquipmentType::MONITOR, 0.0, true));
-    st.installEquipment(roomC, equip("Gibson Les Paul", EquipmentType::INSTRUMENT, 12.0, false));
-    st.installEquipment(roomC, equip("Roland TD-17 (ударные)", EquipmentType::INSTRUMENT, 15.0, false));
-    st.installEquipment(rooms[0], equip("Audio-Technica AT4050", EquipmentType::MIC, 12.0, false));
-    st.installEquipment(rooms[1], equip("Fender Stratocaster", EquipmentType::INSTRUMENT, 10.0, false));
-    equip("AKG C414 (резерв)", EquipmentType::MIC, 12.0, false);
-    equip("Ibanez RG (резерв)", EquipmentType::INSTRUMENT, 10.0, false);
-    equip("Focusrite Scarlett 18i20 (резерв)", EquipmentType::CONSOLE, 0.0, true);
-    equip("Adam A7X (резерв)", EquipmentType::MONITOR, 0.0, true);
-
-    // ----- люди -----
-    std::vector<int> clientIds, engineerIds;
-    for (const ClientSeed& c : kClients) {
-        clientIds.push_back(st.registerClient(Client(0, c.name, c.phone, c.email, c.band, c.discount)));
-        ++res.clients;
-    }
-    for (const EngineerSeed& e : kEngineers) {
-        engineerIds.push_back(st.registerEngineer(SoundEngineer(0, e.name, e.phone, e.email, e.skills, e.rate, e.years, e.percent)));
-        ++res.engineers;
-    }
-    st.registerProducer(Producer(0, "Артур Беляев", "+375291000021", "belyaev@studio.by", "хип-хоп", 25.0));
-    st.registerProducer(Producer(0, "Лилия Орлова", "+375291000022", "orlova@studio.by", "поп", 22.0));
-    st.registerProducer(Producer(0, "Станислав Рэй", "+375291000023", "rey@studio.by", "электроника", 28.0));
-    res.producers = 3;
-    int producerId = 0;
-    const auto firstProducer = st.producers().begin();
-    if (firstProducer != st.producers().end()) producerId = firstProducer->getId();
-
-    // ----- учётные записи -----
-    const auto addUser = [&st](const std::string& login, Role role, int personId) {
-        const std::string salt = PasswordHasher::generateSalt();
-        st.registerUser(User(0, login, salt, PasswordHasher::hash(kDemoPassword, salt), role, personId));
-    };
-    for (std::size_t i = 0; i < clientIds.size(); ++i) addUser(kClients[i].login, Role::CLIENT, clientIds[i]);
-    for (std::size_t i = 0; i < engineerIds.size(); ++i) addUser(kEngineers[i].login, Role::ENGINEER, engineerIds[i]);
-
-    // ----- заказы: через настоящий сервис оформления, как у клиента -----
-    const auto serviceId = [&st](const std::string& name) {
-        for (const auto& s : st.services())
-            if (s->getName() == name) return s->getId();
-        return 0;
-    };
-    const auto tariffId = [&st](int svc, int index) {
-        const auto& list = st.services().get(svc)->tariffs();
-        return list.empty() ? 0 : list[static_cast<std::size_t>(index) % list.size()].id;
-    };
-    const int svcRecording = serviceId("Запись трека");
-    const int svcRental = serviceId("Аренда студии");
-    const int svcLyrics = serviceId("Написание текста");
-    const int svcBeat = serviceId("Написание бита");
-    const int svcTurnkey = serviceId("Трек под ключ");
-
-    AuthService auth(st);
-    CheckoutService checkout(st, auth, mediaDir);
-    MockPaymentGateway gateway;
-
-    for (const OrderSeed& o : kOrders) {
-        const bool slot = o.kind == Kind::RECORDING || o.kind == Kind::RENTAL;
-        const DateTime when = slot ? (o.day < 0 ? at(o.day - 3, 9) : at(0, 8)) : at(o.day, 9);
-        try {
-            st.noteTime(when);
-            auth.logout();
-            auth.login(kClients[o.client].login, kDemoPassword, when);
-            NewOrderItem n;
-            n.details[DetailKey::kGenre] = o.genre;
-            if (slot) {
-                n.serviceId = o.kind == Kind::RECORDING ? svcRecording : svcRental;
-                n.params.roomId = rooms[static_cast<std::size_t>(o.room)];
-                n.params.hours = o.hours;
-                n.slotStart = at(o.day, o.hour);
-                if (o.kind == Kind::RECORDING) {
-                    n.details[DetailKey::kTrackTitle] = o.title;
-                    if (o.producer) n.params.producerId = producerId;
-                }
-                if (o.rent) {
-                    for (int eqId : st.rooms().get(n.params.roomId).equipmentIds()) {
-                        const Equipment& eq = st.equipment().get(eqId);
-                        if (eq.getRentalFee() > 0.0 && eq.isWorking()) {
-                            n.params.rentedEquipmentIds.push_back(eqId);
-                            break;
-                        }
-                    }
-                }
-            }
-            else {
-                n.serviceId = o.kind == Kind::LYRICS ? svcLyrics : (o.kind == Kind::BEAT ? svcBeat : svcTurnkey);
-                n.params.tariffId = tariffId(n.serviceId, o.tariff);
-                n.details[DetailKey::kMood] = "по брифу клиента";
-                n.details[DetailKey::kComment] = std::string("Проект «") + o.title + "»";
-            }
-            PaymentDetails card{"4111111111111111", "DEMO CLIENT", "12/30", "123"};
-            const int itemId = checkout.addItem(n, when);
-            const CheckoutResult paid = checkout.checkout({itemId}, gateway, card, when);
-            ++res.orders;
-
-            if (!slot) {
-                OrderItem& item = st.orderItemMutable(itemId);
-                const Skill need = o.kind == Kind::LYRICS ? Skill::LYRICS : Skill::BEATS;
-                std::vector<int> candidates;
-                for (int id : engineerIds)
-                    if (st.engineers().get(id).getSkills().has(need)) candidates.push_back(id);
-                const int chosen =
-                    candidates.empty() ? 0 : candidates[static_cast<std::size_t>(o.client + o.tariff) % candidates.size()];
-                if (o.progress >= 1 && chosen != 0) item.assignExecutor(chosen);
-                if (o.progress >= 2 && chosen != 0) item.start();
-                if (o.progress >= 3 && chosen != 0) item.finish(at(o.day + 2, 18));
-            }
-            (void)paid;
-        }
-        catch (const StudioException&) {
-            ++res.skipped;
-        }
-    }
-    auth.logout();
-
-    // Статусы проектов по прошедшим записям: часть уже на сведении или мастеринге
-    int step = 0;
-    for (const auto& p : st.projects()) {
-        if (p.getTitle() == "Первый альбом" || p.getTitle() == "Сингл «Лето»") continue;
-        try {
-            const ProjectStatus target = (step % 3 == 0) ? ProjectStatus::MIXING : ProjectStatus::RECORDING;
-            if (p.getStatus() < target) {
-                if (p.getStatus() < ProjectStatus::RECORDING) st.advanceProject(p.getId(), ProjectStatus::RECORDING);
-                if (target == ProjectStatus::MIXING) st.advanceProject(p.getId(), ProjectStatus::MIXING);
-            }
-        }
-        catch (const StudioException&) {
-        }
-        ++step;
-    }
+    addRooms(ctx);
+    addEquipment(ctx);
+    addPeople(ctx, res);
+    addAccounts(ctx);
+    placeAllOrders(ctx, mediaDir, res);
+    advanceDemoProjects(st);
 
     st.setActor(previousActor);
     res.added = true;

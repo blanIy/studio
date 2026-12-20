@@ -112,7 +112,7 @@ int main(int argc, char* argv[]) {
 
     MainWindow mainWindow(context, themeManager);
 
-    QObject::connect(&mainWindow, &MainWindow::loginRequested, [&](Role initialRole) {
+    QObject::connect(&mainWindow, &MainWindow::loginRequested, [&context, &themeManager, &mainWindow](Role initialRole) {
         LoginDialog dlg(context, themeManager, &mainWindow);
         dlg.setInitialRole(initialRole);
         if (dlg.exec() == QDialog::Accepted) {

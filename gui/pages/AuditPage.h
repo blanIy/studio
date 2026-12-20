@@ -10,7 +10,7 @@ class AppContext;
 class AuditPage : public PageBase {
     Q_OBJECT
 public:
-    AuditPage(AppContext& context, QWidget* parent = nullptr);
+    explicit AuditPage(AppContext& context, QWidget* parent = nullptr);
     void refresh() override;
 
 private:

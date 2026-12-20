@@ -680,7 +680,7 @@ void CalendarPage::editSession(const Session* session) {
         engineer = dlg.addCombo(QString::fromUtf8("Звукорежиссёр"), list, session->engineerId());
     }
     auto* reason = dlg.addText(QString::fromUtf8("Причина"));
-    dlg.setApplier([&]() {
+    dlg.setApplier([this, reason, clicked, move, reassign, when, engineer, id]() {
         const std::string why = Format::std8(reason->text());
         const DateTime now = context_.now();
         if (clicked == move) {
