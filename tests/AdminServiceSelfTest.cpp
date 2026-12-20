@@ -88,7 +88,7 @@ int main() {
 
     // Клиент не может вызывать операции администратора
     auth.logout();
-    auth.login("anna_sokolova", kDemoPassword, now);
+    auth.login("anna_sokolova", kDemoAccountSecret, now);
     assert((throwsAs<PermissionDeniedException>([&admin] { admin.addRoom("Зал D", 40, 30); })));
     assert((throwsAs<PermissionDeniedException>([&admin, &now] { admin.cancelSession(1, "тест", now); })));
 

@@ -203,7 +203,7 @@ void addPeople(SeedContext& c, ExtendedSeedResult& res) {
 void addAccounts(const SeedContext& c) {
     const auto addUser = [&c](const std::string& login, Role role, int personId) {
         const std::string salt = PasswordHasher::generateSalt();
-        c.st.registerUser(User(0, login, salt, PasswordHasher::hash(kDemoPassword, salt), role, personId));
+        c.st.registerUser(User(0, login, salt, PasswordHasher::hash(kDemoAccountSecret, salt), role, personId));
     };
     for (std::size_t i = 0; i < c.clientIds.size(); ++i) addUser(kClients[i].login, Role::CLIENT, c.clientIds[i]);
     for (std::size_t i = 0; i < c.engineerIds.size(); ++i) addUser(kEngineers[i].login, Role::ENGINEER, c.engineerIds[i]);
@@ -281,7 +281,7 @@ void placeOrder(const SeedContext& c, const ServiceIds& ids, AuthService& auth, 
     if (slot) when = o.day < 0 ? c.at(o.day - 3, 9) : c.at(0, 8);
     c.st.noteTime(when);
     auth.logout();
-    auth.login(kClients[o.client].login, kDemoPassword, when);
+    auth.login(kClients[o.client].login, kDemoAccountSecret, when);
     const NewOrderItem item = slot ? buildSlotItem(c, ids, o) : buildBriefItem(c, ids, o);
     PaymentDetails card{"4111111111111111", "DEMO CLIENT", "12/30", "123"};
     const int itemId = checkout.addItem(item, when);

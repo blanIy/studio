@@ -145,7 +145,7 @@ void seedDemoData(Studio& st) {
 void seedDemoAccounts(Studio& st) {
     const auto addUser = [&st](const std::string& login, Role role, int personId) {
         const std::string salt = PasswordHasher::generateSalt();
-        st.registerUser(User(0, login, salt, PasswordHasher::hash(kDemoPassword, salt), role, personId));
+        st.registerUser(User(0, login, salt, PasswordHasher::hash(kDemoAccountSecret, salt), role, personId));
     };
     const auto clientByName = [&st](const std::string& name) {
         const Client* c = st.clients().findIf([&name](const Client& x) { return x.getName() == name; });

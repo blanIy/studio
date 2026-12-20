@@ -136,7 +136,7 @@ int main(int argc, char* argv[]) {
                 QString::fromUtf8("Демонстрационные данные"),
                 QString::fromUtf8("Загрузить демонстрационные данные: залы, клиентов, звукорежиссёров, каталог из 7 услуг, около 40 заказов и тестовые учётные записи "
                                   "(пароль для всех: %1)?\n\nБез них каталог будет пустым, и его придётся заполнить вручную.")
-                    .arg(QString::fromUtf8(kDemoPassword)),
+                    .arg(QString::fromUtf8(kDemoAccountSecret)),
                 QMessageBox::Yes | QMessageBox::No,
                 QMessageBox::Yes);
             if (demo == QMessageBox::Yes) {
