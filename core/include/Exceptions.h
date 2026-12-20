@@ -103,3 +103,10 @@ public:
             : "Недостаточно прав для операции: " + operation) {
     }
 };
+
+// --- Исключения оплаты и заказов (этап 5) ---
+
+class PaymentException : public StudioException {
+public:
+    explicit PaymentException(const std::string& m) : StudioException("Оплата не выполнена: " + m) {}
+};

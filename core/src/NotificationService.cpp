@@ -1,0 +1,74 @@
+﻿#include "NotificationService.h"
+
+#include <algorithm>
+
+#include "Exceptions.h"
+#include "Permissions.h"
+
+NotificationService::NotificationService(Studio& studio, AuthService& auth) : studio_(studio), auth_(auth) {}
+
+int NotificationService::requireUserId() const {
+    auth_.require(Permission::ViewNotifications);
+    return auth_.currentUser()->getId();
+}
+
+std::vector<const Notification*> NotificationService::mine() const {
+    const int userId = requireUserId();
+    std::vector<const Notification*> out;
+    for (const auto& n : studio_.notifications())
+        if (n.getUserId() == userId) out.push_back(&n);
+    std::sort(out.begin(), out.end(), [](const Notification* a, const Notification* b) {
+        if (a->data().createdAt != b->data().createdAt) return a->data().createdAt > b->data().createdAt;
+        return a->getId() > b->getId();
+    });
+    return out;
+}
+
+std::size_t NotificationService::unreadCount() const {
+    const int userId = requireUserId();
+    std::size_t n = 0;
+    for (const auto& x : studio_.notifications())
+        if (x.getUserId() == userId && !x.isRead()) ++n;
+    return n;
+}
+
+void NotificationService::markRead(int notificationId) {
+    const int userId = requireUserId();
+    Notification& n = studio_.notificationMutable(notificationId);
+    if (n.getUserId() != userId) throw PermissionDeniedException("чужое уведомление");
+    n.markRead();
+}
+
+void NotificationService::markAllRead() {
+    const int userId = requireUserId();
+    for (const auto& x : studio_.notifications())
+        if (x.getUserId() == userId && !x.isRead()) studio_.notificationMutable(x.getId()).markRead();
+}
+
+int NotificationService::generateReminders(const DateTime& now) {
+    const int userId = requireUserId();
+    studio_.noteTime(now);
+    const User& user = *auth_.currentUser();
+    if (user.getRole() == Role::ADMIN) return 0;
+    const long long from = now.toMinutes(), to = from + static_cast<long long>(kReminderHours) * 60;
+    int created = 0;
+    for (const auto& s : studio_.sessions()) {
+        if (s->status() != SessionStatus::CONFIRMED) continue;
+        const long long start = s->start().toMinutes();
+        if (start <= from || start > to) continue;
+        const bool mine = user.getRole() == Role::CLIENT ? s->clientId() == user.getLinkedPersonId()
+                                                         : s->engineerId() == user.getLinkedPersonId();
+        if (!mine) continue;
+        NotificationData d;
+        d.createdAt = now;
+        d.type = NotificationType::SESSION_REMINDER;
+        d.title = "Напоминание о сеансе";
+        d.text = "Скоро: " + studio_.describeSession(*s) + ".";
+        d.sessionId = s->getId();
+        d.key = "reminder:" + std::to_string(s->getId()) + ":" + std::to_string(start);
+        const OrderItem* item = studio_.orderItemOfSession(s->getId());
+        d.orderId = item ? item->getOrderId() : 0;
+        created += static_cast<int>(studio_.notifyUser(userId, std::move(d)).size());
+    }
+    return created;
+}

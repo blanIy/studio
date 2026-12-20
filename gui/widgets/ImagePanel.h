@@ -15,6 +15,10 @@ public:
     ImagePanel(const QString& imageName, ThemeManager& themeManager, QWidget* parent = nullptr);
 
     QSize sizeHint() const override;
+    // ширина/высота: при заданном значении высота следует за шириной (для карточек услуг 16:9)
+    void setAspectRatio(double widthOverHeight);
+    bool hasHeightForWidth() const override;
+    int heightForWidth(int w) const override;
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -28,4 +32,5 @@ private:
     QString imageName_;
     ThemeManager& themeManager_;
     QPixmap pixmap_;
+    double aspectRatio_ = 0.0;
 };

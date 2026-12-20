@@ -16,6 +16,7 @@
 #include "ImagePanel.h"
 #include "MetricCard.h"
 #include "PageHeader.h"
+#include "PortfolioSection.h"
 #include "Studio.h"
 #include "ThemeManager.h"
 
@@ -52,7 +53,7 @@ namespace {
 PublicHomePage::PublicHomePage(AppContext& context,
     ThemeManager& themeManager,
     QWidget* parent)
-    : QWidget(parent), context_(context), themeManager_(themeManager) {
+    : PageBase(parent), context_(context), themeManager_(themeManager) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
     auto* rootLayout = new QVBoxLayout(this);
@@ -165,6 +166,8 @@ PublicHomePage::PublicHomePage(AppContext& context,
     stepCards_.push_back(makeInfoCard(sv(branding::kStep2Title), sv(branding::kStep2Desc), container));
     stepCards_.push_back(makeInfoCard(sv(branding::kStep3Title), sv(branding::kStep3Desc), container));
 
+    mainLayout->addWidget(new PortfolioSection(container));
+
     auto* statsTitle = new QLabel(QString::fromUtf8("Студия в цифрах"), container);
     statsTitle->setProperty("role", QStringLiteral("h2"));
     mainLayout->addWidget(statsTitle);
@@ -179,7 +182,7 @@ PublicHomePage::PublicHomePage(AppContext& context,
         emit loginRequested(Role::CLIENT);
         });
     connect(bookBtn_, &QPushButton::clicked, this, [this]() {
-        emit loginRequested(Role::CLIENT);
+        emit navigateRequested(QStringLiteral("catalog"));
         });
 
     refresh();

@@ -3,6 +3,7 @@
 
 namespace branding {
 
+    inline constexpr std::string_view kCurrencyCode = "BYN";
     inline constexpr std::string_view kStudioName = "SWIFOE Records";
     inline constexpr std::string_view kStudioTagline = "Запись. Сведение. Мастеринг.";
     inline constexpr std::string_view kAppSubtitle = "Информационная система студии звукозаписи";
@@ -14,33 +15,33 @@ namespace branding {
     inline constexpr std::string_view kAboutParagraph3 =
         "Мы выстраиваем прозрачный процесс от первой репетиции и демо-сессии до готовых релизных файлов.";
 
-    inline constexpr std::string_view kServiceRecordingTitle = "Запись";
+    inline constexpr std::string_view kServiceRecordingTitle = "Запись и аренда";
     inline constexpr std::string_view kServiceRecordingDesc =
-        "Многоканальная запись вокала, инструментов и ударных в подготовленных залах с сопровождением звукорежиссёра.";
+        "Запись вокала и инструментов со звукорежиссёром или аренда зала без работника: время выбираете сами в календаре.";
 
-    inline constexpr std::string_view kServiceMixingTitle = "Сведение";
+    inline constexpr std::string_view kServiceMixingTitle = "Сведение и мастеринг";
     inline constexpr std::string_view kServiceMixingDesc =
-        "Баланс, динамика, пространство и автоматизация дорожек для чистого и выразительного звучания трека.";
+        "Онлайн или в студии: чистый баланс, динамика и финальная подготовка мастера под нужные площадки.";
 
-    inline constexpr std::string_view kServiceMasteringTitle = "Мастеринг";
+    inline constexpr std::string_view kServiceMasteringTitle = "Тексты, биты, песня под ключ";
     inline constexpr std::string_view kServiceMasteringDesc =
-        "Финальная тональная и динамическая обработка миксов и подготовка мастер-версий под нужные форматы релиза.";
+        "Закажите текст, бит или готовую песню в подарок по брифу: звукорежиссёр возьмёт заказ в работу.";
 
-    inline constexpr std::string_view kServiceRehearsalTitle = "Репетиции";
+    inline constexpr std::string_view kServiceRehearsalTitle = "Релиз на площадки";
     inline constexpr std::string_view kServiceRehearsalDesc =
-        "Репетиционные сессии для сольных исполнителей и коллективов с возможностью аренды студийного оборудования.";
+        "Дистрибуция сингла или EP на стриминги: загрузите треки и обложку, остальное сделаем мы.";
 
-    inline constexpr std::string_view kStep1Title = "1. Подайте заявку";
+    inline constexpr std::string_view kStep1Title = "1. Выберите услугу";
     inline constexpr std::string_view kStep1Desc =
-        "Выберите зал, подходящее время и формат сессии в личном кабинете клиента.";
+        "Откройте каталог, укажите параметры и время: цена со скидкой считается сразу.";
 
-    inline constexpr std::string_view kStep2Title = "2. Администратор подтвердит";
+    inline constexpr std::string_view kStep2Title = "2. Оплатите заказ";
     inline constexpr std::string_view kStep2Desc =
-        "Проверим загрузку зала, звукорежиссёра и оборудования и закрепим слот в расписании.";
+        "Оплата картой в «Моих покупках» закрепляет слот в расписании и подбирает звукорежиссёра.";
 
-    inline constexpr std::string_view kStep3Title = "3. Приходите на сессию";
+    inline constexpr std::string_view kStep3Title = "3. Приходите и получайте результат";
     inline constexpr std::string_view kStep3Desc =
-        "Работайте в студии в назначенное время и получайте материалы по проекту в системе.";
+        "Работайте в студии в назначенное время и слушайте версии треков прямо в программе.";
 
     inline constexpr std::string_view kPricingDisclaimer =
         "Итоговая стоимость зависит от типа сессии и скидки клиента.";

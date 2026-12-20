@@ -1,4 +1,4 @@
-#include "Utils.h"
+﻿#include "Utils.h"
 
 #include <cctype>
 #include <iomanip>
@@ -132,5 +132,13 @@ std::string readLine(std::istream& is, const std::string& prompt) {
 
 int readInt(std::istream& is, const std::string& prompt) { return parseInt(readLine(is, prompt), prompt); }
 double readDouble(std::istream& is, const std::string& prompt) { return parseDouble(readLine(is, prompt), prompt); }
+
+std::size_t utf8Length(const std::string& s) {
+    std::size_t n = 0;
+    for (unsigned char ch : s) {
+        if ((ch & 0xC0) != 0x80) ++n;  // байты-продолжения 10xxxxxx не считаются
+    }
+    return n;
+}
 
 }  // namespace util

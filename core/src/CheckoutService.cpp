@@ -1,0 +1,485 @@
+﻿#include "CheckoutService.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <functional>
+
+#include "Exceptions.h"
+#include "Permissions.h"
+#include "Utils.h"
+
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr const char* kDefaultGenre = "не указан";
+
+fs::path pathFromUtf8(const std::string& s) {
+    return fs::path(std::u8string(reinterpret_cast<const char8_t*>(s.data()), s.size()));
+}
+
+bool hasRole(const std::vector<OrderFile>& files, const char* role) {
+    return std::any_of(files.begin(), files.end(), [&](const OrderFile& f) { return f.role == role; });
+}
+
+std::string safeStem(const std::string& fileName) {
+    std::string stem = fs::path(fileName).stem().string();
+    std::string out;
+    for (unsigned char c : stem) out += (std::isalnum(c) || c == '-' || c == '_' || c >= 0x80) ? static_cast<char>(c) : '_';
+    if (out.size() > 60) {
+        out.resize(60);
+        while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
+        if (!out.empty() && static_cast<unsigned char>(out.back()) >= 0xC0) out.pop_back();
+    }
+    return out.empty() ? "file" : out;
+}
+
+// Очистка реквизитов карты в любом исходе оплаты
+struct CardGuard {
+    explicit CardGuard(PaymentDetails& c) : card(c) {}
+    ~CardGuard() { card.clear(); }
+    PaymentDetails& card;
+};
+
+}  // namespace
+
+CheckoutService::CheckoutService(Studio& studio, AuthService& auth, fs::path mediaDir)
+    : studio_(studio), auth_(auth), mediaDir_(std::move(mediaDir)) {}
+
+int CheckoutService::requireClient(Permission permission) const {
+    auth_.require(permission);
+    const User* u = auth_.currentUser();
+    if (u == nullptr || u->getRole() != Role::CLIENT)
+        throw PermissionDeniedException("покупки доступны только клиентам");
+    return u->getLinkedPersonId();
+}
+
+OrderFile CheckoutService::checkFile(const OrderFile& f) const {
+    OrderFile out = f;
+    std::error_code ec;
+    const fs::path p = pathFromUtf8(f.path);
+    if (!fs::is_regular_file(p, ec) || ec) throw ValidationException("файл не найден: " + f.path);
+    const auto size = fs::file_size(p, ec);
+    if (ec) throw FileException("не удалось определить размер файла: " + f.path);
+    if (size > static_cast<std::uintmax_t>(OrderFile::kMaxBytes)) throw ValidationException("размер файла не должен превышать 200 МБ");
+    out.sizeBytes = static_cast<long long>(size);
+    out.validate();
+    return out;
+}
+
+CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clientId, const DateTime& now,
+                                                std::vector<OrderFile>* checkedFiles) const {
+    const Service& svc = *studio_.services().get(d.serviceId);
+    if (!svc.isSellable()) throw ConstraintViolationException("услуга «" + svc.getName() + "» сейчас недоступна");
+    svc.validateParams(d.params);
+
+    Plan plan;
+    plan.service = &svc;
+    plan.slotType = svc.slotType(d.params);
+    plan.slotHours = svc.slotHours(d.params);
+    const bool expectSlot = plan.slotType.has_value();
+    if (expectSlot != d.hasSlot)
+        throw ValidationException(expectSlot ? "для услуги «" + svc.getName() + "» нужно выбрать время"
+                                             : "для услуги «" + svc.getName() + "» время не выбирается");
+    plan.price = svc.price(d.params, studio_.pricingContext(clientId, d.params));
+
+    // Описание и файлы по шаблону мастера
+    const auto text = [&](const char* key) { return util::trim(d.details.count(key) ? d.details.at(key) : std::string()); };
+    const bool needsProject = svc.model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING;
+    if (needsProject) {
+        if (text(DetailKey::kTrackTitle).empty()) throw ValidationException("укажите название трека");
+        const std::string genre = text(DetailKey::kGenre);
+        Project probe(1, clientId, text(DetailKey::kTrackTitle), genre.empty() ? kDefaultGenre : genre);  // проверка названия
+    }
+    if (svc.wizardTemplate() == WizardTemplate::BRIEF && !expectSlot && text(DetailKey::kGenre).empty())
+        throw ValidationException("укажите жанр");
+    if (svc.wizardTemplate() == WizardTemplate::RELEASE &&
+        (text(DetailKey::kReleaseTitle).empty() || text(DetailKey::kArtist).empty()))
+        throw ValidationException("укажите название релиза и исполнителя");
+
+    std::vector<OrderFile> files;
+    for (const OrderFile& f : d.files) files.push_back(checkFile(f));
+    OrderItem::validateFiles(files);
+    const bool tariffSlot = svc.model() == ServiceModel::FIXED && expectSlot;
+    const bool needsAudio = svc.wizardTemplate() == WizardTemplate::RELEASE || tariffSlot ||
+                            (svc.model() == ServiceModel::PER_TRACK && d.params.online);
+    if (needsAudio && !hasRole(files, FileRole::kAudio)) throw ValidationException("приложите хотя бы один аудиофайл");
+    if (hasRole(files, FileRole::kCover) && svc.wizardTemplate() != WizardTemplate::RELEASE)
+        throw ValidationException("обложка нужна только для дистрибуции");
+    if (checkedFiles != nullptr) *checkedFiles = std::move(files);
+
+    if (!expectSlot) return plan;
+
+    // Слот
+    const SessionType type = *plan.slotType;
+    studio_.validateSlotInterval(d.slotStart, plan.slotHours);
+    if (!(d.slotStart > now)) throw ValidationException("время начала должно быть позже текущего");
+    const int roomId = d.params.roomId;
+    if (!studio_.roomIsUsable(roomId)) throw EquipmentUnavailableException("в выбранном зале неисправно критичное оборудование");
+    const StudioRoom& room = studio_.rooms().get(roomId);
+    for (int eqId : d.params.rentedEquipmentIds) {
+        const Equipment& eq = studio_.equipment().get(eqId);
+        if (!room.hasEquipment(eqId)) throw ConstraintViolationException("оборудование «" + eq.getModel() + "» не установлено в выбранном зале");
+        if (!eq.isWorking()) throw EquipmentUnavailableException("оборудование «" + eq.getModel() + "» неисправно");
+    }
+    if (type == SessionType::RENTAL) {
+        if (d.requestedEngineerId != 0) throw ValidationException("при аренде зала звукорежиссёр не нужен");
+    }
+    else {
+        const Skill skill = *requiredSkill(type);
+        if (d.requestedEngineerId != 0) {
+            const EngineerBlock block =
+                studio_.engineerBlock(d.requestedEngineerId, skill, d.slotStart, plan.slotHours);
+            if (block != EngineerBlock::NONE) throw ConstraintViolationException(engineerBlockLabel(block));
+        }
+        else if (!studio_.pickEngineer(skill, d.slotStart, plan.slotHours).has_value()) {
+            throw ConstraintViolationException("на это время нет свободного звукорежиссёра");
+        }
+    }
+    if (!studio_.slotIsFree(roomId, clientId, d.slotStart, plan.slotHours))
+        throw ScheduleConflictException("выбранное время уже занято: " + d.slotStart.toString());
+    return plan;
+}
+
+void CheckoutService::checkNoOverlap(const OrderItemData& d, double hours, int clientId, const Plan* other,
+                                     int exceptItemId) const {
+    const long long a = d.slotStart.toMinutes(), b = a + std::llround(hours * 60.0);
+    const auto clash = [&](const OrderItemData& o, double oHours) {
+        const long long oa = o.slotStart.toMinutes(), ob = oa + std::llround(oHours * 60.0);
+        if (oa < b && a < ob)
+            throw ConstraintViolationException("позиции «" + d.serviceName + "» и «" + o.serviceName +
+                                               "» пересекаются по времени: " + d.slotStart.toString());
+    };
+    if (other != nullptr) {
+        clash(other->item->data(), other->slotHours);
+        return;
+    }
+    for (const OrderItem* it : studio_.itemsOfClient(clientId)) {
+        if (!it->isUnpaid() || !it->data().hasSlot || it->getId() == exceptItemId) continue;
+        const Service& s = *studio_.services().get(it->data().serviceId);
+        clash(it->data(), s.slotHours(it->data().params));
+    }
+}
+
+int CheckoutService::addItem(const NewOrderItem& n, const DateTime& now) {
+    const int clientId = requireClient(Permission::PurchaseServices);
+    if (unpaidItems().size() >= kMaxUnpaidItems)
+        throw ConstraintViolationException("в «Мои покупки» не может быть больше 20 неоплаченных позиций");
+
+    const Service& svc = *studio_.services().get(n.serviceId);
+    OrderItemData d;
+    d.clientId = clientId;
+    d.serviceId = svc.getId();
+    d.serviceName = svc.getName();
+    d.params = n.params;
+    d.details = n.details;
+    d.requestedEngineerId = n.requestedEngineerId;
+    d.createdAt = now;
+    d.hasSlot = n.slotStart.has_value();
+    if (n.slotStart) d.slotStart = *n.slotStart;
+    if (svc.usesTariffs()) {
+        const Tariff& t = svc.tariff(d.params.tariffId);
+        d.tariffName = t.name;
+        if (t.slotHours > 0.0 && t.slotRoomId != 0) {
+            if (d.params.roomId != 0 && d.params.roomId != t.slotRoomId)
+                throw ValidationException("слот этого тарифа возможен только в зале, указанном в тарифе");
+            d.params.roomId = t.slotRoomId;
+        }
+    }
+    for (auto& [k, v] : d.details) v = util::trim(v);
+    OrderItem::validateDetails(d.details);
+
+    std::vector<OrderFile> checked;
+    d.files = n.files;
+    const Plan plan = validate(d, clientId, now, &checked);
+    d.files = std::move(checked);
+    d.price = plan.price;
+    if (d.hasSlot) checkNoOverlap(d, plan.slotHours, clientId, nullptr, 0);
+
+    int orderId = studio_.openOrderIdOf(clientId);
+    bool createdOrder = false;
+    if (orderId == 0) {
+        OrderData od;
+        od.clientId = clientId;
+        od.createdAt = now;
+        od.status = OrderStatus::OPEN;
+        orderId = studio_.addOrder(Order(od));
+        createdOrder = true;
+    }
+    try {
+        d.orderId = orderId;
+        const std::string name = d.serviceName;
+        const double price = d.price;
+        const int itemId = studio_.addOrderItem(OrderItem(std::move(d)));
+        studio_.audit(AuditCategory::ORDERS, "Клиент #" + std::to_string(clientId) + " добавил в «Мои покупки» «" + name +
+                                                 "» на " + util::formatMoney(price));
+        return itemId;
+    }
+    catch (...) {
+        if (createdOrder) studio_.removeOrder(orderId);
+        throw;
+    }
+}
+
+void CheckoutService::removeItem(int itemId) {
+    const int clientId = requireClient(Permission::PurchaseServices);
+    const OrderItem& item = studio_.orderItems().get(itemId);
+    if (item.getClientId() != clientId) throw PermissionDeniedException("удаление чужой позиции");
+    if (!item.isUnpaid()) throw ConstraintViolationException("оплаченную позицию удалить нельзя");
+    const int orderId = item.getOrderId();
+    const std::string name = item.data().serviceName;
+    studio_.removeOrderItem(itemId);
+    studio_.audit(AuditCategory::ORDERS, "Клиент #" + std::to_string(clientId) + " удалил из «Мои покупки» «" + name + "»");
+    if (studio_.itemsOfOrder(orderId).empty()) studio_.removeOrder(orderId);
+}
+
+std::vector<const OrderItem*> CheckoutService::myItems() const {
+    const int clientId = requireClient(Permission::ViewOwnOrders);
+    return studio_.itemsOfClient(clientId);
+}
+
+std::vector<const OrderItem*> CheckoutService::unpaidItems() const {
+    const int clientId = requireClient(Permission::ViewOwnOrders);
+    std::vector<const OrderItem*> v;
+    for (const OrderItem* i : studio_.itemsOfClient(clientId))
+        if (i->isUnpaid()) v.push_back(i);
+    std::sort(v.begin(), v.end(), [](const OrderItem* a, const OrderItem* b) { return a->getId() < b->getId(); });
+    return v;
+}
+
+double CheckoutService::currentPrice(const OrderItem& item) const {
+    if (!item.isUnpaid()) return item.data().price;
+    const Service& svc = *studio_.services().get(item.data().serviceId);
+    return svc.price(item.data().params, studio_.pricingContext(item.getClientId(), item.data().params));
+}
+
+double CheckoutService::unpaidTotal(const std::vector<int>& itemIds) const {
+    const int clientId = requireClient(Permission::ViewOwnOrders);
+    double sum = 0.0;
+    for (int id : selectItems(itemIds, clientId)) sum += currentPrice(studio_.orderItems().get(id));
+    return roundMoney(sum);
+}
+
+std::vector<int> CheckoutService::selectItems(const std::vector<int>& itemIds, int clientId) const {
+    std::vector<int> ids;
+    if (itemIds.empty()) {
+        for (const OrderItem* i : studio_.itemsOfClient(clientId))
+            if (i->isUnpaid()) ids.push_back(i->getId());
+        std::sort(ids.begin(), ids.end());
+        return ids;
+    }
+    for (int id : itemIds) {
+        const OrderItem& item = studio_.orderItems().get(id);
+        if (item.getClientId() != clientId) throw PermissionDeniedException("оплата чужой позиции");
+        if (!item.isUnpaid()) throw ConstraintViolationException("позиция #" + std::to_string(id) + " уже оплачена");
+        if (std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(id);
+    }
+    std::sort(ids.begin(), ids.end());
+    return ids;
+}
+
+CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPaymentGateway& gateway,
+                                         PaymentDetails& card, const DateTime& now) {
+    CardGuard guard(card);
+    studio_.noteTime(now);
+    const int clientId = requireClient(Permission::PurchaseServices);
+    const std::vector<int> ids = selectItems(itemIds, clientId);
+    if (ids.empty()) throw ConstraintViolationException("нет неоплаченных позиций");
+
+    // Фаза 1: проверка всего без изменений
+    std::vector<Plan> plans;
+    std::vector<std::vector<OrderFile>> checkedFiles(ids.size());
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        OrderItem& item = studio_.orderItemMutable(ids[i]);
+        Plan p = validate(item.data(), clientId, now, &checkedFiles[i]);
+        p.item = &item;
+        for (const Plan& earlier : plans)
+            if (p.slotType && earlier.slotType) checkNoOverlap(item.data(), p.slotHours, clientId, &earlier, 0);
+        plans.push_back(p);
+    }
+    double total = 0.0;
+    for (const Plan& p : plans) total += p.price;
+    total = roundMoney(total);
+
+    const PaymentResult paid = gateway.charge(card, total, "Оплата заказа клиента #" + std::to_string(clientId));
+    if (!paid.success) {
+        studio_.audit(AuditCategory::PAYMENT, "Платёж клиента #" + std::to_string(clientId) + " отклонён на " +
+                                                  util::formatMoney(total));
+        throw PaymentException(paid.message.empty() ? "платёж отклонён" : paid.message);
+    }
+
+    // Фаза 2: фиксация. Журнал отката выполняется в обратном порядке при любом сбое.
+    std::vector<std::function<void()>> undo;
+    const auto rollback = [&undo]() {
+        for (auto it = undo.rbegin(); it != undo.rend(); ++it) {
+            try {
+                (*it)();
+            }
+            catch (...) {
+            }
+        }
+    };
+    std::vector<int> created;  // созданные уведомления: нужны журналу отката
+    try {
+        OrderData od;
+        od.clientId = clientId;
+        od.createdAt = now;
+        od.status = OrderStatus::PAID;
+        od.discountPercent = studio_.clients().get(clientId).getDiscountPercent();
+        od.total = total;
+        const int orderId = studio_.addOrder(Order(od));
+        undo.push_back([this, orderId]() { studio_.removeOrder(orderId); });
+
+        const fs::path orderDir = mediaDir_ / "orders" / std::to_string(orderId);
+        bool dirCreated = false;
+
+        for (std::size_t i = 0; i < plans.size(); ++i) {
+            Plan& plan = plans[i];
+            OrderItem& item = *plan.item;
+            const OrderItemData& d = item.data();
+            const OrderItem backup = item;
+            const int itemId = item.getId();
+
+            const auto text = [&](const char* key) { return util::trim(d.details.count(key) ? d.details.at(key) : std::string()); };
+
+            // Проект по названию трека (повторное название использует тот же проект)
+            int projectId = 0;
+            const bool needsProject = plan.service->model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING;
+            if (needsProject) {
+                const std::string title = text(DetailKey::kTrackTitle);
+                const std::string lower = util::toLowerUtf8(title);
+                const bool needsRecordingStage =
+                    plan.service->model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::MIXING;
+                for (const Project& pr : studio_.projects())
+                    if (pr.getClientId() == clientId && util::toLowerUtf8(pr.getTitle()) == lower) projectId = pr.getId();
+                if (projectId == 0) {
+                    const std::string genre = text(DetailKey::kGenre);
+                    projectId = studio_.createProject(Project(0, clientId, title, genre.empty() ? kDefaultGenre : genre));
+                    const int created = projectId;
+                    undo.push_back([this, created]() { studio_.removeProject(created); });
+                }
+                // Материал принят: проект переходит на этап записи (откатить этап нельзя, он только вперёд)
+                if (needsRecordingStage && studio_.projects().get(projectId).getStatus() < ProjectStatus::RECORDING)
+                    studio_.advanceProject(projectId, ProjectStatus::RECORDING);
+            }
+
+            // Сессия по оплаченному слоту
+            int sessionId = 0, engineerId = 0;
+            if (plan.slotType) {
+                const SessionType type = *plan.slotType;
+                if (type != SessionType::RENTAL) {
+                    const Skill skill = *requiredSkill(type);
+                    engineerId = d.requestedEngineerId != 0
+                                     ? d.requestedEngineerId
+                                     : studio_.pickEngineer(skill, d.slotStart, plan.slotHours).value_or(0);
+                    if (engineerId == 0) throw ConstraintViolationException("на это время нет свободного звукорежиссёра");
+                }
+                RequestData rd;
+                rd.clientId = clientId;
+                rd.projectId = requiresProject(type) ? projectId : 0;
+                rd.type = type;
+                rd.typeParam = type == SessionType::RENTAL ? 1 : std::max(1, d.params.tracksCount);
+                rd.desiredStart = d.slotStart;
+                rd.hours = plan.slotHours;
+                rd.preferredRoomId = d.params.roomId;
+                rd.preferredEngineerId = engineerId;
+                rd.comment = "Оплачено в «Мои покупки»: " + d.serviceName;
+                const int requestId = studio_.submitRequest(rd, now);
+                ApprovalData ap;
+                ap.roomId = d.params.roomId;
+                ap.engineerId = engineerId;
+                ap.producerId = d.params.producerId;
+                ap.rentedEquipmentIds = d.params.rentedEquipmentIds;
+                try {
+                    sessionId = studio_.approveRequest(requestId, ap, now);
+                }
+                catch (...) {
+                    studio_.discardRequest(requestId);
+                    throw;
+                }
+                undo.push_back([this, requestId]() { studio_.discardRequest(requestId); });
+            }
+
+            // Копирование файлов в media/orders/<orderId>/
+            std::vector<OrderFile> stored;
+            for (std::size_t k = 0; k < checkedFiles[i].size(); ++k) {
+                const OrderFile& src = checkedFiles[i][k];
+                std::error_code ec;
+                if (!dirCreated) {
+                    fs::create_directories(orderDir, ec);
+                    if (ec) throw FileException("не удалось создать каталог заказа");
+                    dirCreated = true;
+                    undo.push_back([orderDir]() {
+                        std::error_code e;
+                        fs::remove_all(orderDir, e);
+                    });
+                }
+                const std::string ext = pathFromUtf8(src.path).extension().string();
+                const std::string name = std::to_string(itemId) + "_" + std::to_string(k + 1) + "_" +
+                                         safeStem(pathFromUtf8(src.path).filename().string()) + ext;
+                fs::copy_file(pathFromUtf8(src.path), orderDir / name, fs::copy_options::none, ec);
+                if (ec) throw FileException("не удалось скопировать файл: " + src.path);
+                OrderFile dst;
+                dst.role = src.role;
+                dst.path = "orders/" + std::to_string(orderId) + "/" + name;
+                dst.sizeBytes = src.sizeBytes;
+                stored.push_back(std::move(dst));
+            }
+
+            // Возврат позиции выполняется первым (последним добавлен): проект и сессия освобождаются после него
+            undo.push_back([this, itemId, backup]() { studio_.orderItemMutable(itemId) = backup; });
+            item.applyPayment(orderId, plan.price, engineerId, sessionId, projectId, std::move(stored));
+        }
+
+        // Уведомления: клиенту, звукорежиссёрам и администраторам (откатываются вместе с оплатой)
+        const auto keep = [&created](const std::vector<int>& ids) { created.insert(created.end(), ids.begin(), ids.end()); };
+        undo.push_back([this, &created]() {
+            for (int id : created) studio_.removeNotification(id);
+        });
+        keep(studio_.notifyClient(clientId, NotificationType::PAYMENT_CONFIRMED, "Оплата подтверждена",
+                                  "Заказ #" + std::to_string(orderId) + " на сумму " + util::formatMoney(total) +
+                                      " оплачен. Позиций: " + std::to_string(plans.size()) + ".",
+                                  orderId));
+        for (const Plan& plan : plans) {
+            const OrderItemData& d = plan.item->data();
+            if (d.sessionId != 0) {
+                if (d.engineerId != 0)
+                    keep(studio_.notifyEngineer(d.engineerId, NotificationType::TASK_ASSIGNED, "Новый сеанс",
+                                                studio_.describeSession(*studio_.sessions().get(d.sessionId)), orderId,
+                                                d.sessionId));
+            }
+            else {
+                keep(studio_.notifyAdmins(NotificationType::NEW_QUEUE_ORDER, "Новый заказ в очереди",
+                                          "«" + d.serviceName + "» (клиент #" + std::to_string(clientId) + "), заказ #" +
+                                              std::to_string(orderId) + ".",
+                                          orderId));
+            }
+        }
+        studio_.audit(AuditCategory::PAYMENT, "Оплачен заказ #" + std::to_string(orderId) + " клиента #" +
+                                                  std::to_string(clientId) + " на " + util::formatMoney(total) +
+                                                  ", позиций: " + std::to_string(plans.size()));
+    }
+    catch (...) {
+        rollback();
+        studio_.audit(AuditCategory::PAYMENT, "Оформление заказа клиента #" + std::to_string(clientId) +
+                                                  " отменено из-за ошибки, платёж возвращён");
+        try {
+            gateway.refund(paid.transactionId, total);
+        }
+        catch (...) {
+        }
+        throw;
+    }
+
+    // Успех: пустой открытый заказ больше не нужен
+    const int openId = studio_.openOrderIdOf(clientId);
+    if (openId != 0 && studio_.itemsOfOrder(openId).empty()) studio_.removeOrder(openId);
+
+    CheckoutResult result;
+    result.transactionId = paid.transactionId;
+    result.total = total;
+    result.itemIds = ids;
+    result.orderId = plans.front().item->getOrderId();
+    return result;
+}

@@ -9,6 +9,7 @@ public:
 
     static DateTime parse(const std::string& text);  
     static DateTime fromMinutes(long long minutesSinceEpoch);
+    static DateTime now();  // системное время, с точностью до минуты
 
     long long toMinutes() const;
     int minuteOfDay() const { return hour_ * 60 + minute_; }
@@ -17,6 +18,7 @@ public:
     int year() const { return year_; }
     int month() const { return month_; }
     int day() const { return day_; }
+    DateTime dayStart() const { return DateTime(year_, month_, day_, 0, 0); }
 
     std::string toString() const;      
     std::string dateString() const;   

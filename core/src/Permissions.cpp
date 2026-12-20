@@ -23,6 +23,16 @@ std::string permissionLabel(Permission p) {
     case Permission::ListenOwnTracks: return "прослушивание доступных треков";
     case Permission::ListenAllTracks: return "прослушивание всех треков";
     case Permission::DeleteTracks: return "удаление треков";
+    case Permission::PurchaseServices: return "покупка услуг";
+    case Permission::ViewOwnOrders: return "просмотр своих заказов";
+    case Permission::UploadOrderFiles: return "загрузка файлов к заказу";
+    case Permission::ManageCatalog: return "управление каталогом услуг";
+    case Permission::ManageOrders: return "управление заказами";
+    case Permission::WorkOnOrders: return "работа над заданиями";
+    case Permission::ViewOwnPayroll: return "просмотр своих начислений";
+    case Permission::ViewPayroll: return "просмотр ведомости оплаты труда";
+    case Permission::ViewNotifications: return "просмотр уведомлений";
+    case Permission::ViewAuditLog: return "просмотр журнала действий";
     }
     return "неизвестная операция";
 }
@@ -39,6 +49,9 @@ bool can(Role role, Permission perm) {
         case Permission::ReportEquipmentState:
         case Permission::UploadTracks:
         case Permission::ListenOwnTracks:
+        case Permission::WorkOnOrders:
+        case Permission::ViewOwnPayroll:
+        case Permission::ViewNotifications:
             return true;
         default:
             return false;
@@ -49,6 +62,10 @@ bool can(Role role, Permission perm) {
         case Permission::ViewOwnSchedule:
         case Permission::ViewOwnProjects:
         case Permission::ListenOwnTracks:
+        case Permission::PurchaseServices:
+        case Permission::ViewOwnOrders:
+        case Permission::UploadOrderFiles:
+        case Permission::ViewNotifications:
             return true;
         default:
             return false;

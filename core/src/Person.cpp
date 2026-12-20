@@ -100,23 +100,28 @@ std::istream& operator>>(std::istream& is, Client& c) {
     return is;
 }
 
-SoundEngineer::SoundEngineer(int id, std::string name, std::string phone, std::string email,
-                             std::string specialization, double hourlyRate, int experienceYears)
+SoundEngineer::SoundEngineer(int id, std::string name, std::string phone, std::string email, SkillSet skills,
+                             double payRatePerHour, int experienceYears, double perTrackPercent)
     : Person(id, std::move(name), std::move(phone), std::move(email)) {
-    setSpecialization(std::move(specialization));
-    setHourlyRate(hourlyRate);
+    setSkills(skills);
+    setPayRatePerHour(payRatePerHour);
+    setPerTrackPercent(perTrackPercent);
     setExperienceYears(experienceYears);
 }
 
-void SoundEngineer::setSpecialization(std::string s) {
-    s = util::trim(s);
-    if (s.empty()) throw ValidationException("специализация не может быть пустой");
-    specialization_ = std::move(s);
+void SoundEngineer::setSkills(SkillSet skills) {
+    if (skills.empty()) throw ValidationException("у звукорежиссёра должно быть хотя бы одно умение");
+    skills_ = skills;
 }
 
-void SoundEngineer::setHourlyRate(double rate) {
-    if (rate <= 0.0) throw ValidationException("ставка должна быть положительной");
-    hourlyRate_ = rate;
+void SoundEngineer::setPayRatePerHour(double rate) {
+    if (rate <= 0.0) throw ValidationException("ставка оплаты должна быть положительной");
+    payRatePerHour_ = rate;
+}
+
+void SoundEngineer::setPerTrackPercent(double percent) {
+    if (percent < 0.0 || percent > kMaxPercent) throw ValidationException("процент за услугу должен быть в диапазоне 0–100%");
+    perTrackPercent_ = percent;
 }
 
 void SoundEngineer::setExperienceYears(int years) {
@@ -126,19 +131,22 @@ void SoundEngineer::setExperienceYears(int years) {
 
 void SoundEngineer::printInfo(std::ostream& os) const {
     os << "[Звукорежиссёр #" << getId() << "] " << getName() << " | " << getPhone() << " | " << getEmail()
-       << " | специализация: " << specialization_ << " | ставка: " << util::formatMoney(hourlyRate_)
-       << "/ч | стаж: " << experienceYears_ << " л.";
+       << " | умения: " << skills_.label() << " | ставка оплаты: " << util::formatMoney(payRatePerHour_)
+       << "/ч | за трек: " << util::num(perTrackPercent_) << "% | стаж: " << experienceYears_ << " л.";
 }
 
 std::string SoundEngineer::toRecord() const {
-    return "ENGINEER|" + baseRecord() + "|" + util::escape(specialization_) + "|" + util::num(hourlyRate_) + "|" +
-           std::to_string(experienceYears_);
+    return "ENGINEER|" + baseRecord() + "|" + std::to_string(skills_.bits()) + "|" + util::num(payRatePerHour_) +
+           "|" + util::num(perTrackPercent_) + "|" + std::to_string(experienceYears_);
 }
 
 SoundEngineer SoundEngineer::fromFields(const std::vector<std::string>& f) {
-    requireSize(f, 7, "ENGINEER");
-    return SoundEngineer(util::parseInt(f[0], "id"), f[1], f[2], f[3], f[4], util::parseDouble(f[5], "ставка"),
-                         util::parseInt(f[6], "стаж"));
+    requireSize(f, 8, "ENGINEER");
+    const int bits = util::parseInt(f[4], "умения");
+    if (bits < 0) throw ValidationException("набор умений не может быть отрицательным");
+    return SoundEngineer(util::parseInt(f[0], "id"), f[1], f[2], f[3], SkillSet::fromBits(static_cast<unsigned>(bits)),
+                         util::parseDouble(f[5], "ставка оплаты"), util::parseInt(f[7], "стаж"),
+                         util::parseDouble(f[6], "процент за трек"));
 }
 
 std::istream& operator>>(std::istream& is, SoundEngineer& e) {
@@ -146,8 +154,11 @@ std::istream& operator>>(std::istream& is, SoundEngineer& e) {
     tmp.setName(util::readLine(is, "ФИО"));
     tmp.setPhone(util::readLine(is, "Телефон"));
     tmp.setEmail(util::readLine(is, "Email"));
-    tmp.setSpecialization(util::readLine(is, "Специализация"));
-    tmp.setHourlyRate(util::readDouble(is, "Почасовая ставка, BYN"));
+    const int bits = util::readInt(is, "Умения (1 запись, 2 сведение, 4 тексты, 8 биты; сумма)");
+    if (bits < 0) throw ValidationException("набор умений не может быть отрицательным");
+    tmp.setSkills(SkillSet::fromBits(static_cast<unsigned>(bits)));
+    tmp.setPayRatePerHour(util::readDouble(is, "Ставка оплаты, BYN/ч"));
+    tmp.setPerTrackPercent(util::readDouble(is, "Процент за услугу «за трек», %"));
     tmp.setExperienceYears(util::readInt(is, "Стаж, лет"));
     e = std::move(tmp);
     return is;

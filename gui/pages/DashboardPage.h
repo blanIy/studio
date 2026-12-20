@@ -1,11 +1,15 @@
 ﻿#pragma once
 #include <QString>
 #include <QWidget>
+
+#include "PageBase.h"
 #include <vector>
 
+class QEvent;
 class QFrame;
 class QGridLayout;
 class QLabel;
+class QObject;
 class QResizeEvent;
 class QTableWidget;
 class AppContext;
@@ -15,14 +19,16 @@ class MetricCard;
 class Session;
 class ThemeManager;
 
-class DashboardPage : public QWidget {
+class DashboardPage : public PageBase {
     Q_OBJECT
 public:
     explicit DashboardPage(AppContext& context,
         ThemeManager& themeManager,
         QWidget* parent = nullptr);
 
-    void refresh();
+    void refresh() override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 
 protected:
     void resizeEvent(QResizeEvent* event) override;

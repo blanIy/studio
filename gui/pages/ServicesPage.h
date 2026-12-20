@@ -1,10 +1,12 @@
 ﻿#pragma once
 #include <QWidget>
 
+class QComboBox;
+class QDoubleSpinBox;
 class QFrame;
 class QLabel;
+class QSpinBox;
 class QTableWidget;
-class QWidget;
 class AppContext;
 class EmptyState;
 class ThemeManager;
@@ -18,7 +20,12 @@ public:
 
     void refresh();
 
+private slots:
+    void recalculateCalculator();
+
 private:
+    void populateCalculatorSelectors();
+
     AppContext& context_;
     ThemeManager& themeManager_;
     QWidget* contentContainer_ = nullptr;
@@ -28,4 +35,14 @@ private:
     QTableWidget* engineersTable_ = nullptr;
     QFrame* noteCard_ = nullptr;
     EmptyState* emptyState_ = nullptr;
+
+    QFrame* calcCard_ = nullptr;
+    QComboBox* calcTypeCombo_ = nullptr;
+    QComboBox* calcRoomCombo_ = nullptr;
+    QComboBox* calcEngineerCombo_ = nullptr;
+    QDoubleSpinBox* calcHoursSpin_ = nullptr;
+    QSpinBox* calcParamSpin_ = nullptr;
+    QLabel* calcParamLabel_ = nullptr;
+    QLabel* calcResultLabel_ = nullptr;
+    QLabel* calcSubLabel_ = nullptr;
 };

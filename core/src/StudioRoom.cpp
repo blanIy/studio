@@ -5,9 +5,11 @@
 #include "Exceptions.h"
 #include "Utils.h"
 
-StudioRoom::StudioRoom(int id, std::string name, double baseRatePerHour) : name_(util::trim(name)) {
+StudioRoom::StudioRoom(int id, std::string name, double recordingRatePerHour, double rentalRatePerHour)
+    : name_(util::trim(name)) {
     setId(id);
-    setBaseRate(baseRatePerHour);
+    setRecordingRate(recordingRatePerHour);
+    setRentalRate(rentalRatePerHour);
     if (name_.empty()) throw ValidationException("название зала не может быть пустым");
 }
 
@@ -16,9 +18,14 @@ void StudioRoom::setId(int id) {
     id_ = id;
 }
 
-void StudioRoom::setBaseRate(double rate) {
-    if (rate <= 0.0) throw ValidationException("тариф зала должен быть положительным");
-    baseRatePerHour_ = rate;
+void StudioRoom::setRecordingRate(double rate) {
+    if (rate <= 0.0) throw ValidationException("цена часа записи должна быть положительной");
+    recordingRatePerHour_ = rate;
+}
+
+void StudioRoom::setRentalRate(double rate) {
+    if (rate <= 0.0) throw ValidationException("цена часа аренды должна быть положительной");
+    rentalRatePerHour_ = rate;
 }
 
 StudioRoom& StudioRoom::operator+=(const Equipment& eq) {
@@ -34,28 +41,30 @@ StudioRoom& StudioRoom::operator-=(const Equipment& eq) {
 }
 
 std::string StudioRoom::toRecord() const {
-    return "ROOM|" + std::to_string(id_) + "|" + util::escape(name_) + "|" + util::num(baseRatePerHour_) + "|" +
-           util::joinInts(equipmentIds_);
+    return "ROOM|" + std::to_string(id_) + "|" + util::escape(name_) + "|" + util::num(recordingRatePerHour_) + "|" +
+           util::num(rentalRatePerHour_) + "|" + util::joinInts(equipmentIds_);
 }
 
 StudioRoom StudioRoom::fromFields(const std::vector<std::string>& f) {
-    if (f.size() != 4) throw ValidationException("запись «ROOM» должна содержать 4 поля");
-    StudioRoom r(util::parseInt(f[0], "id"), f[1], util::parseDouble(f[2], "тариф"));
-    for (int id : util::parseIntList(f[3]))
+    if (f.size() != 5) throw ValidationException("запись «ROOM» должна содержать 5 полей");
+    StudioRoom r(util::parseInt(f[0], "id"), f[1], util::parseDouble(f[2], "цена записи"),
+                 util::parseDouble(f[3], "цена аренды"));
+    for (int id : util::parseIntList(f[4]))
         if (!r.equipmentIds_.insert(id).second) throw ValidationException("повтор оборудования в зале");
     return r;
 }
 
 std::ostream& operator<<(std::ostream& os, const StudioRoom& r) {
-    os << "[Зал #" << r.getId() << "] " << r.getName() << " | тариф: " << util::formatMoney(r.getBaseRatePerHour())
-       << "/ч | оборудование: " << (r.equipmentIds().empty() ? "нет" : util::joinInts(r.equipmentIds()));
+    os << "[Зал #" << r.getId() << "] " << r.getName() << " | запись: " << util::formatMoney(r.getRecordingRatePerHour())
+       << "/ч | аренда: " << util::formatMoney(r.getRentalRatePerHour()) << "/ч | оборудование: " << (r.equipmentIds().empty() ? "нет" : util::joinInts(r.equipmentIds()));
     return os;
 }
 
 std::istream& operator>>(std::istream& is, StudioRoom& r) {
     const std::string name = util::readLine(is, "Название зала");
-    const double rate = util::readDouble(is, "Базовый тариф, BYN/ч");
-    StudioRoom tmp(r.getId(), name, rate);
+    const double recordingRate = util::readDouble(is, "Цена часа записи, BYN");
+    const double rentalRate = util::readDouble(is, "Цена часа аренды, BYN");
+    StudioRoom tmp(r.getId(), name, recordingRate, rentalRate);
     for (int id : r.equipmentIds_) tmp.equipmentIds_.insert(id);
     r = std::move(tmp);
     return is;

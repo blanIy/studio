@@ -1,5 +1,7 @@
 ﻿#pragma once
 #include <QWidget>
+
+#include "PageBase.h"
 #include <vector>
 
 #include "User.h"
@@ -12,14 +14,14 @@ class ImagePanel;
 class MetricCard;
 class ThemeManager;
 
-class PublicHomePage : public QWidget {
+class PublicHomePage : public PageBase {
     Q_OBJECT
 public:
     explicit PublicHomePage(AppContext& context,
         ThemeManager& themeManager,
         QWidget* parent = nullptr);
 
-    void refresh();
+    void refresh() override;
 
 signals:
     void loginRequested(Role initialRole);

@@ -1,5 +1,7 @@
 ﻿#include "DateTime.h"
 
+#include <ctime>
+
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -88,3 +90,14 @@ std::string DateTime::toString() const {
 }
 
 std::ostream& operator<<(std::ostream& os, const DateTime& dt) { return os << dt.toString(); }
+
+DateTime DateTime::now() {
+    const std::time_t raw = std::time(nullptr);
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &raw);
+#else
+    localtime_r(&raw, &local);
+#endif
+    return DateTime(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min);
+}

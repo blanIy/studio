@@ -26,8 +26,8 @@ namespace {
     void testInvoicesUnpaid() {
         Studio studio;
         const int c1 = studio.registerClient(Client(0, "Клиент 1", "+375291000001", "c1@test.by", "B1", 0.0));
-        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер 1", "+375291000002", "e1@test.by", "Микс", 25.0, 3));
-        const int r1 = studio.registerRoom(StudioRoom(0, "Зал 1", 40.0));
+        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер 1", "+375291000002", "e1@test.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 25.0, 3));
+        const int r1 = studio.registerRoom(StudioRoom(0, "Зал 1", 40.0, 32.0));
         const int p1 = studio.createProject(Project(0, c1, "Проект 1", "рок"));
 
         assert(studio.statistics().invoicesUnpaid == 0);
@@ -51,9 +51,9 @@ namespace {
         Studio studio;
         const int c1 = studio.registerClient(Client(0, "Клиент А", "+375292000001", "ca@test.by", "GA", 0.0));
         const int c2 = studio.registerClient(Client(0, "Клиент Б", "+375292000002", "cb@test.by", "GB", 0.0));
-        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер А", "+375292000003", "ea@test.by", "Запись", 30.0, 4));
-        const int e2 = studio.registerEngineer(SoundEngineer(0, "Инженер Б", "+375292000004", "eb@test.by", "Сведение", 30.0, 4));
-        const int r1 = studio.registerRoom(StudioRoom(0, "Зал А", 50.0));
+        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер А", "+375292000003", "ea@test.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 30.0, 4));
+        const int e2 = studio.registerEngineer(SoundEngineer(0, "Инженер Б", "+375292000004", "eb@test.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 30.0, 4));
+        const int r1 = studio.registerRoom(StudioRoom(0, "Зал А", 50.0, 40.0));
 
         const int p1 = studio.createProject(Project(0, c1, "П1", "рок"));
         const int p2 = studio.createProject(Project(0, c1, "П2", "джаз"));
@@ -97,9 +97,9 @@ namespace {
         Studio studio;
         const int c1 = studio.registerClient(Client(0, "К1", "+375293000001", "k1@test.by", "BK1", 0.0));
         const int c2 = studio.registerClient(Client(0, "К2", "+375293000002", "k2@test.by", "BK2", 0.0));
-        const int e1 = studio.registerEngineer(SoundEngineer(0, "И1", "+375293000003", "i1@test.by", "Запись", 30.0, 2));
-        const int e2 = studio.registerEngineer(SoundEngineer(0, "И2", "+375293000004", "i2@test.by", "Запись", 30.0, 2));
-        const int r1 = studio.registerRoom(StudioRoom(0, "Зал 1", 40.0));
+        const int e1 = studio.registerEngineer(SoundEngineer(0, "И1", "+375293000003", "i1@test.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 30.0, 2));
+        const int e2 = studio.registerEngineer(SoundEngineer(0, "И2", "+375293000004", "i2@test.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 30.0, 2));
+        const int r1 = studio.registerRoom(StudioRoom(0, "Зал 1", 40.0, 32.0));
         const int p1 = studio.createProject(Project(0, c1, "Альбом", "рок"));
         const int p2 = studio.createProject(Project(0, c2, "Сингл", "поп"));
 
@@ -139,12 +139,45 @@ namespace {
         assert(studio.upcomingSessionsOfClient(c2, now, 0).size() == 1);
     }
 
+    void testSessionsBetween() {
+        Studio studio;
+        const int c1 = studio.registerClient(Client(0, "К1", "+375294000001", "k1b@test.by", "B1", 0.0));
+        const int e1 = studio.registerEngineer(SoundEngineer(0, "И1", "+375294000002", "i1b@test.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 30.0, 2));
+        const int r1 = studio.registerRoom(StudioRoom(0, "Зал 1", 40.0, 32.0));
+        const int p1 = studio.createProject(Project(0, c1, "Проект", "рок"));
+
+        const int sMorningB = studio.planSession(SessionType::RECORDING,
+            makeBaseSessionData(c1, e1, r1, p1, DateTime(2026, 12, 14, 10, 0), 2.0), 4);
+        const int sMorningA = studio.planSession(SessionType::RECORDING,
+            makeBaseSessionData(c1, e1, r1, p1, DateTime(2026, 12, 14, 10, 0), 1.0), 2);
+        const int sCancelled = studio.planSession(SessionType::RECORDING,
+            makeBaseSessionData(c1, e1, r1, p1, DateTime(2026, 12, 14, 13, 0), 1.0), 2);
+        const int sAfternoon = studio.planSession(SessionType::RECORDING,
+            makeBaseSessionData(c1, e1, r1, p1, DateTime(2026, 12, 14, 15, 0), 2.0), 3);
+
+        studio.cancelSession(sCancelled);
+
+        assert(studio.sessionsBetween(DateTime(2026, 12, 14, 12, 0), DateTime(2026, 12, 14, 12, 0)).empty());
+        assert(studio.sessionsBetween(DateTime(2026, 12, 14, 16, 0), DateTime(2026, 12, 14, 12, 0)).empty());
+
+        const auto overlapWindow = studio.sessionsBetween(DateTime(2026, 12, 14, 11, 0), DateTime(2026, 12, 14, 15, 0));
+        assert(overlapWindow.size() == 1);
+        assert(overlapWindow[0]->getId() == sMorningB);
+
+        const auto dayWindow = studio.sessionsBetween(DateTime(2026, 12, 14, 8, 0), DateTime(2026, 12, 14, 20, 0));
+        assert(dayWindow.size() == 3);
+        assert(dayWindow[0]->getId() == sMorningB);
+        assert(dayWindow[1]->getId() == sMorningA);
+        assert(dayWindow[2]->getId() == sAfternoon);
+    }
+
 }
 
 int main() {
     testInvoicesUnpaid();
     testProjectsOfClientAndEngineer();
     testUpcomingSessions();
+    testSessionsBetween();
     std::cout << "OK\n";
     return 0;
 }

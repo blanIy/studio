@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <iosfwd>
 #include <sstream>
 #include <string>
@@ -8,6 +8,7 @@ namespace util {
 
 std::string trim(const std::string& s);
 std::string toLowerUtf8(const std::string& s);  // нижний регистр для ASCII и кириллицы (UTF-8)
+std::size_t utf8Length(const std::string& s);  // число символов (кодовых точек) в строке UTF-8
 
 // Формат записей файла: поля через '|', спецсимволы экранируются.
 std::string escape(const std::string& s);

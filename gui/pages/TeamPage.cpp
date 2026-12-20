@@ -25,7 +25,7 @@
 TeamPage::TeamPage(AppContext& context,
     ThemeManager& themeManager,
     QWidget* parent)
-    : QWidget(parent), context_(context), themeManager_(themeManager) {
+    : PageBase(parent), context_(context), themeManager_(themeManager) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
     auto* rootLayout = new QVBoxLayout(this);
@@ -186,7 +186,7 @@ void TeamPage::refresh() {
         nameLbl->setWordWrap(true);
         infoCol->addWidget(nameLbl);
 
-        auto* specLbl = new QLabel(QString::fromStdString(eng.getSpecialization()), card);
+        auto* specLbl = new QLabel(QString::fromStdString(eng.skillsLabel()), card);
         specLbl->setProperty("role", QStringLiteral("caption"));
         specLbl->setWordWrap(true);
         infoCol->addWidget(specLbl);

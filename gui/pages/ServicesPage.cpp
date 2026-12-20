@@ -1,10 +1,14 @@
 ﻿#include "ServicesPage.h"
 
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
 #include <QFrame>
 #include <QHeaderView>
 #include <QLabel>
 #include <QScrollArea>
 #include <QSizePolicy>
+#include <QSpinBox>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
@@ -12,11 +16,32 @@
 #include "AppContext.h"
 #include "Branding.h"
 #include "EmptyState.h"
+#include "Exceptions.h"
 #include "PageHeader.h"
 #include "Person.h"
+#include "Session.h"
 #include "Studio.h"
 #include "StudioRoom.h"
 #include "ThemeManager.h"
+#include "Utils.h"
+
+namespace {
+
+    QString calcParamLabelForType(SessionType t) {
+        switch (t) {
+        case SessionType::RECORDING:
+            return QString::fromUtf8("Треков:");
+        case SessionType::MIXING:
+            return QString::fromUtf8("Стемов:");
+        case SessionType::MASTERING:
+            return QString::fromUtf8("Формат выдачи:");
+        case SessionType::REHEARSAL:
+        default:
+            return QString::fromUtf8("Музыкантов:");
+        }
+    }
+
+}
 
 ServicesPage::ServicesPage(AppContext& context,
     ThemeManager& themeManager,
@@ -100,6 +125,61 @@ ServicesPage::ServicesPage(AppContext& context,
     engineersTable_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     contentLayout->addWidget(engineersTable_);
 
+    calcCard_ = new QFrame(contentContainer_);
+    calcCard_->setObjectName(QStringLiteral("CardFrame"));
+    calcCard_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    auto* calcLayout = new QVBoxLayout(calcCard_);
+    calcLayout->setContentsMargins(18, 16, 18, 16);
+    calcLayout->setSpacing(10);
+
+    auto* calcTitle = new QLabel(QString::fromUtf8("Калькулятор стоимости"), calcCard_);
+    calcTitle->setProperty("role", QStringLiteral("h2"));
+    calcLayout->addWidget(calcTitle);
+
+    auto* calcForm = new QFormLayout();
+    calcForm->setSpacing(8);
+    calcForm->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    calcLayout->addLayout(calcForm);
+
+    calcTypeCombo_ = new QComboBox(calcCard_);
+    calcTypeCombo_->addItem(QString::fromUtf8("Запись (K = 1.00)"), static_cast<int>(SessionType::RECORDING));
+    calcTypeCombo_->addItem(QString::fromUtf8("Сведение (K = 1.15)"), static_cast<int>(SessionType::MIXING));
+    calcTypeCombo_->addItem(QString::fromUtf8("Мастеринг (K = 1.30)"), static_cast<int>(SessionType::MASTERING));
+    calcTypeCombo_->addItem(QString::fromUtf8("Репетиция (K = 0.85)"), static_cast<int>(SessionType::REHEARSAL));
+    calcForm->addRow(QString::fromUtf8("Тип сессии:"), calcTypeCombo_);
+
+    calcRoomCombo_ = new QComboBox(calcCard_);
+    calcForm->addRow(QString::fromUtf8("Зал:"), calcRoomCombo_);
+
+    calcEngineerCombo_ = new QComboBox(calcCard_);
+    calcForm->addRow(QString::fromUtf8("Звукорежиссёр:"), calcEngineerCombo_);
+
+    calcHoursSpin_ = new QDoubleSpinBox(calcCard_);
+    calcHoursSpin_->setRange(Session::kMinHours, Session::kMaxHours);
+    calcHoursSpin_->setSingleStep(0.5);
+    calcHoursSpin_->setDecimals(1);
+    calcHoursSpin_->setValue(2.0);
+    calcForm->addRow(QString::fromUtf8("Часы:"), calcHoursSpin_);
+
+    calcParamLabel_ = new QLabel(calcParamLabelForType(SessionType::RECORDING), calcCard_);
+    calcParamSpin_ = new QSpinBox(calcCard_);
+    calcParamSpin_->setRange(1, 200);
+    calcParamSpin_->setValue(4);
+    calcForm->addRow(calcParamLabel_, calcParamSpin_);
+
+    calcResultLabel_ = new QLabel(calcCard_);
+    calcResultLabel_->setProperty("role", QStringLiteral("h2"));
+    calcLayout->addWidget(calcResultLabel_);
+
+    calcSubLabel_ = new QLabel(
+        QString::fromUtf8("Базовый расчёт без скидки клиента, аренды оборудования и продюсера."),
+        calcCard_);
+    calcSubLabel_->setProperty("role", QStringLiteral("caption"));
+    calcSubLabel_->setWordWrap(true);
+    calcLayout->addWidget(calcSubLabel_);
+
+    contentLayout->addWidget(calcCard_);
+
     noteCard_ = new QFrame(contentContainer_);
     noteCard_->setObjectName(QStringLiteral("CardFrame"));
     noteCard_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
@@ -126,7 +206,68 @@ ServicesPage::ServicesPage(AppContext& context,
 
     mainLayout->addStretch(1);
 
+    connect(calcTypeCombo_, &QComboBox::currentIndexChanged, this, &ServicesPage::recalculateCalculator);
+    connect(calcRoomCombo_, &QComboBox::currentIndexChanged, this, &ServicesPage::recalculateCalculator);
+    connect(calcEngineerCombo_, &QComboBox::currentIndexChanged, this, &ServicesPage::recalculateCalculator);
+    connect(calcHoursSpin_, &QDoubleSpinBox::valueChanged, this, &ServicesPage::recalculateCalculator);
+    connect(calcParamSpin_, &QSpinBox::valueChanged, this, &ServicesPage::recalculateCalculator);
+
     refresh();
+}
+
+void ServicesPage::populateCalculatorSelectors() {
+    const int prevRoom = calcRoomCombo_->currentData().isValid() ? calcRoomCombo_->currentData().toInt() : 0;
+    const int prevEng = calcEngineerCombo_->currentData().isValid() ? calcEngineerCombo_->currentData().toInt() : 0;
+
+    calcRoomCombo_->blockSignals(true);
+    calcRoomCombo_->clear();
+    for (const StudioRoom& r : context_.studio().rooms()) {
+        calcRoomCombo_->addItem(QString::fromStdString(r.getName()), r.getId());
+    }
+    const int rIdx = calcRoomCombo_->findData(prevRoom);
+    calcRoomCombo_->setCurrentIndex(rIdx >= 0 ? rIdx : (calcRoomCombo_->count() > 0 ? 0 : -1));
+    calcRoomCombo_->blockSignals(false);
+
+    calcEngineerCombo_->blockSignals(true);
+    calcEngineerCombo_->clear();
+    for (const SoundEngineer& e : context_.studio().engineers()) {
+        calcEngineerCombo_->addItem(QString::fromStdString(e.getName()), e.getId());
+    }
+    const int eIdx = calcEngineerCombo_->findData(prevEng);
+    calcEngineerCombo_->setCurrentIndex(eIdx >= 0 ? eIdx : (calcEngineerCombo_->count() > 0 ? 0 : -1));
+    calcEngineerCombo_->blockSignals(false);
+}
+
+void ServicesPage::recalculateCalculator() {
+    const SessionType t = static_cast<SessionType>(calcTypeCombo_->currentData().toInt());
+    calcParamLabel_->setText(calcParamLabelForType(t));
+
+    const int roomId = calcRoomCombo_->currentData().isValid() ? calcRoomCombo_->currentData().toInt() : 0;
+    const int engId = calcEngineerCombo_->currentData().isValid() ? calcEngineerCombo_->currentData().toInt() : 0;
+    if (roomId == 0 || engId == 0) {
+        calcResultLabel_->setText(QString::fromUtf8("Итого: —"));
+        calcSubLabel_->setText(QString::fromUtf8("Для расчёта стоимости нужны зал и звукорежиссёр."));
+        return;
+    }
+
+    try {
+        const double cost = context_.studio().estimateCost(
+            t,
+            calcParamSpin_->value(),
+            calcHoursSpin_->value(),
+            roomId,
+            engId,
+            0,
+            0,
+            {});
+        calcResultLabel_->setText(QString::fromUtf8("Итого: %1")
+            .arg(QString::fromStdString(util::formatMoney(cost))));
+        calcSubLabel_->setText(QString::fromUtf8("Базовый расчёт без скидки клиента, аренды оборудования и продюсера."));
+    }
+    catch (const StudioException& e) {
+        calcResultLabel_->setText(QString::fromUtf8("Итого: —"));
+        calcSubLabel_->setText(QString::fromUtf8(e.what()));
+    }
 }
 
 void ServicesPage::refresh() {
@@ -147,7 +288,7 @@ void ServicesPage::refresh() {
     int rRow = 0;
     for (const StudioRoom& room : roomsRepo) {
         roomsTable_->setItem(rRow, 0, new QTableWidgetItem(QString::fromStdString(room.getName())));
-        roomsTable_->setItem(rRow, 1, new QTableWidgetItem(QString::number(room.getBaseRatePerHour(), 'f', 2)));
+        roomsTable_->setItem(rRow, 1, new QTableWidgetItem(QString::number(room.getRecordingRatePerHour(), 'f', 2)));
         ++rRow;
     }
     roomsTable_->setVisible(!roomsRepo.empty());
@@ -157,10 +298,13 @@ void ServicesPage::refresh() {
     int eRow = 0;
     for (const SoundEngineer& eng : engineersRepo) {
         engineersTable_->setItem(eRow, 0, new QTableWidgetItem(QString::fromStdString(eng.getName())));
-        engineersTable_->setItem(eRow, 1, new QTableWidgetItem(QString::fromStdString(eng.getSpecialization())));
+        engineersTable_->setItem(eRow, 1, new QTableWidgetItem(QString::fromStdString(eng.skillsLabel())));
         engineersTable_->setItem(eRow, 2, new QTableWidgetItem(QString::number(eng.hourlyCost(), 'f', 2)));
         ++eRow;
     }
     engineersTable_->setVisible(!engineersRepo.empty());
     engineersTitle_->setVisible(!engineersRepo.empty());
+
+    populateCalculatorSelectors();
+    recalculateCalculator();
 }

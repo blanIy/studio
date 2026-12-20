@@ -96,7 +96,13 @@ QWidget#Sidebar {
 }
 
 QLineEdit,
-QComboBox {
+QComboBox,
+QSpinBox,
+QDoubleSpinBox,
+QDateEdit,
+QTimeEdit,
+QDateTimeEdit,
+QTextEdit {
     background-color: @surface2@;
     color: @text@;
     border: 1px solid @border@;
@@ -107,19 +113,49 @@ QComboBox {
 }
 
 QLineEdit:focus,
-QComboBox:focus {
+QComboBox:focus,
+QSpinBox:focus,
+QDoubleSpinBox:focus,
+QDateEdit:focus,
+QTimeEdit:focus,
+QDateTimeEdit:focus,
+QTextEdit:focus {
     border: 2px solid @accent@;
     padding: 7px 11px;
 }
 
 QLineEdit:disabled,
-QComboBox:disabled {
+QComboBox:disabled,
+QSpinBox:disabled,
+QDoubleSpinBox:disabled,
+QDateEdit:disabled,
+QTimeEdit:disabled,
+QDateTimeEdit:disabled,
+QTextEdit:disabled {
     color: @muted@;
 }
 
-QComboBox::drop-down {
+QComboBox::drop-down,
+QDateEdit::drop-down,
+QTimeEdit::drop-down,
+QDateTimeEdit::drop-down {
     border: none;
     width: 24px;
+}
+
+QSpinBox::up-button,
+QSpinBox::down-button,
+QDoubleSpinBox::up-button,
+QDoubleSpinBox::down-button,
+QDateEdit::up-button,
+QDateEdit::down-button,
+QTimeEdit::up-button,
+QTimeEdit::down-button,
+QDateTimeEdit::up-button,
+QDateTimeEdit::down-button {
+    border: none;
+    background-color: transparent;
+    width: 18px;
 }
 
 QComboBox QAbstractItemView {
@@ -128,6 +164,39 @@ QComboBox QAbstractItemView {
     border: 1px solid @border@;
     selection-background-color: @accent@;
     selection-color: @on_accent@;
+    padding: 4px;
+    outline: 0;
+}
+
+QComboBox QAbstractItemView::item {
+    min-height: 30px;
+    padding: 4px 10px;
+}
+
+QTabWidget::pane {
+    background-color: @surface@;
+    border: 1px solid @border@;
+    border-radius: 12px;
+}
+
+QTabBar::tab {
+    background-color: @surface2@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 8px 16px;
+    margin-right: 8px;
+    font-weight: 600;
+}
+
+QTabBar::tab:hover {
+    border-color: @accent@;
+}
+
+QTabBar::tab:selected {
+    background-color: @accent@;
+    color: @on_accent@;
+    border-color: @accent@;
 }
 
 QCheckBox {
@@ -397,4 +466,187 @@ QToolTip {
     border: 1px solid @border@;
     border-radius: 6px;
     padding: 4px 8px;
+}
+
+/* ---------- Дерево меню ---------- */
+QTreeWidget#NavTree {
+    background-color: @surface@;
+    color: @text@;
+    border: none;
+    padding: 8px;
+    outline: none;
+}
+
+QTreeWidget#NavTree::item {
+    padding: 9px 10px;
+    border-radius: 8px;
+    margin-bottom: 2px;
+}
+
+QTreeWidget#NavTree::item:hover {
+    background-color: @surface2@;
+}
+
+QTreeWidget#NavTree::item:selected {
+    background-color: @accent@;
+    color: @on_accent@;
+    font-weight: 600;
+}
+
+QTreeWidget#NavTree::branch {
+    background-color: transparent;
+}
+
+QToolButton#HamburgerButton,
+QToolButton#BellButton {
+    padding: 6px 8px;
+}
+
+QToolButton#BellButton[unread="true"] {
+    color: @accent@;
+    font-weight: 700;
+    border-color: @accent@;
+}
+
+/* ---------- Календарь выбора времени ---------- */
+QFrame#PickerCard {
+    background-color: @surface@;
+    border: 1px solid @border@;
+    border-radius: 16px;
+}
+
+QPushButton[tile="day"] {
+    background-color: @surface2@;
+    color: @text@;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 8px 0px;
+    font-weight: 600;
+}
+
+QPushButton[tile="day"]:hover {
+    border-color: @accent@;
+}
+
+QPushButton[tile="day"][dayState="today"] {
+    background-color: @accent@;
+    color: @on_accent@;
+}
+
+QPushButton[tile="day"][dayState="past"],
+QPushButton[tile="day"][dayState="full"] {
+    background-color: transparent;
+    color: @muted@;
+    font-weight: 400;
+}
+
+QPushButton[tile="day"][dayState="outside"] {
+    background-color: transparent;
+    color: @border@;
+    font-weight: 400;
+}
+
+QPushButton[tile="day"][selected="true"] {
+    border: 2px solid @accent@;
+}
+
+QPushButton[tile="time"] {
+    background-color: @surface2@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 8px 4px;
+    font-weight: 600;
+}
+
+QPushButton[tile="time"]:hover {
+    border-color: @accent@;
+}
+
+QPushButton[tile="time"][selected="true"] {
+    background-color: @accent@;
+    color: @on_accent@;
+    border-color: @accent@;
+}
+
+QPushButton[tile="time"]:disabled {
+    background-color: transparent;
+    color: @muted@;
+    border: 1px dashed @border@;
+    font-weight: 400;
+}
+
+/* ---------- Состояния и карточки ---------- */
+QLabel[state="warning"] {
+    color: @warning@;
+    font-weight: 600;
+}
+
+QLabel[state="danger"] {
+    color: @danger@;
+    font-weight: 600;
+}
+
+QLabel[state="info"] {
+    color: @info@;
+    font-weight: 600;
+}
+
+QLabel[role="price"] {
+    font-size: 16pt;
+    font-weight: 700;
+    color: @accent@;
+}
+
+QFrame#CardFrame[unread="true"] {
+    border: 1px solid @accent@;
+}
+
+QFrame#ChartFrame {
+    background-color: @surface@;
+    border: 1px solid @border@;
+    border-radius: 12px;
+}
+
+QListWidget {
+    background-color: @surface2@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    outline: none;
+}
+
+QListWidget::item {
+    padding: 6px 8px;
+}
+
+QListWidget::item:selected {
+    background-color: @accent@;
+    color: @on_accent@;
+}
+
+QProgressBar {
+    background-color: @surface2@;
+    border: 1px solid @border@;
+    border-radius: 6px;
+    text-align: center;
+    height: 14px;
+}
+
+QProgressBar::chunk {
+    background-color: @accent@;
+    border-radius: 5px;
+}
+
+QSlider::groove:horizontal {
+    background-color: @border@;
+    height: 4px;
+    border-radius: 2px;
+}
+
+QSlider::handle:horizontal {
+    background-color: @accent@;
+    width: 14px;
+    margin: -5px 0;
+    border-radius: 7px;
 }

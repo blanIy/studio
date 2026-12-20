@@ -1,5 +1,7 @@
 ﻿#pragma once
 #include <QWidget>
+
+#include "PageBase.h"
 #include <vector>
 
 class QGridLayout;
@@ -11,14 +13,14 @@ class AppContext;
 class EmptyState;
 class ThemeManager;
 
-class RoomsPage : public QWidget {
+class RoomsPage : public PageBase {
     Q_OBJECT
 public:
     explicit RoomsPage(AppContext& context,
         ThemeManager& themeManager,
         QWidget* parent = nullptr);
 
-    void refresh();
+    void refresh() override;
 
 protected:
     void resizeEvent(QResizeEvent* event) override;

@@ -9,6 +9,7 @@
 #include <QDate>
 #include <QTime>
 
+#include "DemoData.h"
 #include "Exceptions.h"
 #include "Person.h"
 #include "Storage.h"
@@ -19,7 +20,17 @@ AppContext::AppContext(const std::filesystem::path& baseDir)
     logFilePath_(baseDir / kDefaultLogFileName),
     studio_(),
     auth_(studio_),
-    tracks_(studio_, auth_, baseDir / kDefaultMediaDirName) {
+    tracks_(studio_, auth_, baseDir / kDefaultMediaDirName),
+    bookings_(studio_, auth_),
+    catalog_(studio_, auth_),
+    checkout_(studio_, auth_, baseDir / kDefaultMediaDirName),
+    orders_(studio_, auth_),
+    notifications_(studio_, auth_),
+    failures_(studio_, auth_),
+    reports_(studio_, auth_),
+    audit_(studio_, auth_),
+    admin_(studio_, auth_) {
+    studio_.setClock([]() { return DateTime::now(); });
     const auto logPathStr = logFilePath_.string();
     studio_.setLogger([logPathStr](const std::string& msg) {
         try {
@@ -43,6 +54,7 @@ void AppContext::load() {
 void AppContext::resetEmpty() {
     auto savedLogger = studio_.logger();
     studio_ = Studio();
+    studio_.setClock([]() { return DateTime::now(); });
     studio_.setLogger(std::move(savedLogger));
     auth_.logout();
 }
@@ -128,4 +140,39 @@ QString AppContext::currentUserDisplayName() const {
         }
     }
     return QString::fromStdString(u->getLogin());
+}
+
+int AppContext::currentPersonId() const {
+    const User* u = auth_.currentUser();
+    return u ? u->getLinkedPersonId() : 0;
+}
+
+Role AppContext::currentRole() const {
+    const User* u = auth_.currentUser();
+    return u ? u->getRole() : Role::CLIENT;
+}
+
+void AppContext::onLoggedIn() {
+    const DateTime current = now();
+    try {
+        const Role role = currentRole();
+        if (role == Role::CLIENT || role == Role::ENGINEER) {
+            notifications_.generateReminders(current);
+        }
+        failures_.processExpiredOffers(current);
+    }
+    catch (const StudioException&) {
+        // напоминания не должны мешать входу
+    }
+    saveQuietly();
+}
+
+void AppContext::seedDemo() {
+    seedDemoData(studio_);
+    seedDemoAccounts(studio_);
+    ::seedExtendedDemo(studio_);
+}
+
+ExtendedSeedResult AppContext::seedExtendedDemo() {
+    return ::seedExtendedDemo(studio_);
 }

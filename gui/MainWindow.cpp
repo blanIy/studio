@@ -1,133 +1,165 @@
 ﻿#include "MainWindow.h"
 
 #include <algorithm>
+
 #include <QCloseEvent>
 #include <QFontMetrics>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
-#include <QListWidget>
-#include <QListWidgetItem>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QSize>
-#include <QSizePolicy>
-#include <QSplitter>
+#include <QShortcut>
 #include <QStackedWidget>
+#include <QTimer>
+#include <QToolButton>
+#include <QTreeWidget>
 #include <QVBoxLayout>
-#include <QWidget>
+#include <QVariantAnimation>
 
 #include "AppContext.h"
 #include "Branding.h"
+#include "CalendarPage.h"
+#include "CatalogAdminPage.h"
+#include "CatalogPage.h"
 #include "ContactsPage.h"
 #include "DashboardPage.h"
-#include "Exceptions.h"
+#include "EquipmentPage.h"
+#include "Format.h"
 #include "Icons.h"
-#include "Permissions.h"
-#include "Person.h"
-#include "PlaceholderPage.h"
+#include "MyBookingsPage.h"
+#include "NotificationBell.h"
+#include "NotificationsPage.h"
+#include "OrdersAdminPage.h"
+#include "OrdersHistoryPage.h"
+#include "AuditPage.h"
+#include "PageBase.h"
+#include "PayrollPage.h"
+#include "ProjectsPage.h"
 #include "PublicHomePage.h"
+#include "PurchasesPage.h"
+#include "ReportsPage.h"
 #include "RoomsPage.h"
-#include "ServicesPage.h"
+#include "StaffPage.h"
+#include "TabHostPage.h"
+#include "TasksPage.h"
 #include "TeamPage.h"
 #include "ThemeManager.h"
 #include "ThemeToggleButton.h"
-#include "User.h"
+#include "TracksPage.h"
 #include "UserChip.h"
+#include "UsersPage.h"
+
+namespace {
+
+constexpr int kMinSidebarWidth = 240;
+constexpr int kSidebarAnimationMs = 220;
+const QString kIconRole = QStringLiteral("iconName");
+
+QString brand() {
+    return QString::fromUtf8(branding::kStudioName.data(), static_cast<int>(branding::kStudioName.size()));
+}
+
+}  // namespace
 
 MainWindow::MainWindow(AppContext& context, ThemeManager& themeManager, QWidget* parent)
     : QMainWindow(parent), context_(context), themeManager_(themeManager) {
     setObjectName(QStringLiteral("RootWindow"));
-    setWindowTitle(QString::fromUtf8("%1 — %2")
-        .arg(QString::fromUtf8(branding::kStudioName.data(),
-            static_cast<int>(branding::kStudioName.size())),
-            QString::fromUtf8(branding::kAppSubtitle.data(),
-                static_cast<int>(branding::kAppSubtitle.size()))));
+    setWindowTitle(QString::fromUtf8("%1 — %2").arg(brand(), QString::fromUtf8(branding::kAppSubtitle.data(), static_cast<int>(branding::kAppSubtitle.size()))));
     setMinimumSize(1024, 600);
 
-    auto* centralContainer = new QWidget(this);
-    centralContainer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    setCentralWidget(centralContainer);
-
-    auto* rootLayout = new QVBoxLayout(centralContainer);
+    auto* central = new QWidget(this);
+    setCentralWidget(central);
+    auto* rootLayout = new QVBoxLayout(central);
     rootLayout->setContentsMargins(0, 0, 0, 0);
     rootLayout->setSpacing(0);
 
     setupTopHeader();
     rootLayout->addWidget(headerLogoLabel_->parentWidget());
 
-    splitter_ = new QSplitter(Qt::Horizontal, centralContainer);
-    splitter_->setChildrenCollapsible(false);
-    splitter_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    auto* body = new QHBoxLayout();
+    body->setContentsMargins(0, 0, 0, 0);
+    body->setSpacing(0);
 
-    sidebar_ = new QWidget(splitter_);
+    sidebar_ = new QWidget(central);
     sidebar_->setObjectName(QStringLiteral("Sidebar"));
-    sidebar_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    auto* sl = new QVBoxLayout(sidebar_);
+    sl->setContentsMargins(0, 0, 0, 0);
+    navTree_ = new QTreeWidget(sidebar_);
+    navTree_->setObjectName(QStringLiteral("NavTree"));
+    navTree_->setHeaderHidden(true);
+    navTree_->setIconSize(QSize(18, 18));
+    navTree_->setIndentation(18);
+    navTree_->setRootIsDecorated(false);
+    navTree_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    navTree_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    navTree_->setFocusPolicy(Qt::NoFocus);
+    sl->addWidget(navTree_);
+    body->addWidget(sidebar_);
 
-    auto* sidebarLayout = new QVBoxLayout(sidebar_);
-    sidebarLayout->setContentsMargins(0, 0, 0, 0);
-    sidebarLayout->setSpacing(0);
+    stack_ = new QStackedWidget(central);
+    body->addWidget(stack_, 1);
+    rootLayout->addLayout(body, 1);
 
-    navList_ = new QListWidget(sidebar_);
-    navList_->setObjectName(QStringLiteral("NavList"));
-    navList_->setIconSize(QSize(18, 18));
-    navList_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    navList_->setTextElideMode(Qt::ElideRight);
-    navList_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
-    sidebarLayout->addWidget(navList_);
+    sidebarAnim_ = new QVariantAnimation(this);
+    sidebarAnim_->setDuration(kSidebarAnimationMs);
+    sidebarAnim_->setEasingCurve(QEasingCurve::OutCubic);
+    connect(sidebarAnim_, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) { sidebar_->setFixedWidth(v.toInt()); });
+    connect(sidebarAnim_, &QVariantAnimation::finished, this, [this]() { sidebar_->setVisible(sidebarOpen_); });
+    sidebar_->setFixedWidth(0);
+    sidebar_->hide();
 
-    splitter_->addWidget(sidebar_);
-    splitter_->setCollapsible(0, false);
-
-    stack_ = new QStackedWidget(splitter_);
-    stack_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    splitter_->addWidget(stack_);
-    splitter_->setCollapsible(1, false);
-
-    splitter_->setStretchFactor(0, 0);
-    splitter_->setStretchFactor(1, 1);
-
-    rootLayout->addWidget(splitter_, 1);
-
-    connect(navList_, &QListWidget::currentRowChanged, this, &MainWindow::onNavigationChanged);
-    connect(&themeManager_, &ThemeManager::themeChanged, this, [this](ThemeMode) {
-        applyThemeIcons();
-        updateSidebarWidth();
-        });
-
+    connect(hamburger_, &QToolButton::clicked, this, [this]() { setSidebarOpen(!sidebarOpen_); });
+    connect(navTree_, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* item, int) {
+        const QString key = item->data(0, Qt::UserRole).toString();
+        if (item->childCount() > 0) item->setExpanded(!item->isExpanded());
+        if (!key.isEmpty()) navigate(key);
+    });
+    connect(navTree_, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem* item, int) {
+        const QString key = item->data(0, Qt::UserRole).toString();
+        if (!key.isEmpty()) navigate(key);
+    });
+    connect(&themeManager_, &ThemeManager::themeChanged, this, [this](ThemeMode) { applyThemeIcons(); });
     applyThemeIcons();
-    updateSidebarWidth();
 }
 
 void MainWindow::setupTopHeader() {
     auto* header = new QWidget(this);
     header->setObjectName(QStringLiteral("Header"));
-    header->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-
     auto* layout = new QHBoxLayout(header);
     layout->setContentsMargins(16, 10, 16, 10);
     layout->setSpacing(12);
+
+    hamburger_ = new QToolButton(header);
+    hamburger_->setObjectName(QStringLiteral("HamburgerButton"));
+    hamburger_->setToolTip(Format::ru("Меню"));
+    hamburger_->setCursor(Qt::PointingHandCursor);
+    hamburger_->setIconSize(QSize(20, 20));
+    layout->addWidget(hamburger_);
 
     headerLogoLabel_ = new QLabel(header);
     headerLogoLabel_->setFixedSize(28, 28);
     headerLogoLabel_->setAlignment(Qt::AlignCenter);
     layout->addWidget(headerLogoLabel_);
 
-    auto* brandLabel = new QLabel(
-        QString::fromUtf8(branding::kStudioName.data(), static_cast<int>(branding::kStudioName.size())),
-        header);
+    auto* brandLabel = new QLabel(brand(), header);
     brandLabel->setProperty("role", QStringLiteral("h2"));
     layout->addWidget(brandLabel);
 
     headerSectionLabel_ = new QLabel(header);
     headerSectionLabel_->setProperty("role", QStringLiteral("caption"));
     layout->addWidget(headerSectionLabel_);
-
     layout->addStretch(1);
+
+    bell_ = new NotificationBell(themeManager_, header);
+    bell_->hide();
+    connect(bell_, &QToolButton::clicked, this, [this]() { navigate(QStringLiteral("notifications")); });
+    layout->addWidget(bell_);
 
     themeToggle_ = new ThemeToggleButton(themeManager_, header);
     layout->addWidget(themeToggle_);
 
-    headerLoginBtn_ = new QPushButton(QString::fromUtf8("Войти"), header);
+    headerLoginBtn_ = new QPushButton(Format::ru("Войти"), header);
     headerLoginBtn_->setProperty("variant", QStringLiteral("primary"));
     connect(headerLoginBtn_, &QPushButton::clicked, this, &MainWindow::onHeaderLoginClicked);
     layout->addWidget(headerLoginBtn_);
@@ -140,361 +172,306 @@ void MainWindow::setupTopHeader() {
     layout->addWidget(userChip_);
 }
 
-QString MainWindow::iconNameForSection(const QString& title) {
-    if (title == QString::fromUtf8("О студии") || title == QString::fromUtf8("Главная")) {
-        return QStringLiteral("home");
-    }
-    if (title == QString::fromUtf8("Календарь") || title == QString::fromUtf8("Моё расписание")) {
-        return QStringLiteral("calendar");
-    }
-    if (title == QString::fromUtf8("Заявки") || title == QString::fromUtf8("Мои заявки")) {
-        return QStringLiteral("inbox");
-    }
-    if (title == QString::fromUtf8("Проекты") || title == QString::fromUtf8("Мои проекты")) {
-        return QStringLiteral("folder");
-    }
-    if (title == QString::fromUtf8("Треки") || title == QString::fromUtf8("Мои треки")) {
-        return QStringLiteral("music");
-    }
-    if (title == QString::fromUtf8("Услуги и цены") ||
-        title == QString::fromUtf8("Залы и оборудование") ||
-        title == QString::fromUtf8("Оборудование")) {
-        return QStringLiteral("sliders");
-    }
-    if (title == QString::fromUtf8("Команда") || title == QString::fromUtf8("Клиенты и персонал")) {
-        return QStringLiteral("users");
-    }
-    if (title == QString::fromUtf8("Контакты")) {
-        return QStringLiteral("map-pin");
-    }
-    if (title == QString::fromUtf8("Пользователи")) {
-        return QStringLiteral("shield");
-    }
-    if (title == QString::fromUtf8("Отчёты")) {
-        return QStringLiteral("chart");
-    }
-    return QStringLiteral("home");
-}
-
 void MainWindow::applyThemeIcons() {
-    if (headerLogoLabel_) {
-        const QIcon logoIcon = Icons::get(QStringLiteral("logo"), themeManager_.color(QStringLiteral("accent")), 24);
-        headerLogoLabel_->setPixmap(logoIcon.pixmap(24, 24));
-    }
+    headerLogoLabel_->setPixmap(Icons::get(QStringLiteral("logo"), themeManager_.color(QStringLiteral("accent")), 24).pixmap(24, 24));
+    hamburger_->setIcon(Icons::get(QStringLiteral("menu"), themeManager_.color(QStringLiteral("text")), 20));
+    headerLoginBtn_->setIcon(Icons::get(QStringLiteral("user"), themeManager_.color(QStringLiteral("on_accent")), 16));
+    headerLoginBtn_->setIconSize(QSize(16, 16));
 
-    if (headerLoginBtn_) {
-        headerLoginBtn_->setIcon(Icons::get(QStringLiteral("user"), themeManager_.color(QStringLiteral("on_accent")), 16));
-        headerLoginBtn_->setIconSize(QSize(16, 16));
-    }
-
-    if (!navList_) {
-        return;
-    }
-
-    const int currentRow = navList_->currentRow();
-    const QColor normalCol = themeManager_.color(QStringLiteral("text"));
-    const QColor activeCol = themeManager_.color(QStringLiteral("on_accent"));
-
-    for (int i = 0; i < navList_->count(); ++i) {
-        QListWidgetItem* item = navList_->item(i);
-        if (!item) {
-            continue;
-        }
-        const QString iconName = iconNameForSection(item->text());
-        const QColor col = (i == currentRow) ? activeCol : normalCol;
-        item->setIcon(Icons::get(iconName, col, 18));
-    }
-}
-
-void MainWindow::updateSidebarWidth() {
-    if (!sidebar_ || !navList_) {
-        return;
-    }
-
-    const QFontMetrics fm(navList_->font());
-    int maxTextWidth = 0;
-    for (int i = 0; i < navList_->count(); ++i) {
-        const QListWidgetItem* item = navList_->item(i);
-        if (!item) {
-            continue;
-        }
-        maxTextWidth = std::max(maxTextWidth, fm.horizontalAdvance(item->text()));
-    }
-
-    constexpr int iconWidth = 18;
-    constexpr int iconToTextSpacing = 12;
-    constexpr int itemHorizontalPadding = 24;
-    constexpr int listHorizontalPadding = 16;
-    constexpr int safetyMargin = 16;
-
-    const int sidebarWidth = std::max(
-        180,
-        maxTextWidth + iconWidth + iconToTextSpacing + itemHorizontalPadding + listHorizontalPadding + safetyMargin);
-
-    sidebar_->setMinimumWidth(sidebarWidth);
-
-    if (splitter_) {
-        const int totalWidth = std::max(width(), minimumWidth());
-        const int contentWidth = std::max(200, totalWidth - sidebarWidth);
-        splitter_->setSizes({ sidebarWidth, contentWidth });
+    const QTreeWidgetItem* current = navTree_->currentItem();
+    for (auto it = items_.begin(); it != items_.end(); ++it) {
+        QTreeWidgetItem* item = it.value();
+        const bool active = item == current;
+        item->setIcon(0, Icons::get(item->data(0, Qt::UserRole + 1).toString(), themeManager_.color(active ? QStringLiteral("on_accent") : QStringLiteral("text")), 18));
     }
 }
 
 void MainWindow::clearPages() {
-    if (navList_) {
-        navList_->clear();
+    navTree_->clear();
+    items_.clear();
+    while (stack_->count() > 0) {
+        QWidget* w = stack_->widget(0);
+        stack_->removeWidget(w);
+        w->hide();
+        w->deleteLater();
     }
-    if (stack_) {
-        while (stack_->count() > 0) {
-            QWidget* w = stack_->widget(0);
-            stack_->removeWidget(w);
-            w->hide();
-            w->deleteLater();
-        }
-    }
-    dashboardPage_ = nullptr;
+    pages_.clear();
+    catalogPage_ = nullptr;
 }
 
-void MainWindow::appendPublicSectionsForClient() {
-    auto addPublicSection = [this](const QString& title, QWidget* page) {
-        auto* item = new QListWidgetItem(title, navList_);
-        item->setToolTip(title);
-        item->setIcon(Icons::get(iconNameForSection(title), themeManager_.color(QStringLiteral("text")), 18));
-        stack_->addWidget(page);
-        };
+void MainWindow::addPage(const QString& key, QWidget* page) {
+    stack_->addWidget(page);
+    pages_.insert(key, page);
+    if (auto* p = qobject_cast<PageBase*>(page)) {
+        connect(p, &PageBase::dataChanged, this, &MainWindow::onDataChanged);
+        connect(p, &PageBase::navigateRequested, this, [this](const QString& k) { navigate(k); });
+        p->refresh();
+    }
+}
 
-    auto* servicesPage = new ServicesPage(context_, themeManager_, stack_);
-    servicesPage->refresh();
-    addPublicSection(QString::fromUtf8("Услуги и цены"), servicesPage);
+QTreeWidgetItem* MainWindow::addNavItem(const NavSpec& spec, QTreeWidgetItem* parent) {
+    auto* item = parent != nullptr ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(navTree_);
+    item->setText(0, spec.title);
+    item->setToolTip(0, spec.title);
+    item->setData(0, Qt::UserRole, spec.key);
+    item->setData(0, Qt::UserRole + 1, spec.icon);
+    item->setIcon(0, Icons::get(spec.icon, themeManager_.color(QStringLiteral("text")), 18));
+    if (!spec.key.isEmpty()) items_.insert(spec.key, item);
+    else items_.insert(QStringLiteral("group:") + spec.title, item);
+    return item;
+}
 
-    auto* roomsPage = new RoomsPage(context_, themeManager_, stack_);
-    roomsPage->refresh();
-    addPublicSection(QString::fromUtf8("Залы и оборудование"), roomsPage);
+void MainWindow::addCatalogGroup() {
+    catalogPage_ = new CatalogPage(context_, themeManager_, stack_);
+    connect(catalogPage_, &CatalogPage::guestOrderRequested, this, &MainWindow::onGuestOrderRequested);
+    addPage(QStringLiteral("catalog"), catalogPage_);
+    QTreeWidgetItem* group = addNavItem({ QStringLiteral("catalog"), Format::ru("Каталог услуг"), QStringLiteral("sliders") });
+    std::vector<const Service*> list;
+    for (const auto& s : context_.studio().services())
+        if (s->isSellable()) list.push_back(s.get());
+    std::sort(list.begin(), list.end(), [](const Service* a, const Service* b) { return a->getSortOrder() < b->getSortOrder(); });
+    for (const Service* s : list)
+        addNavItem({ QStringLiteral("catalog:%1").arg(s->getId()), Format::qs(s->getName()), QStringLiteral("music") }, group);
+}
 
-    addPublicSection(QString::fromUtf8("Контакты"), new ContactsPage(themeManager_, stack_));
+void MainWindow::finishMenu(const QString& firstKey) {
+    updateSidebarWidth();
+    navigate(firstKey);
+    setSidebarOpen(true, false);
+    applyThemeIcons();
+}
+
+void MainWindow::buildGuestMenu() {
+    auto* home = new PublicHomePage(context_, themeManager_, stack_);
+    connect(home, &PublicHomePage::loginRequested, this, &MainWindow::loginRequested);
+    addPage(QStringLiteral("about"), home);
+    addNavItem({ QStringLiteral("about"), Format::ru("О студии"), QStringLiteral("home") });
+    addCatalogGroup();
+    addPage(QStringLiteral("rooms"), new RoomsPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("rooms"), Format::ru("Залы и оборудование"), QStringLiteral("sliders") });
+    addPage(QStringLiteral("team"), new TeamPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("team"), Format::ru("Команда"), QStringLiteral("users") });
+    addPage(QStringLiteral("contacts"), new ContactsPage(themeManager_, stack_));
+    addNavItem({ QStringLiteral("contacts"), Format::ru("Контакты"), QStringLiteral("map-pin") });
+}
+
+void MainWindow::buildClientMenu() {
+    addPage(QStringLiteral("home"), new DashboardPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("home"), Format::ru("Главная"), QStringLiteral("home") });
+    addCatalogGroup();
+    addPage(QStringLiteral("purchases"), new PurchasesPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("purchases"), Format::ru("Мои покупки"), QStringLiteral("bag") });
+    addPage(QStringLiteral("bookings"), new MyBookingsPage(context_, stack_));
+    addNavItem({ QStringLiteral("bookings"), Format::ru("Мои записи"), QStringLiteral("calendar") });
+    addPage(QStringLiteral("calendar"), new CalendarPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("calendar"), Format::ru("Календарь"), QStringLiteral("calendar") });
+    addPage(QStringLiteral("orders"), new OrdersHistoryPage(context_, stack_));
+    addNavItem({ QStringLiteral("orders"), Format::ru("Купленные услуги"), QStringLiteral("clipboard") });
+    addPage(QStringLiteral("projects"), new ProjectsPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("projects"), Format::ru("Мои проекты"), QStringLiteral("folder") });
+    addPage(QStringLiteral("tracks"), new TracksPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("tracks"), Format::ru("Мои треки"), QStringLiteral("music") });
+    addPage(QStringLiteral("notifications"), new NotificationsPage(context_, stack_));
+    addNavItem({ QStringLiteral("notifications"), Format::ru("Уведомления"), QStringLiteral("bell") });
+    addPage(QStringLiteral("rooms"), new RoomsPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("rooms"), Format::ru("Залы и оборудование"), QStringLiteral("sliders") });
+    addPage(QStringLiteral("contacts"), new ContactsPage(themeManager_, stack_));
+    addNavItem({ QStringLiteral("contacts"), Format::ru("Контакты"), QStringLiteral("map-pin") });
+}
+
+void MainWindow::buildEngineerMenu() {
+    addPage(QStringLiteral("home"), new DashboardPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("home"), Format::ru("Главная"), QStringLiteral("home") });
+    addPage(QStringLiteral("calendar"), new CalendarPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("calendar"), Format::ru("Моё расписание"), QStringLiteral("calendar") });
+    addPage(QStringLiteral("tasks"), new TasksPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("tasks"), Format::ru("Мои задания"), QStringLiteral("clipboard") });
+    addPage(QStringLiteral("projects"), new ProjectsPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("projects"), Format::ru("Мои проекты"), QStringLiteral("folder") });
+    addPage(QStringLiteral("tracks"), new TracksPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("tracks"), Format::ru("Мои треки"), QStringLiteral("music") });
+    addPage(QStringLiteral("equipment"), new EquipmentPage(context_, themeManager_, false, stack_));
+    addNavItem({ QStringLiteral("equipment"), Format::ru("Оборудование"), QStringLiteral("tool") });
+    addPage(QStringLiteral("payroll"), new PayrollPage(context_, stack_));
+    addNavItem({ QStringLiteral("payroll"), Format::ru("Мои начисления"), QStringLiteral("wallet") });
+    addPage(QStringLiteral("notifications"), new NotificationsPage(context_, stack_));
+    addNavItem({ QStringLiteral("notifications"), Format::ru("Уведомления"), QStringLiteral("bell") });
+}
+
+void MainWindow::buildAdminMenu() {
+    addPage(QStringLiteral("home"), new DashboardPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("home"), Format::ru("Главная"), QStringLiteral("home") });
+    addPage(QStringLiteral("calendar"), new CalendarPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("calendar"), Format::ru("Календарь"), QStringLiteral("calendar") });
+    addPage(QStringLiteral("orders"), new OrdersAdminPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("orders"), Format::ru("Заказы"), QStringLiteral("clipboard") });
+    addPage(QStringLiteral("catalogadmin"), new CatalogAdminPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("catalogadmin"), Format::ru("Каталог услуг"), QStringLiteral("sliders") });
+
+    QTreeWidgetItem* manage = addNavItem({ QString(), Format::ru("Управление"), QStringLiteral("settings") });
+    addPage(QStringLiteral("staff"), new StaffPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("staff"), Format::ru("Клиенты и персонал"), QStringLiteral("users") }, manage);
+    addPage(QStringLiteral("equipmentadmin"), new EquipmentPage(context_, themeManager_, true, stack_));
+    addNavItem({ QStringLiteral("equipmentadmin"), Format::ru("Залы и оборудование"), QStringLiteral("tool") }, manage);
+    auto* pt = new TabHostPage(stack_);
+    pt->addPage(new ProjectsPage(context_, themeManager_, pt), Format::ru("Проекты"));
+    pt->addPage(new TracksPage(context_, themeManager_, pt), Format::ru("Треки"));
+    addPage(QStringLiteral("projects"), pt);
+    addNavItem({ QStringLiteral("projects"), Format::ru("Проекты и треки"), QStringLiteral("folder") }, manage);
+    addPage(QStringLiteral("users"), new UsersPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("users"), Format::ru("Пользователи"), QStringLiteral("shield") }, manage);
+    manage->setExpanded(true);
+
+    addPage(QStringLiteral("reports"), new ReportsPage(context_, themeManager_, stack_));
+    addNavItem({ QStringLiteral("reports"), Format::ru("Отчёты"), QStringLiteral("chart") });
+    addPage(QStringLiteral("audit"), new AuditPage(context_, stack_));
+    addNavItem({ QStringLiteral("audit"), Format::ru("Журнал действий"), QStringLiteral("file") });
+    addPage(QStringLiteral("notifications"), new NotificationsPage(context_, stack_));
+    addNavItem({ QStringLiteral("notifications"), Format::ru("Уведомления"), QStringLiteral("bell") });
 }
 
 void MainWindow::showGuestMode() {
     guestMode_ = true;
+    context_.auth().logout();
     clearPages();
-
     userChip_->hide();
+    bell_->hide();
     headerLoginBtn_->show();
-
-    auto addGuestSection = [this](const QString& title, QWidget* page) {
-        auto* item = new QListWidgetItem(title, navList_);
-        item->setToolTip(title);
-        item->setIcon(Icons::get(iconNameForSection(title), themeManager_.color(QStringLiteral("text")), 18));
-        stack_->addWidget(page);
-        };
-
-    auto* homePage = new PublicHomePage(context_, themeManager_, stack_);
-    homePage->refresh();
-    connect(homePage, &PublicHomePage::loginRequested, this, &MainWindow::loginRequested);
-    addGuestSection(QString::fromUtf8("О студии"), homePage);
-
-    auto* servicesPage = new ServicesPage(context_, themeManager_, stack_);
-    servicesPage->refresh();
-    addGuestSection(QString::fromUtf8("Услуги и цены"), servicesPage);
-
-    auto* roomsPage = new RoomsPage(context_, themeManager_, stack_);
-    roomsPage->refresh();
-    addGuestSection(QString::fromUtf8("Залы и оборудование"), roomsPage);
-
-    auto* teamPage = new TeamPage(context_, themeManager_, stack_);
-    teamPage->refresh();
-    addGuestSection(QString::fromUtf8("Команда"), teamPage);
-
-    addGuestSection(QString::fromUtf8("Контакты"), new ContactsPage(themeManager_, stack_));
-
-    navList_->setCurrentRow(0);
-    applyThemeIcons();
-    updateSidebarWidth();
+    buildGuestMenu();
+    finishMenu(QStringLiteral("about"));
 }
 
 void MainWindow::rebuildForCurrentUser() {
     const User* user = context_.auth().currentUser();
-    if (!user) {
+    if (user == nullptr) {
         showGuestMode();
         return;
     }
-
     guestMode_ = false;
+    context_.onLoggedIn();
     clearPages();
-
     headerLoginBtn_->hide();
     userChip_->show();
+    bell_->show();
 
     const Role role = user->getRole();
-    const QString display = context_.currentUserDisplayName();
-    const QString roleText = QString::fromUtf8(roleLabel(role).c_str());
-
-    userChip_->setUserInfo(display, roleText);
-
-    auto addSection = [this](const QString& title, QWidget* page) {
-        auto* item = new QListWidgetItem(title, navList_);
-        item->setToolTip(title);
-        item->setIcon(Icons::get(iconNameForSection(title), themeManager_.color(QStringLiteral("text")), 18));
-        stack_->addWidget(page);
-        };
-
-    dashboardPage_ = new DashboardPage(context_, themeManager_, stack_);
-    dashboardPage_->refresh();
-    addSection(QString::fromUtf8("Главная"), dashboardPage_);
-
-    if (can(role, Permission::ViewAllSchedule) && role == Role::ADMIN) {
-        addSection(QString::fromUtf8("Календарь"),
-            new PlaceholderPage(QString::fromUtf8("Календарь"), 5, themeManager_, stack_));
+    userChip_->setUserInfo(context_.currentUserDisplayName(), Format::roleName(role));
+    switch (role) {
+    case Role::CLIENT: buildClientMenu(); break;
+    case Role::ENGINEER: buildEngineerMenu(); break;
+    case Role::ADMIN: buildAdminMenu(); break;
     }
-    else if (can(role, Permission::ViewOwnSchedule) && role == Role::ENGINEER) {
-        addSection(QString::fromUtf8("Моё расписание"),
-            new PlaceholderPage(QString::fromUtf8("Моё расписание"), 5, themeManager_, stack_));
-    }
+    updateBell();
+    finishMenu(QStringLiteral("home"));
 
-    if (can(role, Permission::RequestBooking)) {
-        const QString reqTitle = (role == Role::ADMIN) ? QString::fromUtf8("Заявки") : QString::fromUtf8("Мои заявки");
-        addSection(reqTitle, new PlaceholderPage(reqTitle, 4, themeManager_, stack_));
+    if (pendingServiceId_ != 0) {
+        const int id = pendingServiceId_;
+        pendingServiceId_ = 0;
+        if (role == Role::CLIENT && catalogPage_ != nullptr) {
+            navigate(QStringLiteral("catalog:%1").arg(id));
+            QTimer::singleShot(0, this, [this, id]() { if (catalogPage_ != nullptr) catalogPage_->orderService(id); });
+        }
     }
+}
 
-    if (can(role, Permission::ManageProjects) || can(role, Permission::ViewOwnProjects)) {
-        const QString projTitle = (role == Role::CLIENT) ? QString::fromUtf8("Мои проекты") : QString::fromUtf8("Проекты");
-        addSection(projTitle, new PlaceholderPage(projTitle, 6, themeManager_, stack_));
+void MainWindow::navigate(const QString& key) {
+    QString pageKey = key;
+    int serviceId = 0;
+    if (key.startsWith(QStringLiteral("catalog:"))) {
+        serviceId = key.mid(8).toInt();
+        pageKey = QStringLiteral("catalog");
     }
-
-    if (can(role, Permission::ListenAllTracks) || can(role, Permission::ListenOwnTracks)) {
-        const QString trackTitle = (role == Role::CLIENT) ? QString::fromUtf8("Мои треки") : QString::fromUtf8("Треки");
-        addSection(trackTitle, new PlaceholderPage(trackTitle, 7, themeManager_, stack_));
+    QWidget* page = pages_.value(pageKey, nullptr);
+    if (page == nullptr) return;
+    stack_->setCurrentWidget(page);
+    if (auto* p = qobject_cast<PageBase*>(page)) p->refresh();
+    if (QTreeWidgetItem* item = items_.value(key, nullptr)) {
+        navTree_->setCurrentItem(item);
+        headerSectionLabel_->setText(QStringLiteral("/  ") + item->text(0));
     }
-
-    if (can(role, Permission::ManageEquipment) || can(role, Permission::ReportEquipmentState)) {
-        addSection(QString::fromUtf8("Оборудование"),
-            new PlaceholderPage(QString::fromUtf8("Оборудование"), 6, themeManager_, stack_));
-    }
-
-    if (can(role, Permission::ManageClients) || can(role, Permission::ManageStaff)) {
-        addSection(QString::fromUtf8("Клиенты и персонал"),
-            new PlaceholderPage(QString::fromUtf8("Клиенты и персонал"), 6, themeManager_, stack_));
-    }
-
-    if (can(role, Permission::ManageUsers)) {
-        addSection(QString::fromUtf8("Пользователи"),
-            new PlaceholderPage(QString::fromUtf8("Пользователи"), 6, themeManager_, stack_));
-    }
-
-    if (can(role, Permission::ViewReports)) {
-        addSection(QString::fromUtf8("Отчёты"),
-            new PlaceholderPage(QString::fromUtf8("Отчёты"), 9, themeManager_, stack_));
-    }
-
-    if (role == Role::CLIENT) {
-        appendPublicSectionsForClient();
-    }
-
-    navList_->setCurrentRow(0);
+    if (serviceId != 0 && catalogPage_ != nullptr) catalogPage_->scrollToService(serviceId);
     applyThemeIcons();
-    updateSidebarWidth();
+}
+
+void MainWindow::setSidebarOpen(bool open, bool animate) {
+    sidebarOpen_ = open;
+    sidebarAnim_->stop();
+    const int from = sidebar_->width();
+    const int to = open ? sidebarWidth_ : 0;
+    if (!animate) {
+        sidebar_->setFixedWidth(to);
+        sidebar_->setVisible(open);
+        return;
+    }
+    sidebar_->show();
+    sidebarAnim_->setStartValue(from);
+    sidebarAnim_->setEndValue(to);
+    sidebarAnim_->start();
+}
+
+void MainWindow::updateSidebarWidth() {
+    const QFontMetrics fm(navTree_->font());
+    int maxText = 0;
+    for (auto it = items_.begin(); it != items_.end(); ++it) {
+        const int indent = it.value()->parent() != nullptr ? navTree_->indentation() : 0;
+        maxText = std::max(maxText, fm.horizontalAdvance(it.value()->text(0)) + indent);
+    }
+    sidebarWidth_ = std::max(kMinSidebarWidth, maxText + 18 + 12 + 24 + 16 + 24);
+}
+
+void MainWindow::updateBell() {
+    if (!context_.loggedIn()) return;
+    try {
+        bell_->setUnread(context_.notifications().unreadCount());
+    }
+    catch (const StudioException&) {
+        bell_->setUnread(0);
+    }
+}
+
+void MainWindow::refreshPages() {
+    for (auto it = pages_.begin(); it != pages_.end(); ++it)
+        if (auto* p = qobject_cast<PageBase*>(it.value())) p->refresh();
+}
+
+void MainWindow::onDataChanged() {
+    if (refreshing_) return;
+    refreshing_ = true;
+    if (!context_.saveQuietly()) {
+        QMessageBox::warning(this, Format::ru("Сохранение"), Format::ru("Не удалось сохранить данные на диск. Проверьте доступ к папке программы."));
+    }
+    refreshPages();
+    updateBell();
+    refreshing_ = false;
+}
+
+void MainWindow::onGuestOrderRequested(int serviceId) {
+    pendingServiceId_ = serviceId;
+    emit loginRequested(Role::CLIENT);
 }
 
 void MainWindow::onHeaderLoginClicked() {
     emit loginRequested(Role::CLIENT);
 }
 
-void MainWindow::onNavigationChanged(int row) {
-    if (row < 0 || row >= stack_->count()) {
-        return;
-    }
-    stack_->setCurrentIndex(row);
-    if (QListWidgetItem* item = navList_->item(row)) {
-        headerSectionLabel_->setText(item->text());
-    }
-    if (row == 0 && dashboardPage_) {
-        dashboardPage_->refresh();
-    }
-    applyThemeIcons();
-}
-
 void MainWindow::onProfileAction() {
     const User* user = context_.auth().currentUser();
-    if (!user) {
-        return;
-    }
-
-    QString info = QString::fromUtf8("Логин: %1\nРоль: %2")
-        .arg(QString::fromStdString(user->getLogin()))
-        .arg(QString::fromUtf8(roleLabel(user->getRole()).c_str()));
-
-    if (user->getRole() == Role::CLIENT) {
-        if (const Client* c = context_.studio().clients().find(user->getLinkedPersonId())) {
-            info += QString::fromUtf8("\nФИО: %1\nГруппа/артист: %2\nEmail: %3\nТелефон: %4\nСкидка: %5%")
-                .arg(QString::fromStdString(c->getName()))
-                .arg(QString::fromStdString(c->getBandName()))
-                .arg(QString::fromStdString(c->getEmail()))
-                .arg(QString::fromStdString(c->getPhone()))
-                .arg(c->getDiscountPercent(), 0, 'f', 1);
-        }
-    }
-    else if (user->getRole() == Role::ENGINEER) {
-        if (const SoundEngineer* e = context_.studio().engineers().find(user->getLinkedPersonId())) {
-            info += QString::fromUtf8("\nФИО: %1\nСпециализация: %2\nEmail: %3\nТелефон: %4\nСтаж: %5 л.")
-                .arg(QString::fromStdString(e->getName()))
-                .arg(QString::fromStdString(e->getSpecialization()))
-                .arg(QString::fromStdString(e->getEmail()))
-                .arg(QString::fromStdString(e->getPhone()))
-                .arg(e->getExperienceYears());
-        }
-    }
-
-    QMessageBox box(this);
-    box.setWindowTitle(QString::fromUtf8("Профиль пользователя"));
-    box.setText(info);
-    box.setIconPixmap(Icons::get(QStringLiteral("user"), themeManager_.color(QStringLiteral("accent")), 32).pixmap(32, 32));
-    box.exec();
+    if (user == nullptr) return;
+    QMessageBox::information(this, Format::ru("Профиль"),
+                             Format::ru("%1\nРоль: %2\nЛогин: %3").arg(context_.currentUserDisplayName(), Format::roleName(user->getRole()), Format::qs(user->getLogin())));
 }
 
 void MainWindow::onLogoutAction() {
-    try {
-        context_.save();
-    }
-    catch (const StudioException& e) {
-        QMessageBox::warning(this, QString::fromUtf8("Предупреждение при сохранении"), QString::fromUtf8(e.what()));
-    }
-    context_.auth().logout();
+    context_.saveQuietly();
     showGuestMode();
 }
 
 void MainWindow::onAboutAction() {
-    const QString studioName = QString::fromUtf8(branding::kStudioName.data(),
-        static_cast<int>(branding::kStudioName.size()));
-    const QString appSubtitle = QString::fromUtf8(branding::kAppSubtitle.data(),
-        static_cast<int>(branding::kAppSubtitle.size()));
-    const QString tagline = QString::fromUtf8(branding::kStudioTagline.data(),
-        static_cast<int>(branding::kStudioTagline.size()));
-
-    QMessageBox box(this);
-    box.setWindowTitle(QString::fromUtf8("О программе — %1").arg(studioName));
-    box.setText(QString::fromUtf8("%1 — %2\n%3").arg(studioName, appSubtitle, tagline));
-    box.setIconPixmap(Icons::get(QStringLiteral("logo"), themeManager_.color(QStringLiteral("accent")), 32).pixmap(32, 32));
-    box.exec();
+    QMessageBox::information(this, Format::ru("О программе"),
+                             Format::ru("%1\nУчебный проект: управление студией звукозаписи.\nДанные хранятся в файле рядом с программой.").arg(brand()));
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-    if (!guestMode_) {
-        try {
-            context_.save();
-        }
-        catch (const StudioException& e) {
-            const auto answer = QMessageBox::question(
-                this,
-                QString::fromUtf8("Ошибка сохранения"),
-                QString::fromUtf8("Не удалось сохранить данные:\n%1\n\nЗакрыть приложение без сохранения?")
-                .arg(QString::fromUtf8(e.what())),
-                QMessageBox::Yes | QMessageBox::No,
-                QMessageBox::No);
-            if (answer != QMessageBox::Yes) {
-                event->ignore();
-                return;
-            }
-        }
-    }
-    event->accept();
+    context_.saveQuietly();
+    QMainWindow::closeEvent(event);
 }

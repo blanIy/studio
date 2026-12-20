@@ -25,5 +25,30 @@
         <file>icons/phone.svg</file>
         <file>icons/mail.svg</file>
         <file>icons/map-pin.svg</file>
+        <file>icons/menu.svg</file>
+        <file>icons/bell.svg</file>
+        <file>icons/bag.svg</file>
+        <file>icons/plus.svg</file>
+        <file>icons/trash.svg</file>
+        <file>icons/edit.svg</file>
+        <file>icons/credit-card.svg</file>
+        <file>icons/list.svg</file>
+        <file>icons/wallet.svg</file>
+        <file>icons/file.svg</file>
+        <file>icons/upload.svg</file>
+        <file>icons/x.svg</file>
+        <file>icons/chevron-down.svg</file>
+        <file>icons/chevron-up.svg</file>
+        <file>icons/chevron-right.svg</file>
+        <file>icons/zap.svg</file>
+        <file>icons/tool.svg</file>
+        <file>icons/play.svg</file>
+        <file>icons/pause.svg</file>
+        <file>icons/refresh.svg</file>
+        <file>icons/clipboard.svg</file>
+        <file>icons/search.svg</file>
+        <file>icons/headphones.svg</file>
+        <file>icons/dollar.svg</file>
+        <file>icons/settings.svg</file>
     </qresource>
 </RCC>

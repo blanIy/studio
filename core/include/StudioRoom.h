@@ -10,16 +10,18 @@
 class StudioRoom {
 public:
     StudioRoom() = default;
-    StudioRoom(int id, std::string name, double baseRatePerHour);
+    StudioRoom(int id, std::string name, double recordingRatePerHour, double rentalRatePerHour);
 
     int getId() const { return id_; }
     const std::string& getName() const { return name_; }
-    double getBaseRatePerHour() const { return baseRatePerHour_; }
+    double getRecordingRatePerHour() const { return recordingRatePerHour_; }  // запись со звукорежиссёром
+    double getRentalRatePerHour() const { return rentalRatePerHour_; }        // аренда без работника
     const std::set<int>& equipmentIds() const { return equipmentIds_; }
     bool hasEquipment(int equipmentId) const { return equipmentIds_.count(equipmentId) != 0; }
 
     void setId(int id);
-    void setBaseRate(double rate);
+    void setRecordingRate(double rate);
+    void setRentalRate(double rate);
 
     // Лаб. 2: += добавляет оборудование в зал, -= убирает
     StudioRoom& operator+=(const Equipment& eq);
@@ -35,7 +37,8 @@ public:
 private:
     int id_ = 0;
     std::string name_;
-    double baseRatePerHour_ = 1.0;
+    double recordingRatePerHour_ = 1.0;
+    double rentalRatePerHour_ = 1.0;
     std::set<int> equipmentIds_;
 };
 

@@ -22,7 +22,17 @@ enum class Permission {
     UploadTracks,
     ListenOwnTracks,
     ListenAllTracks,
-    DeleteTracks
+    DeleteTracks,
+    PurchaseServices,   // клиент: корзина и оплата
+    ViewOwnOrders,      // клиент: свои заказы и «Мои записи»
+    UploadOrderFiles,   // клиент: файлы к заказу
+    ManageCatalog,      // админ: каталог услуг и тарифы
+    ManageOrders,       // админ: очередь заказов, назначение исполнителей
+    WorkOnOrders,       // звукорежиссёр: свои задания
+    ViewOwnPayroll,     // звукорежиссёр: свои начисления
+    ViewPayroll,        // админ: ведомость оплаты труда
+    ViewNotifications,  // все роли
+    ViewAuditLog        // админ: журнал действий студии
 };
 
 std::string permissionLabel(Permission p);

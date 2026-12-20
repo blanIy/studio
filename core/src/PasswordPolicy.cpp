@@ -1,4 +1,4 @@
-#include "PasswordPolicy.h"
+﻿#include "PasswordPolicy.h"
 
 #include <algorithm>
 #include <array>

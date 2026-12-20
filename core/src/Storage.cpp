@@ -6,13 +6,14 @@
 #include <fstream>
 #include <iomanip>
 
+#include "BookingRequest.h"
 #include "Exceptions.h"
 #include "Utils.h"
 
 namespace {
 
     constexpr const char* kHeader = "STUDIO_DB";
-    constexpr const char* kVersion = "1";
+    constexpr const char* kVersion = "2";
 
     std::string now() {
         const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
@@ -34,6 +35,18 @@ namespace {
         else if (tag == "TRACK") s.restore(Track::fromFields(rest));
         else if (tag == "SESSION") s.restore(sessionFromFields(rest));
         else if (tag == "INVOICE") s.restore(Invoice::fromFields(rest));
+        else if (tag == "REQUEST") s.restore(BookingRequest::fromFields(rest));
+        else if (tag == "AUDIT") s.restore(AuditEntry::fromFields(rest));
+        else if (tag == "NOTIFICATION") s.restore(Notification::fromFields(rest));
+        else if (tag == "OFFER") s.restore(RescheduleOffer::fromFields(rest));
+        else if (tag == "ORDER") s.restore(Order::fromFields(rest));
+        else if (tag == "ORDERITEM") s.restore(OrderItem::fromFields(rest));
+        else if (tag == "SERVICE") s.restore(serviceFromFields(rest));
+        else if (tag == "TARIFF") {
+            int serviceId = 0;
+            Tariff t = Tariff::fromFields(rest, serviceId);
+            s.restoreTariff(serviceId, std::move(t));
+        }
         else throw ValidationException("неизвестный тип записи «" + tag + "»");
     }
 
@@ -55,6 +68,16 @@ void Storage::save(const Studio& studio, const std::string& path) {
         for (const auto& x : studio.tracks()) out << x.toRecord() << '\n';
         for (const auto& x : studio.sessions()) out << x->toRecord() << '\n';
         for (const auto& x : studio.invoices()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.requests()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.services()) {
+            out << x->toRecord() << '\n';
+            for (const std::string& line : x->tariffRecords()) out << line << '\n';
+        }
+        for (const auto& x : studio.orders()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.orderItems()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.offers()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.notifications()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.auditLog()) out << x.toRecord() << '\n';
         out.flush();
         if (!out) throw FileException("ошибка записи в файл: " + tmpPath);
     }
@@ -98,7 +121,13 @@ void Storage::load(Studio& studio, const std::string& path) {
     }
     if (in.bad()) throw FileException("ошибка чтения файла: " + path);
     if (!headerSeen) throw DataCorruptionException("файл пуст или не содержит заголовка");
-    auto logger = studio.logger();  // сохраняем журнал: перенос Studio его сбросил бы
+    try {
+        fresh.validateCatalog();
+    }
+    catch (const StudioException& e) {
+        throw DataCorruptionException(e.what());
+    }
+    auto logger = studio.logger();
     studio = std::move(fresh);
     studio.setLogger(std::move(logger));
 }
@@ -119,6 +148,7 @@ void Storage::writeReport(const Studio& studio, const std::string& path) {
         << "\nЕдиниц оборудования: " << st.equipment << "\nПроектов: " << st.projects << "\n";
     out << "Сессий всего: " << st.sessionsTotal << " (подтверждено: " << st.sessionsConfirmed
         << ", отменено: " << st.sessionsCancelled << ")\n";
+    out << "Заявок всего: " << st.requestsTotal << " (ожидают: " << st.requestsPending << ")\n";
     out << "Оплачено: " << util::formatMoney(st.revenuePaid) << "\nОжидает оплаты: " << util::formatMoney(st.revenueUnpaid) << "\n\n";
 
     out << "РАСПИСАНИЕ (по возрастанию времени начала)\n";
@@ -126,6 +156,9 @@ void Storage::writeReport(const Studio& studio, const std::string& path) {
 
     out << "\nСЧЕТА\n";
     for (const auto& i : studio.invoices()) out << "  " << i << '\n';
+
+    out << "\nЗАЯВКИ НА БРОНИРОВАНИЕ\n";
+    for (const auto& r : studio.requests()) out << "  " << r << '\n';
 
     out << "\nВЫРУЧКА ПО КЛИЕНТАМ (оплаченные счета)\n";
     for (const auto& [clientId, sum] : studio.revenueByClient()) {

@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "Skills.h"
+
 enum class PersonType { CLIENT, ENGINEER, PRODUCER };
 
 // Абстрактная база иерархии «участники студии» (лаб. 3, 4).
@@ -79,27 +81,37 @@ private:
 
 class SoundEngineer : public Person {
 public:
-    SoundEngineer() = default;
-    SoundEngineer(int id, std::string name, std::string phone, std::string email, std::string specialization,
-                  double hourlyRate, int experienceYears);
+    static constexpr double kDefaultPayRatePerHour = 25.0;
+    static constexpr double kDefaultPerTrackPercent = 40.0;
+    static constexpr double kMaxPercent = 100.0;
 
-    const std::string& getSpecialization() const { return specialization_; }
-    double getHourlyRate() const { return hourlyRate_; }
+    SoundEngineer() = default;
+    SoundEngineer(int id, std::string name, std::string phone, std::string email, SkillSet skills,
+                  double payRatePerHour, int experienceYears,
+                  double perTrackPercent = kDefaultPerTrackPercent);
+
+    const SkillSet& getSkills() const { return skills_; }
+    bool hasSkill(Skill s) const { return skills_.has(s); }
+    std::string skillsLabel() const { return skills_.label(); }
+    double getPayRatePerHour() const { return payRatePerHour_; }    // оплата труда, BYN за час
+    double getPerTrackPercent() const { return perTrackPercent_; }  // процент от цены услуги «за трек»
     int getExperienceYears() const { return experienceYears_; }
-    void setSpecialization(std::string s);
-    void setHourlyRate(double rate);  // > 0
-    void setExperienceYears(int years);  // >= 0
+    void setSkills(SkillSet skills);              // не пустой набор
+    void setPayRatePerHour(double rate);          // > 0
+    void setPerTrackPercent(double percent);      // 0..100
+    void setExperienceYears(int years);           // >= 0
 
     PersonType type() const override { return PersonType::ENGINEER; }
     std::string typeName() const override { return "Звукорежиссёр"; }
     void printInfo(std::ostream& os) const override;
-    double hourlyCost() const override { return hourlyRate_; }
+    double hourlyCost() const override { return payRatePerHour_; }
     std::string toRecord() const override;
     static SoundEngineer fromFields(const std::vector<std::string>& f);
 
 private:
-    std::string specialization_;
-    double hourlyRate_ = 1.0;
+    SkillSet skills_;
+    double payRatePerHour_ = kDefaultPayRatePerHour;
+    double perTrackPercent_ = kDefaultPerTrackPercent;
     int experienceYears_ = 0;
 };
 

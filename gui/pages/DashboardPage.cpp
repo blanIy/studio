@@ -1,7 +1,10 @@
 ﻿#include "DashboardPage.h"
 
+#include <algorithm>
+
 #include <QColor>
 #include <QDateTime>
+#include <QEvent>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHeaderView>
@@ -15,10 +18,12 @@
 #include <QVBoxLayout>
 
 #include "AppContext.h"
+#include "Format.h"
 #include "EmptyState.h"
 #include "ImagePanel.h"
 #include "MetricCard.h"
 #include "Person.h"
+#include "PortfolioSection.h"
 #include "Project.h"
 #include "Session.h"
 #include "Studio.h"
@@ -27,7 +32,7 @@
 #include "User.h"
 
 DashboardPage::DashboardPage(AppContext& context, ThemeManager& themeManager, QWidget* parent)
-    : QWidget(parent), context_(context), themeManager_(themeManager) {
+    : PageBase(parent), context_(context), themeManager_(themeManager) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
     auto* rootLayout = new QVBoxLayout(this);
@@ -105,6 +110,8 @@ DashboardPage::DashboardPage(AppContext& context, ThemeManager& themeManager, QW
         themeManager_,
         container);
     mainLayout->addWidget(emptyState_, 1);
+
+    mainLayout->addWidget(new PortfolioSection(container));
 
     mainLayout->addStretch(1);
 
@@ -192,7 +199,7 @@ void DashboardPage::populateSessionsTable(const std::vector<const Session*>& sho
 
         sessionsTable_->setItem(row, 0, new QTableWidgetItem(QString::number(s->getId())));
         sessionsTable_->setItem(row, 1, new QTableWidgetItem(QString::fromUtf8(s->typeName().c_str())));
-        sessionsTable_->setItem(row, 2, new QTableWidgetItem(QString::fromStdString(s->start().toString())));
+        sessionsTable_->setItem(row, 2, new QTableWidgetItem(Format::dateTime(s->start())));
         sessionsTable_->setItem(row, 3, new QTableWidgetItem(QString::number(s->durationHours(), 'f', 1)));
         sessionsTable_->setItem(row, 4, new QTableWidgetItem(clientName));
         sessionsTable_->setItem(row, 5, new QTableWidgetItem(engName));
@@ -216,62 +223,93 @@ void DashboardPage::refresh() {
     const QString formattedDate = ruLocale.toString(qNow.date(), QStringLiteral("dddd, d MMMM yyyy"));
 
     greetingLabel_->setText(QString::fromUtf8("Добро пожаловать, %1").arg(context_.currentUserDisplayName()));
-    roleMetaLabel_->setText(QString::fromUtf8("%1 • %2")
-        .arg(QString::fromUtf8(roleLabel(role).c_str()), formattedDate));
-
-    if (role == Role::ADMIN) {
-        const StudioStats stats = st.statistics();
-        const QString unpaidToken = (stats.invoicesUnpaid > 0) ? QStringLiteral("warning") : QStringLiteral("accent");
-
-        metricCards_.push_back(new MetricCard(QStringLiteral("users"), QString::fromUtf8("Клиенты"), QString::number(stats.clients), themeManager_, QStringLiteral("accent"), this));
-        metricCards_.push_back(new MetricCard(QStringLiteral("mic"), QString::fromUtf8("Звукорежиссёры"), QString::number(stats.engineers), themeManager_, QStringLiteral("accent"), this));
-        metricCards_.push_back(new MetricCard(QStringLiteral("folder"), QString::fromUtf8("Проекты"), QString::number(stats.projects), themeManager_, QStringLiteral("accent"), this));
-        metricCards_.push_back(new MetricCard(QStringLiteral("calendar"), QString::fromUtf8("Сессии всего"), QString::number(stats.sessionsTotal), themeManager_, QStringLiteral("accent"), this));
-        metricCards_.push_back(new MetricCard(QStringLiteral("alert"), QString::fromUtf8("Неоплаченные счета"), QString::number(stats.invoicesUnpaid), themeManager_, unpaidToken, this));
-
-        relayoutCards();
-
-        tableTitleLabel_->hide();
-        sessionsTable_->hide();
-        emptyState_->hide();
-        return;
-    }
+    roleMetaLabel_->setText(QString::fromUtf8("%1 • %2").arg(QString::fromUtf8(roleLabel(role).c_str()), formattedDate));
 
     const int personId = user->getLinkedPersonId();
-    std::size_t ownProjectsCount = 0;
-    std::vector<const Session*> allUpcoming;
-
-    if (role == Role::CLIENT) {
-        ownProjectsCount = st.projectsOfClient(personId).size();
-        allUpcoming = st.upcomingSessionsOfClient(personId, nowDt, 0);
+    const auto addCard = [this](const QString& icon, const QString& caption, const QString& value, const QString& token, const QString& navigateKey) {
+        auto* card = new MetricCard(icon, caption, value, themeManager_, token, this);
+        if (!navigateKey.isEmpty()) {
+            card->setCursor(Qt::PointingHandCursor);
+            card->installEventFilter(this);
+            card->setProperty("navigateKey", navigateKey);
+        }
+        metricCards_.push_back(card);
+    };
+    const QString accent = QStringLiteral("accent");
+    const QString warning = QStringLiteral("warning");
+    std::size_t unread = 0;
+    try {
+        unread = context_.notifications().unreadCount();
     }
-    else if (role == Role::ENGINEER) {
-        ownProjectsCount = st.projectsOfEngineer(personId).size();
-        allUpcoming = st.upcomingSessionsOfEngineer(personId, nowDt, 0);
+    catch (const StudioException&) {
     }
+    const QString unreadToken = unread > 0 ? warning : accent;
 
-    metricCards_.push_back(new MetricCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(ownProjectsCount), themeManager_, QStringLiteral("accent"), this));
-    metricCards_.push_back(new MetricCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайших сессий"), QString::number(allUpcoming.size()), themeManager_, QStringLiteral("accent"), this));
+    std::vector<const Session*> upcoming;
+    if (role == Role::ADMIN) {
+        for (const auto& s : st.sessions())
+            if (s->status() != SessionStatus::CANCELLED && s->start() > nowDt) upcoming.push_back(s.get());
+        std::sort(upcoming.begin(), upcoming.end(), [](const Session* a, const Session* b) { return a->start() < b->start(); });
 
+        const StudioStats stats = st.statistics();
+        double monthRevenue = 0.0;
+        try {
+            const DateTime from(nowDt.year(), nowDt.month(), 1, 0, 0);
+            monthRevenue = context_.reports().revenue(from, nowDt).net;
+        }
+        catch (const StudioException&) {
+        }
+        const std::size_t queue = context_.orders().queue().size();
+        const std::size_t offers = context_.failures().openOffers().size();
+        addCard(QStringLiteral("wallet"), QString::fromUtf8("Выручка за месяц"), Format::money(monthRevenue), accent, QStringLiteral("reports"));
+        addCard(QStringLiteral("clipboard"), QString::fromUtf8("Очередь заказов"), QString::number(queue), queue > 0 ? warning : accent, QStringLiteral("orders"));
+        addCard(QStringLiteral("calendar"), QString::fromUtf8("Сеансов впереди"), QString::number(upcoming.size()), accent, QStringLiteral("calendar"));
+        addCard(QStringLiteral("alert"), QString::fromUtf8("Ждут ответа клиента"), QString::number(offers), offers > 0 ? warning : accent, QString());
+        addCard(QStringLiteral("users"), QString::fromUtf8("Клиенты"), QString::number(stats.clients), accent, QStringLiteral("staff"));
+        addCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
+    }
+    else if (role == Role::CLIENT) {
+        upcoming = st.upcomingSessionsOfClient(personId, nowDt, 0);
+        const std::size_t unpaid = context_.checkout().unpaidItems().size();
+        const Client* c = st.clients().find(personId);
+        addCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайшие записи"), QString::number(upcoming.size()), accent, QStringLiteral("bookings"));
+        addCard(QStringLiteral("bag"), QString::fromUtf8("Ждут оплаты"), QString::number(unpaid), unpaid > 0 ? warning : accent, QStringLiteral("purchases"));
+        addCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.projectsOfClient(personId).size()), accent, QStringLiteral("projects"));
+        addCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
+        if (c != nullptr && c->getDiscountPercent() > 0.0)
+            addCard(QStringLiteral("dollar"), QString::fromUtf8("Ваша скидка"), Format::percent(c->getDiscountPercent()), accent, QString());
+    }
+    else {
+        upcoming = st.upcomingSessionsOfEngineer(personId, nowDt, 0);
+        std::size_t active = 0;
+        for (const OrderItem* item : context_.orders().myTasks())
+            if (item->status() != OrderItemStatus::DONE) ++active;
+        addCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайшие сеансы"), QString::number(upcoming.size()), accent, QStringLiteral("calendar"));
+        addCard(QStringLiteral("clipboard"), QString::fromUtf8("Задания в работе"), QString::number(active), active > 0 ? warning : accent, QStringLiteral("tasks"));
+        addCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.projectsOfEngineer(personId).size()), accent, QStringLiteral("projects"));
+        addCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
+    }
     relayoutCards();
 
     tableTitleLabel_->show();
-    if (allUpcoming.empty()) {
+    if (upcoming.empty()) {
         tableTitleLabel_->setText(QString::fromUtf8("Ближайшие сессии"));
         sessionsTable_->hide();
         emptyState_->show();
+        return;
     }
-    else {
-        emptyState_->hide();
-        sessionsTable_->show();
+    emptyState_->hide();
+    sessionsTable_->show();
+    const std::size_t shownCount = upcoming.size() > 5 ? 5 : upcoming.size();
+    tableTitleLabel_->setText(upcoming.size() > 5 ? QString::fromUtf8("Ближайшие сессии (показаны первые 5)") : QString::fromUtf8("Ближайшие сессии"));
+    std::vector<const Session*> shown(upcoming.begin(), upcoming.begin() + static_cast<std::ptrdiff_t>(shownCount));
+    populateSessionsTable(shown);
+}
 
-        const std::size_t shownCount = allUpcoming.size() > 5 ? 5 : allUpcoming.size();
-        tableTitleLabel_->setText(allUpcoming.size() > 5
-            ? QString::fromUtf8("Ближайшие сессии (показаны первые 5)")
-            : QString::fromUtf8("Ближайшие сессии"));
-
-        std::vector<const Session*> shown(allUpcoming.begin(),
-            allUpcoming.begin() + static_cast<std::ptrdiff_t>(shownCount));
-        populateSessionsTable(shown);
+bool DashboardPage::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::MouseButtonRelease && watched != nullptr && !watched->property("navigateKey").toString().isEmpty()) {
+        emit navigateRequested(watched->property("navigateKey").toString());
+        return true;
     }
+    return QWidget::eventFilter(watched, event);
 }

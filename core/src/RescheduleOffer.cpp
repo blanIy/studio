@@ -1,0 +1,119 @@
+﻿#include "RescheduleOffer.h"
+
+#include <ostream>
+
+#include "Exceptions.h"
+#include "Order.h"
+#include "Utils.h"
+
+std::string toString(OfferStatus s) {
+    switch (s) {
+        case OfferStatus::OPEN: return "OPEN";
+        case OfferStatus::ACCEPTED: return "ACCEPTED";
+        case OfferStatus::REFUNDED: return "REFUNDED";
+        case OfferStatus::EXPIRED: return "EXPIRED";
+    }
+    return "?";
+}
+
+std::string offerStatusLabel(OfferStatus s) {
+    switch (s) {
+        case OfferStatus::OPEN: return "Ждёт ответа";
+        case OfferStatus::ACCEPTED: return "Принято новое время";
+        case OfferStatus::REFUNDED: return "Возврат денег";
+        case OfferStatus::EXPIRED: return "Истекло";
+    }
+    return "?";
+}
+
+OfferStatus offerStatusFromString(const std::string& s) {
+    for (auto v : {OfferStatus::OPEN, OfferStatus::ACCEPTED, OfferStatus::REFUNDED, OfferStatus::EXPIRED})
+        if (toString(v) == s) return v;
+    throw ValidationException("неизвестный статус предложения: " + s);
+}
+
+RescheduleOffer::RescheduleOffer(RescheduleOfferData data) : d_(std::move(data)) {
+    d_.reason = util::trim(d_.reason);
+    if (d_.id < 0 || d_.sessionId <= 0 || d_.clientId <= 0 || d_.itemId < 0)
+        throw ValidationException("предложение должно быть связано с сессией и клиентом");
+    if (d_.options.size() > kMaxOptions) throw ValidationException("в предложении не больше трёх вариантов времени");
+    for (const OfferOption& o : d_.options)
+        if (o.roomId <= 0) throw ValidationException("в варианте предложения не указан зал");
+    if (d_.reason.empty() || util::utf8Length(d_.reason) > 300) throw ValidationException("причина предложения указана неверно");
+    if (d_.status == OfferStatus::ACCEPTED) {
+        if (d_.chosenIndex < 0 || d_.chosenIndex >= static_cast<int>(d_.options.size()))
+            throw ValidationException("не указан выбранный вариант");
+    }
+    else if (d_.chosenIndex != -1) {
+        throw ValidationException("выбранный вариант есть только у принятого предложения");
+    }
+}
+
+void RescheduleOffer::setId(int id) {
+    if (id < 0) throw ValidationException("id не может быть отрицательным");
+    d_.id = id;
+}
+
+void RescheduleOffer::accept(int optionIndex) {
+    if (d_.status != OfferStatus::OPEN) throw InvalidStatusTransitionException(offerStatusLabel(d_.status), offerStatusLabel(OfferStatus::ACCEPTED));
+    if (optionIndex < 0 || optionIndex >= static_cast<int>(d_.options.size())) throw ValidationException("такого варианта времени нет");
+    d_.status = OfferStatus::ACCEPTED;
+    d_.chosenIndex = optionIndex;
+}
+
+void RescheduleOffer::refund() {
+    if (d_.status != OfferStatus::OPEN) throw InvalidStatusTransitionException(offerStatusLabel(d_.status), offerStatusLabel(OfferStatus::REFUNDED));
+    d_.status = OfferStatus::REFUNDED;
+}
+
+void RescheduleOffer::expire() {
+    if (d_.status != OfferStatus::OPEN) throw InvalidStatusTransitionException(offerStatusLabel(d_.status), offerStatusLabel(OfferStatus::EXPIRED));
+    d_.status = OfferStatus::EXPIRED;
+}
+
+std::string RescheduleOffer::toRecord() const {
+    std::string opts;
+    for (const OfferOption& o : d_.options) {
+        if (!opts.empty()) opts += ';';
+        opts += std::to_string(o.roomId) + "@" + o.start.toString();
+    }
+    return "OFFER|" + std::to_string(d_.id) + "|" + std::to_string(d_.sessionId) + "|" + std::to_string(d_.itemId) + "|" +
+           std::to_string(d_.clientId) + "|" + d_.createdAt.toString() + "|" + toString(d_.status) + "|" + opts + "|" +
+           std::to_string(d_.chosenIndex) + "|" + util::escape(d_.reason);
+}
+
+RescheduleOffer RescheduleOffer::fromFields(const std::vector<std::string>& f) {
+    if (f.size() != 9) throw ValidationException("запись «OFFER» должна содержать 9 полей");
+    RescheduleOfferData d;
+    d.id = util::parseInt(f[0], "id");
+    d.sessionId = util::parseInt(f[1], "сессия");
+    d.itemId = util::parseInt(f[2], "позиция");
+    d.clientId = util::parseInt(f[3], "клиент");
+    d.createdAt = DateTime::parse(f[4]);
+    d.status = offerStatusFromString(f[5]);
+    if (!f[6].empty()) {
+        std::string cur;
+        for (std::size_t i = 0; i <= f[6].size(); ++i) {
+            if (i == f[6].size() || f[6][i] == ';') {
+                const auto at = cur.find('@');
+                if (at == std::string::npos) throw ValidationException("вариант предложения повреждён");
+                OfferOption o;
+                o.roomId = util::parseInt(cur.substr(0, at), "зал");
+                o.start = DateTime::parse(cur.substr(at + 1));
+                d.options.push_back(o);
+                cur.clear();
+            }
+            else {
+                cur += f[6][i];
+            }
+        }
+    }
+    d.chosenIndex = util::parseInt(f[7], "выбранный вариант");
+    d.reason = f[8];
+    return RescheduleOffer(std::move(d));
+}
+
+std::ostream& operator<<(std::ostream& os, const RescheduleOffer& o) {
+    return os << "[Предложение #" << o.getId() << " | " << offerStatusLabel(o.data().status) << "] сессия #"
+              << o.data().sessionId << ", вариантов: " << o.data().options.size();
+}

@@ -31,6 +31,19 @@ QSize ImagePanel::sizeHint() const {
     return QSize(360, 170);
 }
 
+void ImagePanel::setAspectRatio(double widthOverHeight) {
+    aspectRatio_ = widthOverHeight;
+    updateGeometry();
+}
+
+bool ImagePanel::hasHeightForWidth() const {
+    return aspectRatio_ > 0.0;
+}
+
+int ImagePanel::heightForWidth(int w) const {
+    return aspectRatio_ > 0.0 ? static_cast<int>(w / aspectRatio_) : QWidget::heightForWidth(w);
+}
+
 void ImagePanel::reloadImage() {
     pixmap_ = QPixmap();
     if (imageName_.isEmpty()) {

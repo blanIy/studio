@@ -139,12 +139,12 @@ namespace {
         auth.bootstrapAdmin("admin", "Studio@2026", "Studio@2026");
         auth.login("admin", "Studio@2026", now);
 
-        const int eng1 = studio.registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291111111", "v@s.by", "Запись", 30.0, 5));
-        const int eng2 = studio.registerEngineer(SoundEngineer(0, "Мария Ким", "+375292222222", "k@s.by", "Сведение", 35.0, 7));
+        const int eng1 = studio.registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291111111", "v@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 30.0, 5));
+        const int eng2 = studio.registerEngineer(SoundEngineer(0, "Мария Ким", "+375292222222", "k@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 35.0, 7));
         auth.createStaffAccount("volkov", "Eng1@2026", Role::ENGINEER, eng1);
         auth.createStaffAccount("kim_eng", "Eng2@2026", Role::ENGINEER, eng2);
 
-        const int room1 = studio.registerRoom(StudioRoom(0, "Зал A", 40.0));
+        const int room1 = studio.registerRoom(StudioRoom(0, "Зал A", 40.0, 32.0));
         auth.logout();
 
         auth.registerClientAccount("artist1", "Client1@2026", "Client1@2026",

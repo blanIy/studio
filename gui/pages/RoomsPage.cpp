@@ -12,6 +12,8 @@
 #include <QVBoxLayout>
 
 #include "AppContext.h"
+#include "Format.h"
+#include "ImagePanel.h"
 #include "EmptyState.h"
 #include "Equipment.h"
 #include "PageHeader.h"
@@ -22,7 +24,7 @@
 RoomsPage::RoomsPage(AppContext& context,
     ThemeManager& themeManager,
     QWidget* parent)
-    : QWidget(parent), context_(context), themeManager_(themeManager) {
+    : PageBase(parent), context_(context), themeManager_(themeManager) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
     auto* rootLayout = new QVBoxLayout(this);
@@ -166,13 +168,18 @@ void RoomsPage::refresh() {
         cardLayout->setContentsMargins(16, 16, 16, 16);
         cardLayout->setSpacing(6);
 
+        auto* photo = new ImagePanel(QStringLiteral("rooms/room_%1.jpg").arg(room.getId()), themeManager_, card);
+        photo->setAspectRatio(16.0 / 9.0);
+        photo->setMaximumHeight(170);
+        cardLayout->addWidget(photo);
+
         auto* nameLbl = new QLabel(QString::fromStdString(room.getName()), card);
         nameLbl->setProperty("role", QStringLiteral("h2"));
         nameLbl->setWordWrap(true);
         cardLayout->addWidget(nameLbl);
 
         auto* rateLbl = new QLabel(
-            QString::fromUtf8("Ставка за час: %1").arg(QString::number(room.getBaseRatePerHour(), 'f', 2)),
+            QString::fromUtf8("Запись: %1 в час").arg(Format::money(room.getRecordingRatePerHour())),
             card);
         rateLbl->setProperty("role", QStringLiteral("caption"));
         cardLayout->addWidget(rateLbl);

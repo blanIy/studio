@@ -108,7 +108,9 @@ int AuthService::createStaffAccount(const std::string& login,
 }
 
 const User& AuthService::login(const std::string& login, const std::string& password, const DateTime& now) {
+    studio_.noteTime(now);
     const std::string needle = toLowerAscii(util::trim(login));
+    const std::string shownLogin = needle.substr(0, 40);
     User* found = nullptr;
     for (auto& u : studio_.usersMutable()) {
         if (toLowerAscii(u.getLogin()) == needle) {
@@ -117,6 +119,8 @@ const User& AuthService::login(const std::string& login, const std::string& pass
         }
     }
     if (!found) {
+        studio_.setActor("гость");
+        studio_.audit(AuditCategory::ACCOUNT, "Неудачная попытка входа: неизвестный логин «" + shownLogin + "»");
         throw AuthenticationException();
     }
     if (found->isLocked(now)) {
@@ -124,18 +128,25 @@ const User& AuthService::login(const std::string& login, const std::string& pass
     }
     if (!PasswordHasher::verify(password, found->getSalt(), found->getPasswordHash())) {
         found->registerFailure(now);
+        studio_.setActor("гость");
+        studio_.audit(AuditCategory::ACCOUNT, "Неудачная попытка входа: логин «" + found->getLogin() + "»");
         if (found->isLocked(now)) {
+            studio_.audit(AuditCategory::ACCOUNT, "Учётная запись «" + found->getLogin() + "» временно заблокирована");
             throw AccountLockedException(found->remainingLockMinutes(now));
         }
         throw AuthenticationException();
     }
     found->resetFailures();
     currentUserId_ = found->getId();
+    studio_.setActor(found->getLogin() + " (" + roleLabel(found->getRole()) + ")");
+    studio_.audit(AuditCategory::ACCOUNT, "Вход в систему");
     return *found;
 }
 
 void AuthService::logout() {
+    if (currentUserId_ != 0) studio_.audit(AuditCategory::ACCOUNT, "Выход из системы");
     currentUserId_ = 0;
+    studio_.setActor("система");
 }
 
 void AuthService::require(Permission perm) const {
@@ -160,4 +171,5 @@ void AuthService::changePassword(const std::string& oldPassword,
     const std::string salt = PasswordHasher::generateSalt();
     const std::string hash = PasswordHasher::hash(newPassword, salt);
     user.setCredentials(salt, hash);
+    studio_.audit(AuditCategory::ACCOUNT, "Смена пароля");
 }
