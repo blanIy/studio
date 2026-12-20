@@ -123,7 +123,7 @@ const OrderSeed kOrders[] = {
 
 }  // namespace
 
-ExtendedSeedResult seedExtendedDemo(Studio& st) {
+ExtendedSeedResult seedExtendedDemo(Studio& st, const std::filesystem::path& mediaDir) {
     ExtendedSeedResult res;
     const auto already = st.clients().findIf([](const Client& c) { return c.getEmail() == kClients[0].email; });
     if (already != nullptr) return res;
@@ -211,7 +211,7 @@ ExtendedSeedResult seedExtendedDemo(Studio& st) {
     const int svcTurnkey = serviceId("Трек под ключ");
 
     AuthService auth(st);
-    CheckoutService checkout(st, auth, std::filesystem::temp_directory_path() / "studio_demo_media");
+    CheckoutService checkout(st, auth, mediaDir);
     MockPaymentGateway gateway;
 
     for (const OrderSeed& o : kOrders) {

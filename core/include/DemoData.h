@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <filesystem>
 #include "Studio.h"
 
 
@@ -20,4 +21,4 @@ struct ExtendedSeedResult {
     int orders = 0;       // оплаченных заказов
     int skipped = 0;      // позиций, которые не прошли проверки расписания
 };
-ExtendedSeedResult seedExtendedDemo(Studio& studio);
+ExtendedSeedResult seedExtendedDemo(Studio& studio, const std::filesystem::path& mediaDir = "media");

@@ -104,7 +104,7 @@ namespace {
         Track valid(1, 2, "Demo Vocal", TrackVersion::DEMO, "2/1_Demo.wav", 187, now, 1, "черновик");
         assert(valid.formatDuration() == "3:07");
 
-        const auto tmpDir = std::filesystem::temp_directory_path() / "studio_wav_test";
+        const auto tmpDir = std::filesystem::current_path() / ".selftest_tmp" / "studio_wav_test";
         std::filesystem::remove_all(tmpDir);
         std::filesystem::create_directories(tmpDir);
 
@@ -124,7 +124,7 @@ namespace {
     }
 
     void testServicePermissionsAndPersistence() {
-        const auto baseTmp = std::filesystem::temp_directory_path() / "studio_track_selftest";
+        const auto baseTmp = std::filesystem::current_path() / ".selftest_tmp" / "studio_track_selftest";
         std::filesystem::remove_all(baseTmp);
         const auto mediaDir = baseTmp / "media";
         const auto srcDir = baseTmp / "src";

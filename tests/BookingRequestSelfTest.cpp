@@ -341,7 +341,7 @@ namespace {
     }
 
     void testAssignmentsCostIntegrityAndStorage() {
-        const auto tmpDir = std::filesystem::temp_directory_path() / "studio_booking_selftest";
+        const auto tmpDir = std::filesystem::current_path() / ".selftest_tmp" / "studio_booking_selftest";
         std::filesystem::remove_all(tmpDir);
         std::filesystem::create_directories(tmpDir);
 
