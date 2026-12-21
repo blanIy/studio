@@ -229,8 +229,10 @@ void RequestsPage::populateClientTable(const std::vector<const BookingRequest*>&
     for (int row = 0; row < static_cast<int>(items.size()); ++row) {
         const BookingRequest* r = items[static_cast<std::size_t>(row)];
         const Project* proj = r->getProjectId() != 0 ? st.projects().find(r->getProjectId()) : nullptr;
-        const QString projTitle = proj ? QString::fromStdString(proj->getTitle())
-            : (r->getProjectId() == 0 ? QString::fromUtf8("—") : QString::fromUtf8("Проект #%1").arg(r->getProjectId()));
+        QString projTitle;
+        if (proj != nullptr) projTitle = QString::fromStdString(proj->getTitle());
+        else if (r->getProjectId() == 0) projTitle = QString::fromUtf8("—");
+        else projTitle = QString::fromUtf8("Проект #%1").arg(r->getProjectId());
 
         QString note = QString::fromStdString(r->getComment());
         if (r->getStatus() == RequestStatus::APPROVED && r->getSessionId() != 0) {
@@ -266,8 +268,10 @@ void RequestsPage::populateAdminTable(QTableWidget* table, const std::vector<con
             : QString::fromUtf8("Клиент #%1").arg(r->getClientId());
 
         const Project* proj = r->getProjectId() != 0 ? st.projects().find(r->getProjectId()) : nullptr;
-        const QString projTitle = proj ? QString::fromStdString(proj->getTitle())
-            : (r->getProjectId() == 0 ? QString::fromUtf8("—") : QString::fromUtf8("Проект #%1").arg(r->getProjectId()));
+        QString projTitle;
+        if (proj != nullptr) projTitle = QString::fromStdString(proj->getTitle());
+        else if (r->getProjectId() == 0) projTitle = QString::fromUtf8("—");
+        else projTitle = QString::fromUtf8("Проект #%1").arg(r->getProjectId());
 
         QString extra;
         if (r->getStatus() == RequestStatus::APPROVED && r->getSessionId() != 0) {

@@ -1,5 +1,7 @@
 ﻿#include "ConsoleUI.h"
 
+#include <format>
+#include <array>
 #include <chrono>
 #include <ctime>
 #include <functional>
@@ -531,7 +533,7 @@ void ConsoleUI::createSession() {
     d.start = askDateTime("Начало");
     d.durationHours = util::readDouble(std::cin, "Длительность, ч (0.5-12)");
     d.rentedEquipmentIds = util::parseIntList(util::readLine(std::cin, "ID арендуемого оборудования через запятую (пусто - нет)"));
-    static const char* labels[] = { "Число треков", "Число стемов", "Число форматов выдачи", "Число музыкантов" };
+    static std::array<const char*, 4> labels = {{ "Число треков", "Число стемов", "Число форматов выдачи", "Число музыкантов" }};
     const int param = util::readInt(std::cin, labels[t - 1]);
 
     const int id = studio_.planSession(type, std::move(d), param);
@@ -685,7 +687,7 @@ void ConsoleUI::reportsMenu() {
             case 3:
                 for (const auto& [id, h] : studio_.engineerHours()) {
                     const auto* e = studio_.engineers().find(id);
-                    std::cout << (e ? e->getName() : "#" + std::to_string(id)) << ": " << h << " ч\n";
+                    std::cout << (e ? e->getName() : std::format("#{}", std::to_string(id))) << ": " << h << " ч\n";
                 }
                 break;
             case 4:

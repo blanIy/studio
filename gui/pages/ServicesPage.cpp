@@ -226,7 +226,9 @@ void ServicesPage::populateCalculatorSelectors() {
         calcRoomCombo_->addItem(QString::fromStdString(r.getName()), r.getId());
     }
     const int rIdx = calcRoomCombo_->findData(prevRoom);
-    calcRoomCombo_->setCurrentIndex(rIdx >= 0 ? rIdx : (calcRoomCombo_->count() > 0 ? 0 : -1));
+    int roomSelection = rIdx;
+    if (roomSelection < 0) roomSelection = calcRoomCombo_->count() > 0 ? 0 : -1;
+    calcRoomCombo_->setCurrentIndex(roomSelection);
     calcRoomCombo_->blockSignals(false);
 
     calcEngineerCombo_->blockSignals(true);
@@ -235,7 +237,9 @@ void ServicesPage::populateCalculatorSelectors() {
         calcEngineerCombo_->addItem(QString::fromStdString(e.getName()), e.getId());
     }
     const int eIdx = calcEngineerCombo_->findData(prevEng);
-    calcEngineerCombo_->setCurrentIndex(eIdx >= 0 ? eIdx : (calcEngineerCombo_->count() > 0 ? 0 : -1));
+    int engineerSelection = eIdx;
+    if (engineerSelection < 0) engineerSelection = calcEngineerCombo_->count() > 0 ? 0 : -1;
+    calcEngineerCombo_->setCurrentIndex(engineerSelection);
     calcEngineerCombo_->blockSignals(false);
 }
 

@@ -1,4 +1,5 @@
-﻿#include <cassert>
+﻿#include <string_view>
+#include <cassert>
 #include <cmath>
 #include <cstdio>
 #include <exception>
@@ -121,7 +122,7 @@ struct Env {
     void asKim() { as("kim_eng", "Studio#Pass2026"); }
 
     // Запись в зале 1: сервис «Запись трека» (id 1)
-    NewOrderItem recording(int day, int hour, double hours = 2.0, const std::string& title = "Мой трек") const {
+    NewOrderItem recording(int day, int hour, double hours = 2.0, std::string_view title = "Мой трек") const {
         NewOrderItem n;
         n.serviceId = 1;
         n.params.roomId = 1;
@@ -140,7 +141,7 @@ struct Env {
         return n;
     }
     // «Сведение и мастеринг», онлайн, тариф «Вокал + готовый минус» (100 за трек)
-    NewOrderItem mixingOnline(int tracks = 2, const std::string& title = "Мой трек") const {
+    NewOrderItem mixingOnline(int tracks = 2, std::string_view title = "Мой трек") const {
         NewOrderItem n;
         n.serviceId = 3;
         n.params.tariffId = 1;
@@ -789,7 +790,7 @@ void testPersistence() {
     assert(sa.str() == sb.str());
 
     // повреждения: чужая позиция, неоплаченная позиция в оплаченном заказе
-    auto corruptAndLoad = [&sa](const std::string& from, const std::string& to) {
+    auto corruptAndLoad = [&sa](std::string_view from, std::string_view to) {
         std::string text = sa.str();
         const auto pos = text.find(from);
         assert(pos != std::string::npos);

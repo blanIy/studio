@@ -1,15 +1,16 @@
 ﻿#include "Audit.h"
 
+#include <array>
 #include <ostream>
 
 #include "Exceptions.h"
 #include "Utils.h"
 
 namespace {
-const AuditCategory kAll[] = {AuditCategory::ACCOUNT,  AuditCategory::PEOPLE,   AuditCategory::EQUIPMENT,
+const std::array<AuditCategory, 10> kAll = {{AuditCategory::ACCOUNT,  AuditCategory::PEOPLE,   AuditCategory::EQUIPMENT,
                               AuditCategory::CATALOG,  AuditCategory::ORDERS,   AuditCategory::PAYMENT,
                               AuditCategory::SESSIONS, AuditCategory::PROJECTS, AuditCategory::FAILURE,
-                              AuditCategory::OTHER};
+                              AuditCategory::OTHER}};
 }
 
 std::string toString(AuditCategory c) {

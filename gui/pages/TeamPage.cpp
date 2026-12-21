@@ -67,7 +67,7 @@ TeamPage::TeamPage(AppContext& context,
     mainLayout->addStretch(1);
 
     connect(&themeManager_, &ThemeManager::themeChanged, this, [this](ThemeMode) {
-        refresh();
+        TeamPage::refresh();
         });
 
     refresh();

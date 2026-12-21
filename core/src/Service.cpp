@@ -335,7 +335,7 @@ void PerTrackService::validateParams(const ServiceParams& p) const {
     if (!p.rentedEquipmentIds.empty() || p.producerId != 0)
         throw ValidationException("оборудование и продюсер выбираются только при записи или аренде зала");
     if (p.tracksCount < 1 || p.tracksCount > kMaxTracks)
-        throw ValidationException("число треков должно быть от 1 до " + std::to_string(kMaxTracks));
+        throw ValidationException(std::format("число треков должно быть от 1 до {}", std::to_string(kMaxTracks)));
     if (!p.online && p.roomId <= 0) throw ValidationException("для сведения в студии нужно выбрать зал");
 }
 

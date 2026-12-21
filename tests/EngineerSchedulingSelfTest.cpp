@@ -48,12 +48,12 @@ struct World {
 
     int addEngineer(const std::string& name, SkillSet skills) {
         ++phoneCounter;
-        return studio.registerEngineer(SoundEngineer(0, name, "+3752900000" + std::to_string(10 + phoneCounter),
+        return studio.registerEngineer(SoundEngineer(0, name, std::format("+3752900000{}", std::to_string(10 + phoneCounter)),
                                                      std::format("e{}@t.by", std::to_string(phoneCounter)), skills, 25.0, 3));
     }
 
     int addRoom() {
-        return studio.registerRoom(StudioRoom(0, "Зал " + std::to_string(studio.rooms().size() + 1), 70.0, 60.0));
+        return studio.registerRoom(StudioRoom(0, std::format("Зал {}", std::to_string(studio.rooms().size() + 1)), 70.0, 60.0));
     }
 
     int addClient() {

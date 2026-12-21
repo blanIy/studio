@@ -502,7 +502,9 @@ void CalendarPage::populateFilterCombos() {
     roomFilterCombo_->blockSignals(false);
 
     idx = freeRoomCombo_->findData(prevFreeRoomId);
-    freeRoomCombo_->setCurrentIndex(idx >= 0 ? idx : (freeRoomCombo_->count() > 0 ? 0 : -1));
+    int roomSelection = idx;
+    if (roomSelection < 0) roomSelection = freeRoomCombo_->count() > 0 ? 0 : -1;
+    freeRoomCombo_->setCurrentIndex(roomSelection);
     freeRoomCombo_->blockSignals(false);
 
     freeEngineerCombo_->blockSignals(true);
@@ -511,7 +513,9 @@ void CalendarPage::populateFilterCombos() {
         freeEngineerCombo_->addItem(QString::fromUtf8(e.getName().c_str()), e.getId());
     }
     idx = freeEngineerCombo_->findData(prevFreeEngId);
-    freeEngineerCombo_->setCurrentIndex(idx >= 0 ? idx : (freeEngineerCombo_->count() > 0 ? 0 : -1));
+    int engineerSelection = idx;
+    if (engineerSelection < 0) engineerSelection = freeEngineerCombo_->count() > 0 ? 0 : -1;
+    freeEngineerCombo_->setCurrentIndex(engineerSelection);
     freeEngineerCombo_->blockSignals(false);
 }
 

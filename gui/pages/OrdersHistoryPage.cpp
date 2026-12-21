@@ -1,6 +1,9 @@
 ﻿#include "OrdersHistoryPage.h"
 
+#include <QSizePolicy>
 #include <QHeaderView>
+#include <QHBoxLayout>
+#include <QFontMetrics>
 #include <QPushButton>
 #include <QTableWidget>
 #include <QVBoxLayout>
@@ -21,7 +24,17 @@ OrdersHistoryPage::OrdersHistoryPage(AppContext& context, QWidget* parent) : Pag
     root->addWidget(new PageHeader(Format::ru("Купленные услуги"), Format::ru("История оплаченных заказов и статусы выполнения"), nullptr, this));
     table_ = ui::table({ Format::ru("№"), Format::ru("Оформлено"), Format::ru("Услуга"), Format::ru("Параметры"), Format::ru("Цена"),
                          Format::ru("Статус"), QString() }, this);
-    table_->horizontalHeader()->setSectionResizeMode(ColDetails, QHeaderView::Stretch);
+    auto* header = table_->horizontalHeader();
+    header->setStretchLastSection(false);
+    header->setSectionResizeMode(ColService, QHeaderView::Interactive);
+    header->setSectionResizeMode(ColDetails, QHeaderView::Stretch);
+    header->setSectionResizeMode(ColMore, QHeaderView::Fixed);
+    table_->setColumnWidth(ColService, table_->fontMetrics().horizontalAdvance(Format::ru("Написание текста — Простой")) + 32);
+    table_->setColumnWidth(ColMore, table_->fontMetrics().horizontalAdvance(Format::ru("Подробнее")) + 56);
+    table_->setWordWrap(false);
+    table_->setTextElideMode(Qt::ElideRight);
+    table_->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+    table_->verticalHeader()->setDefaultSectionSize(qMax(44, table_->fontMetrics().height() + 28));
     root->addWidget(table_, 1);
 }
 
@@ -36,19 +49,27 @@ void OrdersHistoryPage::refresh() {
         const OrderItemData& d = item->data();
         ui::setCell(table_, row, ColNo, QString::number(d.orderId));
         ui::setCell(table_, row, ColDate, Format::dateTime(d.createdAt));
-        ui::setCell(table_, row, ColService, Format::itemTitle(*item));
-        ui::setCell(table_, row, ColDetails, Format::itemDetails(context_.studio(), *item));
+        auto* serviceCell = ui::setCell(table_, row, ColService, Format::itemTitle(*item));
+        serviceCell->setToolTip(serviceCell->text());
+        auto* detailsCell = ui::setCell(table_, row, ColDetails, Format::itemDetails(context_.studio(), *item));
+        detailsCell->setToolTip(detailsCell->text());
         QString price = Format::money(d.price);
         if (d.refundedAmount > 0.0) price += Format::ru(" (возврат %1)").arg(Format::money(d.refundedAmount));
         ui::setCell(table_, row, ColPrice, price);
         ui::setCell(table_, row, ColStatus, Format::qs(context_.orders().statusText(*item, context_.now())));
-        auto* more = ui::button(Format::ru("Подробнее"), "ghost", table_);
+        auto* actionCell = new QWidget(table_);
+        auto* actionLayout = new QHBoxLayout(actionCell);
+        actionLayout->setContentsMargins(8, 6, 8, 6);
+        auto* more = ui::button(Format::ru("Подробнее"), "secondary", actionCell);
+        more->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        actionLayout->addWidget(more, 0, Qt::AlignCenter);
         const int id = item->getId();
         connect(more, &QPushButton::clicked, this, [this, id]() { showDetails(id); });
-        table_->setCellWidget(row, ColMore, more);
+        table_->setCellWidget(row, ColMore, actionCell);
+        table_->setRowHeight(row, qMax(table_->verticalHeader()->defaultSectionSize(), more->sizeHint().height() + 12));
         ++row;
     }
-    table_->resizeRowsToContents();
+    // Fixed row heights keep action buttons readable regardless of wrapped cell contents.
 }
 
 void OrdersHistoryPage::showDetails(int itemId) {

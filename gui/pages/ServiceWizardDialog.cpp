@@ -1,5 +1,6 @@
 ﻿#include "ServiceWizardDialog.h"
 
+#include <array>
 #include <filesystem>
 
 #include <QCheckBox>
@@ -27,7 +28,7 @@
 
 namespace {
 
-const char* const kPlatformNames[] = { "Spotify", "Apple Music", "Яндекс Музыка", "VK Музыка", "YouTube Music", "Звук" };
+const std::array<const char* const, 6> kPlatformNames = {{ "Spotify", "Apple Music", "Яндекс Музыка", "VK Музыка", "YouTube Music", "Звук" }};
 constexpr int kDefaultDeadlineDays = 14;
 constexpr int kDefaultReleaseDays = 30;
 constexpr int kMaxCommentHeight = 80;

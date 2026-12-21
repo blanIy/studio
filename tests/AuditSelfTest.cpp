@@ -1,4 +1,6 @@
-﻿#include <cassert>
+﻿#include <string_view>
+#include <format>
+#include <cassert>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -42,7 +44,7 @@ DateTime at(int day, int hour, int minute = 0) {
     return DateTime(2026, 12, day, hour, minute);
 }
 
-bool containsText(const std::vector<const AuditEntry*>& v, const std::string& needle) {
+bool containsText(const std::vector<const AuditEntry*>& v, std::string_view needle) {
     for (const AuditEntry* e : v)
         if (e->getText().find(needle) != std::string::npos) return true;
     return false;
@@ -199,13 +201,13 @@ void testFiltersAndLimit() {
 void testCapacityAndPersistence() {
     Env e;
     e.st.setClock([] { return DateTime(2026, 12, 12, 10, 0); });
-    for (std::size_t i = 0; i < Studio::kMaxAuditEntries + 100; ++i) e.st.audit(AuditCategory::OTHER, "Запись " + std::to_string(i));
+    for (std::size_t i = 0; i < Studio::kMaxAuditEntries + 100; ++i) e.st.audit(AuditCategory::OTHER, std::format("Запись {}", std::to_string(i)));
     assert(e.st.auditLog().size() == Studio::kMaxAuditEntries);
     // самые старые записи вытеснены, новые остались
     bool hasNewest = false;
     bool hasOldest = false;
     for (const auto& x : e.st.auditLog()) {
-        if (x.getText() == "Запись " + std::to_string(Studio::kMaxAuditEntries + 99)) hasNewest = true;
+        if (x.getText() == std::format("Запись {}", std::to_string(Studio::kMaxAuditEntries + 99))) hasNewest = true;
         if (x.getText() == "Запись 0") hasOldest = true;
     }
     assert(hasNewest && !hasOldest);

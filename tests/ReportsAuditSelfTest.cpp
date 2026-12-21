@@ -1,4 +1,5 @@
-﻿#include <cassert>
+﻿#include <array>
+#include <cassert>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -56,7 +57,7 @@ struct Env {
     AuditService audit;
     ServiceCatalog catalog;
     int clientId = 0;
-    int items[7] = {0};  // 1..6 — позиции сценария
+    std::array<int, 7> items = {{0}};  // 1..6 — позиции сценария
 
     Env() : auth(st), checkout(st, auth, kTmp + "/media"), orders(st, auth), reports(st, auth), audit(st, auth), catalog(st, auth) {
         fs::remove_all(kTmp);

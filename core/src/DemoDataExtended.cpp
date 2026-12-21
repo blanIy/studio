@@ -1,5 +1,7 @@
 ﻿#include "DemoData.h"
 
+#include <string_view>
+#include <array>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -49,7 +51,7 @@ struct OrderSeed {
     int progress;     // для заданий без слота: 0 в очереди, 1 назначено, 2 в работе, 3 выполнено
 };
 
-const ClientSeed kClients[] = {
+const std::array<ClientSeed, 10> kClients = {{
     {"alexey_gromov", "Алексей Громов", "+375291234501", "gromov@mail.by", "Громов и Ко", 5.0},
     {"ekaterina_l", "Екатерина Лебедева", "+375291234502", "lebedeva@mail.by", "Katya L.", 0.0},
     {"maxim_zakharov", "Максим Захаров", "+375291234503", "zakharov@mail.by", "Zakh", 15.0},
@@ -60,9 +62,9 @@ const ClientSeed kClients[] = {
     {"victoria_morozova", "Виктория Морозова", "+375291234508", "morozova@mail.by", "Vika M", 5.0},
     {"timur_akhmedov", "Тимур Ахмедов", "+375291234509", "akhmedov@mail.by", "Timur A.", 0.0},
     {"angelina_k", "Ангелина Королёва", "+375291234510", "koroleva@mail.by", "Angel", 0.0},
-};
+}};
 
-const EngineerSeed kEngineers[] = {
+const std::array<EngineerSeed, 4> kEngineers = {{
     {"daria_romanova", "Дарья Романова", "+375291000011", "romanova@studio.by",
      SkillSet{Skill::MIXING, Skill::LYRICS}, 30.0, 6, 35.0},
     {"pavel_tkachev", "Павел Ткачёв", "+375291000012", "tkachev@studio.by",
@@ -71,10 +73,10 @@ const EngineerSeed kEngineers[] = {
      SkillSet{Skill::RECORDING, Skill::MIXING}, 32.0, 11, 40.0},
     {"igor_lavrov", "Игорь Лавров", "+375291000014", "lavrov@studio.by",
      SkillSet{Skill::RECORDING, Skill::MIXING, Skill::LYRICS, Skill::BEATS}, 38.0, 15, 45.0},
-};
+}};
 
 // Прошлое: оплачены заранее, сеансы уже прошли. Будущее: подтверждённые сеансы на ближайшие две недели.
-const OrderSeed kOrders[] = {
+const std::array<OrderSeed, 41> kOrders = {{
     // ----- прошедшие записи и аренда -----
     {0, Kind::RECORDING, -27, 10, 3.0, 0, false, true, "Ночной город", "рок", 0, 0},
     {1, Kind::RECORDING, -26, 14, 2.0, 1, false, false, "Весна", "поп", 0, 0},
@@ -119,7 +121,7 @@ const OrderSeed kOrders[] = {
     {9, Kind::LYRICS, -1, 0, 0, 0, false, false, "Тишина", "инди", 0, 0},
     {6, Kind::TURNKEY, -1, 0, 0, 0, false, false, "Горизонт", "рок", 2, 0},
     {0, Kind::BEAT, 0, 0, 0, 0, false, false, "Маяк", "рок", 1, 0},
-};
+}};
 
 }  // namespace
 
@@ -209,7 +211,7 @@ void addAccounts(const SeedContext& c) {
     for (std::size_t i = 0; i < c.engineerIds.size(); ++i) addUser(kEngineers[i].login, Role::ENGINEER, c.engineerIds[i]);
 }
 
-int serviceIdByName(const Studio& st, const std::string& name) {
+int serviceIdByName(const Studio& st, std::string_view name) {
     for (const auto& s : st.services())
         if (s->getName() == name) return s->getId();
     return 0;

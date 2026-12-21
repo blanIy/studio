@@ -1,4 +1,5 @@
-﻿#include <cassert>
+﻿#include <string_view>
+#include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -203,7 +204,7 @@ namespace {
             });
 
         // Лимиты длины считаются в символах, а не в байтах (кириллица — 2 байта на букву)
-        auto repeat = [](const std::string& unit, int n) {
+        auto repeat = [](std::string_view unit, int n) {
             std::string s;
             for (int i = 0; i < n; ++i) s += unit;
             return s;
@@ -418,7 +419,7 @@ namespace {
 
         // estimateCost для всех 4 типов сессий со скидкой и арендой
         const std::size_t sessionsBeforeEstimate = studio.sessions().size();
-        const std::vector<SessionType> allTypes = {
+        const std::vector allTypes = {
             SessionType::RECORDING,
             SessionType::MIXING,
             SessionType::MASTERING,

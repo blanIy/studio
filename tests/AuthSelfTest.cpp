@@ -1,4 +1,5 @@
-﻿#include <cassert>
+﻿#include <format>
+#include <cassert>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -69,7 +70,7 @@ namespace {
         auth.bootstrapAdmin("root_admin", "Str0ng@Pass", "Str0ng@Pass");
         auth.login("root_admin", "Str0ng@Pass", DateTime(2026, 12, 3, 10, 0));
         for (int i = 0; i < 6; ++i) {
-            auth.createStaffAccount("second_" + std::to_string(i), "An0ther@Pass1", Role::ADMIN, 0);
+            auth.createStaffAccount(std::format("second_{}", std::to_string(i)), "An0ther@Pass1", Role::ADMIN, 0);
         }
         assert(auth.currentUser() != nullptr);
         assert(auth.currentUser()->getLogin() == "root_admin");

@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <numeric>
 #include <cstddef>
 #include <utility>
 #include <vector>
@@ -32,7 +33,7 @@ namespace detail {
 template <typename T, typename Less>
 void mergeSortImpl(std::vector<T>& v, std::vector<T>& tmp, std::size_t lo, std::size_t hi, Less& less) {
     if (hi - lo < 2) return;
-    const std::size_t mid = lo + (hi - lo) / 2;
+    const std::size_t mid = std::midpoint(lo, hi);
     mergeSortImpl(v, tmp, lo, mid, less);
     mergeSortImpl(v, tmp, mid, hi, less);
     std::size_t i = lo;

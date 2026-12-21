@@ -170,7 +170,7 @@ void Storage::writeReport(const Studio& studio, const std::string& path) {
     out << "\nВЫРУЧКА ПО КЛИЕНТАМ (оплаченные счета)\n";
     for (const auto& [clientId, sum] : studio.revenueByClient()) {
         const Client* c = studio.clients().find(clientId);
-        out << "  " << (c ? c->getName() : "клиент #" + std::to_string(clientId)) << ": " << util::formatMoney(sum) << '\n';
+        out << "  " << (c ? c->getName() : std::format("клиент #{}", std::to_string(clientId))) << ": " << util::formatMoney(sum) << '\n';
     }
 
     out << "\nОБОРУДОВАНИЕ НА РЕМОНТЕ\n";

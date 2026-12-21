@@ -94,7 +94,7 @@ RoomsPage::RoomsPage(AppContext& context,
 
     mainLayout->addStretch(1);
 
-    refresh();
+    RoomsPage::refresh();
 }
 
 void RoomsPage::resizeEvent(QResizeEvent* event) {

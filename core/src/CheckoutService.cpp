@@ -1,5 +1,6 @@
 ﻿#include "CheckoutService.h"
 
+#include <string_view>
 #include <format>
 #include <algorithm>
 #include <cctype>
@@ -17,7 +18,7 @@ namespace {
 
 constexpr const char* kDefaultGenre = "не указан";
 
-fs::path pathFromUtf8(const std::string& s) {
+fs::path pathFromUtf8(std::string_view s) {
     return fs::path(std::u8string(s.begin(), s.end()));
 }
 
@@ -324,7 +325,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
     for (const Plan& p : plans) total += p.price;
     total = roundMoney(total);
 
-    const PaymentResult paid = gateway.charge(card, total, "Оплата заказа клиента #" + std::to_string(clientId));
+    const PaymentResult paid = gateway.charge(card, total, std::format("Оплата заказа клиента #{}", std::to_string(clientId)));
     if (!paid.success) {
         studio_.audit(AuditCategory::PAYMENT, std::format("Платёж клиента #{} отклонён на {}", std::to_string(clientId), util::formatMoney(total)));
         throw PaymentException(paid.message.empty() ? "платёж отклонён" : paid.message);

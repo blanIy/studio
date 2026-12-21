@@ -1,4 +1,5 @@
-﻿#include <cassert>
+﻿#include <array>
+#include <cassert>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -35,21 +36,21 @@ namespace {
     }
 
     void writeU32LE(std::ofstream& out, std::uint32_t v) {
-        const char bytes[4] = {
+        const std::array<char, 4> bytes = {{
             static_cast<char>(v & 0xFFU),
             static_cast<char>((v >> 8U) & 0xFFU),
             static_cast<char>((v >> 16U) & 0xFFU),
             static_cast<char>((v >> 24U) & 0xFFU)
-        };
-        out.write(bytes, 4);
+        }};
+        out.write(bytes.data(), 4);
     }
 
     void writeU16LE(std::ofstream& out, std::uint16_t v) {
-        const char bytes[2] = {
+        const std::array<char, 2> bytes = {{
             static_cast<char>(v & 0xFFU),
             static_cast<char>((v >> 8U) & 0xFFU)
-        };
-        out.write(bytes, 2);
+        }};
+        out.write(bytes.data(), 2);
     }
 
     void createTestWav(const std::filesystem::path& path, std::uint32_t sampleRate = 8000, int seconds = 1) {

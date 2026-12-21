@@ -40,7 +40,7 @@ CatalogPage::CatalogPage(AppContext& context, ThemeManager& themeManager, QWidge
     grid_->setSpacing(16);
     scroll_ = ui::scroll(container_, this);
     root->addWidget(scroll_, 1);
-    refresh();
+    CatalogPage::refresh();
 }
 
 std::vector<const Service*> CatalogPage::sellable() const {

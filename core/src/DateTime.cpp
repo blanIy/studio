@@ -1,5 +1,6 @@
 ﻿#include "DateTime.h"
 
+#include <array>
 #include <ctime>
 
 #include <iomanip>
@@ -13,7 +14,7 @@ namespace {
 bool isLeap(int y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; }
 
 int daysInMonth(int y, int m) {
-    static const int d[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    static const std::array<int, 12> d = {{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}};
     return (m == 2 && isLeap(y)) ? 29 : d[m - 1];
 }
 

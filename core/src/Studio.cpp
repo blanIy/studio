@@ -179,7 +179,7 @@ void Studio::removeClient(int id) {
     if (orders_.findIf([id](const Order& o) { return o.getClientId() == id; }))
         throw ConstraintViolationException(std::format("клиент #{} связан с заказами", std::to_string(id)));
     clients_ -= id;
-    logEvent(AuditCategory::PEOPLE, "Удалён клиент #" + std::to_string(id));
+    logEvent(AuditCategory::PEOPLE, std::format("Удалён клиент #{}", std::to_string(id)));
 }
 
 void Studio::removeEngineer(int id) {
@@ -194,7 +194,7 @@ void Studio::removeEngineer(int id) {
             return i.data().engineerId == id || i.data().requestedEngineerId == id; }))
         throw ConstraintViolationException(std::format("звукорежиссёр #{} указан в заказах", std::to_string(id)));
     engineers_ -= id;
-    logEvent(AuditCategory::PEOPLE, "Удалён звукорежиссёр #" + std::to_string(id));
+    logEvent(AuditCategory::PEOPLE, std::format("Удалён звукорежиссёр #{}", std::to_string(id)));
 }
 
 void Studio::removeProducer(int id) {
@@ -202,7 +202,7 @@ void Studio::removeProducer(int id) {
     if (sessions_.findIf([id](const std::unique_ptr<Session>& s) { return s->producerId() == id; }))
         throw ConstraintViolationException(std::format("продюсер #{} назначен на сессии", std::to_string(id)));
     producers_ -= id;
-    logEvent(AuditCategory::PEOPLE, "Удалён продюсер #" + std::to_string(id));
+    logEvent(AuditCategory::PEOPLE, std::format("Удалён продюсер #{}", std::to_string(id)));
 }
 
 void Studio::removeRoom(int id) {
@@ -217,7 +217,7 @@ void Studio::removeRoom(int id) {
         }))
         throw ConstraintViolationException(std::format("зал #{} указан в тарифах услуг", std::to_string(id)));
     if (!room.equipmentIds().empty())
-        throw ConstraintViolationException("сначала снимите оборудование из зала #" + std::to_string(id));
+        throw ConstraintViolationException(std::format("сначала снимите оборудование из зала #{}", std::to_string(id)));
     const std::string name = room.getName();
     rooms_ -= id;
     logEvent(AuditCategory::EQUIPMENT, std::format("Удалён зал #{} {}", std::to_string(id), name));
@@ -232,7 +232,7 @@ void Studio::removeEquipment(int id) {
     equipment_.get(id);
     if (roomOfEquipment(id) != 0) throw ConstraintViolationException(std::format("сначала снимите оборудование #{} из зала", std::to_string(id)));
     equipment_ -= id;
-    logEvent(AuditCategory::EQUIPMENT, "Удалено оборудование #" + std::to_string(id));
+    logEvent(AuditCategory::EQUIPMENT, std::format("Удалено оборудование #{}", std::to_string(id)));
 }
 
 void Studio::removeProject(int id) {
@@ -246,13 +246,13 @@ void Studio::removeProject(int id) {
     if (orderItems_.findIf([id](const OrderItem& i) { return i.data().projectId == id; }))
         throw ConstraintViolationException(std::format("проект #{} используется в заказах", std::to_string(id)));
     projects_ -= id;
-    logEvent(AuditCategory::PROJECTS, "Удалён проект #" + std::to_string(id));
+    logEvent(AuditCategory::PROJECTS, std::format("Удалён проект #{}", std::to_string(id)));
 }
 
 void Studio::removeTrack(int id) {
     tracks_.get(id);
     tracks_ -= id;
-    logEvent(AuditCategory::PROJECTS, "Удалён трек #" + std::to_string(id));
+    logEvent(AuditCategory::PROJECTS, std::format("Удалён трек #{}", std::to_string(id)));
 }
 
 int Studio::addService(std::unique_ptr<Service> s) {
@@ -272,7 +272,7 @@ void Studio::removeService(int id) {
     if (serviceHasOrders(id))
         throw ConstraintViolationException(std::format("по услуге #{} есть заказы: её можно только отключить", std::to_string(id)));
     services_ -= id;
-    logEvent(AuditCategory::CATALOG, "Удалена услуга #" + std::to_string(id));
+    logEvent(AuditCategory::CATALOG, std::format("Удалена услуга #{}", std::to_string(id)));
 }
 
 bool Studio::serviceNameTaken(const std::string& name, int exceptId) const {
@@ -703,12 +703,12 @@ void Studio::confirmSession(int sessionId) {
         if (!eq.isWorking()) throw EquipmentUnavailableException(std::format("арендуемое оборудование #{} ({}) неисправно", std::to_string(eqId), eq.getModel()));
     }
     s.confirm();
-    logEvent(AuditCategory::SESSIONS, "Подтверждена сессия #" + std::to_string(sessionId));
+    logEvent(AuditCategory::SESSIONS, std::format("Подтверждена сессия #{}", std::to_string(sessionId)));
 }
 
 void Studio::cancelSession(int sessionId) {
     sessions_.get(sessionId)->cancel();
-    logEvent(AuditCategory::SESSIONS, "Отменена сессия #" + std::to_string(sessionId));
+    logEvent(AuditCategory::SESSIONS, std::format("Отменена сессия #{}", std::to_string(sessionId)));
 }
 
 void Studio::removePlannedSession(int sessionId) {
@@ -722,7 +722,7 @@ void Studio::removePlannedSession(int sessionId) {
         throw ConstraintViolationException(std::format("сессия #{} связана с заявкой на бронирование", std::to_string(sessionId)));
     }
     sessions_ -= sessionId;
-    logEvent(AuditCategory::SESSIONS, "Удалена незавершённая запланированная сессия #" + std::to_string(sessionId));
+    logEvent(AuditCategory::SESSIONS, std::format("Удалена незавершённая запланированная сессия #{}", std::to_string(sessionId)));
 }
 
 CostContext Studio::makeCostContext(int roomId, int clientId, int producerId,
@@ -787,7 +787,7 @@ int Studio::issueInvoice(int sessionId) {
 
 void Studio::payInvoice(int invoiceId, const DateTime& when) {
     invoices_.get(invoiceId).processPayment(when);
-    logEvent(AuditCategory::PAYMENT, "Оплачен счёт #" + std::to_string(invoiceId));
+    logEvent(AuditCategory::PAYMENT, std::format("Оплачен счёт #{}", std::to_string(invoiceId)));
 }
 
 bool Studio::isRoomOrClientBusy(int roomId, int clientId, long long startMin, long long endMin,
@@ -1069,13 +1069,13 @@ int Studio::approveRequest(int requestId, const ApprovalData& a, const DateTime&
 void Studio::rejectRequest(int requestId, const std::string& reason, const DateTime& now) {
     BookingRequest& req = requests_.get(requestId);
     req.reject(reason, now);
-    logEvent(AuditCategory::SESSIONS, "Отклонена заявка #" + std::to_string(requestId));
+    logEvent(AuditCategory::SESSIONS, std::format("Отклонена заявка #{}", std::to_string(requestId)));
 }
 
 void Studio::cancelRequest(int requestId, const DateTime& now) {
     BookingRequest& req = requests_.get(requestId);
     req.cancel(now);
-    logEvent(AuditCategory::SESSIONS, "Отменена заявка #" + std::to_string(requestId));
+    logEvent(AuditCategory::SESSIONS, std::format("Отменена заявка #{}", std::to_string(requestId)));
 }
 
 std::vector<const BookingRequest*> Studio::requestsOfClient(int clientId) const {

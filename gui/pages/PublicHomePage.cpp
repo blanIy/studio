@@ -185,7 +185,7 @@ PublicHomePage::PublicHomePage(AppContext& context,
         emit navigateRequested(QStringLiteral("catalog"));
         });
 
-    refresh();
+    PublicHomePage::refresh();
 }
 
 void PublicHomePage::resizeEvent(QResizeEvent* event) {

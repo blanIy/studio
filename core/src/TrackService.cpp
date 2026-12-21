@@ -131,7 +131,7 @@ int TrackService::importTrack(const std::filesystem::path& sourceFile,
     const User& user = requireLoggedIn();
     auth_.require(Permission::UploadTracks);
     if (!canAccessProject(user, projectId)) {
-        throw PermissionDeniedException("нет доступа к проекту #" + std::to_string(projectId));
+        throw PermissionDeniedException(std::format("нет доступа к проекту #{}", std::to_string(projectId)));
     }
 
     const std::string trimmedTitle = util::trim(title);
@@ -199,7 +199,7 @@ void TrackService::deleteTrack(int trackId) {
     if (const bool allowedAsUploaderEngineer =
         (user.getRole() == Role::ENGINEER && tr.getUploadedByUserId() == user.getId());
         !allowedByPerm && !allowedAsUploaderEngineer) {
-        throw PermissionDeniedException("удаление трека #" + std::to_string(trackId));
+        throw PermissionDeniedException(std::format("удаление трека #{}", std::to_string(trackId)));
     }
 
     const std::filesystem::path fullPath = resolveSafePath(tr.getRelativePath());
@@ -237,7 +237,7 @@ std::vector<const Track*> TrackService::visibleTracks(int projectId) const {
         throw PermissionDeniedException("просмотр треков проекта");
     }
     if (!can(user.getRole(), ListenAllTracks) && !canAccessProject(user, projectId)) {
-        throw PermissionDeniedException("нет доступа к трекам проекта #" + std::to_string(projectId));
+        throw PermissionDeniedException(std::format("нет доступа к трекам проекта #{}", std::to_string(projectId)));
     }
     return studio_.tracksOfProject(projectId);
 }
@@ -251,7 +251,7 @@ std::filesystem::path TrackService::audioFilePath(int trackId) const {
 
     const Track& tr = studio_.tracks().get(trackId);
     if (!can(user.getRole(), ListenAllTracks) && !canAccessProject(user, tr.getProjectId())) {
-        throw PermissionDeniedException("нет доступа к треку #" + std::to_string(trackId));
+        throw PermissionDeniedException(std::format("нет доступа к треку #{}", std::to_string(trackId)));
     }
 
     const std::filesystem::path fullPath = resolveSafePath(tr.getRelativePath());
@@ -266,7 +266,7 @@ void TrackService::setTrackDuration(int trackId, int seconds) {
     auth_.require(Permission::UploadTracks);
     Track& tr = studio_.tracksMutable().get(trackId);
     if (!canAccessProject(user, tr.getProjectId())) {
-        throw PermissionDeniedException("нет доступа к проекту #" + std::to_string(tr.getProjectId()));
+        throw PermissionDeniedException(std::format("нет доступа к проекту #{}", std::to_string(tr.getProjectId())));
     }
     tr.setDuration(seconds);
 }

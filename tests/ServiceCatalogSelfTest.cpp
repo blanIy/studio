@@ -1,4 +1,6 @@
-﻿#include <cassert>
+﻿#include <string_view>
+#include <format>
+#include <cassert>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -37,7 +39,7 @@ bool near(double a, double b) {
 
 const DateTime kNow(2026, 12, 10, 9, 0);
 
-Tariff makeTariff(const std::string& name, double price, double slotHours = 0.0, int slotRoom = 0) {
+Tariff makeTariff(std::string_view name, double price, double slotHours = 0.0, int slotRoom = 0) {
     Tariff t;
     t.name = name;
     t.price = price;
@@ -46,7 +48,7 @@ Tariff makeTariff(const std::string& name, double price, double slotHours = 0.0,
     return t;
 }
 
-ServiceDetails makeDetails(const std::string& name) {
+ServiceDetails makeDetails(std::string_view name) {
     ServiceDetails d;
     d.name = name;
     d.shortDescription = "Краткое описание";
@@ -57,7 +59,7 @@ ServiceDetails makeDetails(const std::string& name) {
     return d;
 }
 
-const Service* findByName(const Studio& st, const std::string& name) {
+const Service* findByName(const Studio& st, std::string_view name) {
     for (const auto& s : st.services())
         if (s->getName() == name) return s.get();
     return nullptr;
@@ -124,7 +126,7 @@ void testServiceFieldsAndModels() {
 
     PerTrackService perTrack(0, "П", "к", "п", "k", SkillSet{}, 1);
     expectThrows<ValidationException>([&perTrack] { perTrack.addTariff(makeTariff("Т", 100.0, 2.0)); });  // слот только у «целиком»
-    for (int i = 0; i < 12; ++i) perTrack.addTariff(makeTariff("Т" + std::to_string(i), 10.0 + i));
+    for (int i = 0; i < 12; ++i) perTrack.addTariff(makeTariff(std::format("Т{}", std::to_string(i)), 10.0 + i));
     expectThrows<ConstraintViolationException>([&perTrack] { perTrack.addTariff(makeTariff("Лишний", 1.0)); });
 }
 
@@ -261,7 +263,7 @@ void testDemoCatalogAndStorage() {
     b.close();
 
     // Порча файла: активная услуга без тарифов, тариф несуществующей услуги, тариф с несуществующим залом
-    auto corrupt = [&sa](const std::string& from, const std::string& to) {
+    auto corrupt = [&sa](std::string_view from, std::string_view to) {
         std::string text = sa.str();
         const auto pos = text.find(from);
         assert(pos != std::string::npos);

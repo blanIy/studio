@@ -58,7 +58,9 @@ std::vector<std::string> splitRecord(const std::string& line) {
         const char c = line[i];
         if (c == '\\' && i + 1 < line.size()) {
             const char n = line[++i];
-            cur += (n == 'p') ? '|' : (n == 'n') ? '\n' : n;
+            if (n == 'p') cur += '|';
+            else if (n == 'n') cur += '\n';
+            else cur += n;
         } else if (c == '|') {
             fields.push_back(cur);
             cur.clear();

@@ -34,7 +34,7 @@ void AdminService::updateClient(int clientId, const std::string& name, const std
     draft.setBandName(bandName);
     draft.setDiscountPercent(discountPercent);
     studio_.clientMutable(clientId) = draft;
-    studio_.audit(AuditCategory::PEOPLE, "Изменены данные клиента #" + std::to_string(clientId));
+    studio_.audit(AuditCategory::PEOPLE, std::format("Изменены данные клиента #{}", std::to_string(clientId)));
 }
 
 void AdminService::removeClient(int clientId) {
@@ -79,7 +79,7 @@ void AdminService::updateProducer(int producerId, const std::string& name, const
     draft.setGenreFocus(genreFocus);
     draft.setHourlyRate(hourlyRate);
     studio_.producerMutable(producerId) = draft;
-    studio_.audit(AuditCategory::PEOPLE, "Изменены данные продюсера #" + std::to_string(producerId));
+    studio_.audit(AuditCategory::PEOPLE, std::format("Изменены данные продюсера #{}", std::to_string(producerId)));
 }
 
 void AdminService::removeProducer(int producerId) {
@@ -169,7 +169,7 @@ void AdminService::resetPassword(int userId, const std::string& newPassword) {
     const std::string salt = PasswordHasher::generateSalt();
     user.setCredentials(salt, PasswordHasher::hash(newPassword, salt));
     user.resetFailures();
-    studio_.audit(AuditCategory::ACCOUNT, "Администратор сменил пароль учётной записи #" + std::to_string(userId));
+    studio_.audit(AuditCategory::ACCOUNT, std::format("Администратор сменил пароль учётной записи #{}", std::to_string(userId)));
 }
 
 void AdminService::removeUser(int userId) {

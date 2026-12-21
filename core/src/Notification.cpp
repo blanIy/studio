@@ -1,17 +1,18 @@
 ﻿#include "Notification.h"
 
+#include <array>
 #include <ostream>
 
 #include "Exceptions.h"
 #include "Utils.h"
 
 namespace {
-const NotificationType kAll[] = {
+const std::array<NotificationType, 14> kAll = {{
     NotificationType::PAYMENT_CONFIRMED,  NotificationType::ORDER_IN_PROGRESS, NotificationType::ORDER_DONE,
     NotificationType::SESSION_REMINDER,   NotificationType::SESSION_RESCHEDULED, NotificationType::SESSION_CANCELLED,
     NotificationType::SESSION_REASSIGNED, NotificationType::ROOM_CHANGED,      NotificationType::REFUND,
     NotificationType::RESCHEDULE_OFFER,   NotificationType::TASK_ASSIGNED,     NotificationType::NEW_QUEUE_ORDER,
-    NotificationType::EQUIPMENT_FAILURE,  NotificationType::OFFER_ANSWERED};
+    NotificationType::EQUIPMENT_FAILURE,  NotificationType::OFFER_ANSWERED}};
 }
 
 std::string toString(NotificationType t) {
