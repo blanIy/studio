@@ -62,7 +62,7 @@ std::string src(const std::string& name) {
     return kTmp + "/" + name;
 }
 
-OrderFile file(const std::string& role, const std::string& name) {
+OrderFile file(std::string_view role, const std::string& name) {
     OrderFile f;
     f.role = role;
     f.path = src(name);
@@ -79,7 +79,7 @@ public:
         r.message = "недостаточно средств";
         return r;
     }
-    void refund(const std::string&, double) override {}
+    void refund(const std::string&, double) override { /* This charge-only test double has no refund state. */ }
     int charges = 0;
 };
 
@@ -110,7 +110,7 @@ struct Env {
         auth.logout();
     }
 
-    int clientLink(int userId) { return st.users().get(userId).getLinkedPersonId(); }
+    int clientLink(int userId) const { return st.users().get(userId).getLinkedPersonId(); }
     void as(const std::string& login, const std::string& password) {
         auth.logout();
         auth.login(login, password, kNow);
@@ -576,78 +576,90 @@ void testCheckoutRollbackOnFailureInPhaseTwo() {
 }
 
 // Проверяем и сам возврат, и отсутствие преждевременной записи об успехе.
+class RefundProbeFailure : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
 class RefundProbeGateway : public MockPaymentGateway {
 public:
     RefundProbeGateway(const Studio& studio, bool failRefund) : studio_(studio), failRefund_(failRefund) {}
 
     void refund(const std::string& transactionId, double amount) override {
-        ++refundCalls;
-        refundedAmount = amount;
+        ++refundCalls_;
+        refundedAmount_ = amount;
         for (const AuditEntry& entry : studio_.auditLog()) {
-            if (entry.getText().find("платёж возвращён") != std::string::npos) prematureSuccess = true;
+            if (entry.getText().find("платёж возвращён") != std::string::npos) prematureSuccess_ = true;
         }
-        if (failRefund_) throw std::runtime_error("refund unavailable");
+        if (failRefund_) throw RefundProbeFailure("refund unavailable");
         MockPaymentGateway::refund(transactionId, amount);
     }
 
-    int refundCalls = 0;
-    double refundedAmount = 0.0;
-    bool prematureSuccess = false;
+    int refundCalls() const { return refundCalls_; }
+    double refundedAmount() const { return refundedAmount_; }
+    bool prematureSuccess() const { return prematureSuccess_; }
 
 private:
+    int refundCalls_ = 0;
+    double refundedAmount_ = 0.0;
+    bool prematureSuccess_ = false;
     const Studio& studio_;
     bool failRefund_;
 };
 
+void checkCheckoutRefundOutcome(bool failRefund, bool failAudit) {
+    Env e(kTmp + "/blocker");
+    writeFile("blocker");
+    e.asClient();
+    const int itemId = e.checkout.addItem(e.distribution(), kNow);
+    const double total = e.checkout.unpaidTotal();
+    RefundProbeGateway gateway(e.st, failRefund);
+    if (failAudit) {
+        e.st.setClock([]() -> DateTime { throw RefundProbeFailure("audit unavailable"); });
+    }
+    PaymentDetails card{"4111111111111111", "IVAN", "12/30", "123"};
+    bool originalFailure = false;
+    bool refundFailure = false;
+    bool nestedFailure = false;
+    try {
+        e.checkout.checkout({itemId}, gateway, card, kNow);
+    }
+    catch (const PaymentException& ex) {
+        refundFailure = true;
+        const std::string message = ex.what();
+        assert(message.find("возврат платежа не подтверждён") != std::string::npos);
+        assert(message.find("MOCK-1") != std::string::npos);
+        try {
+            std::rethrow_if_nested(ex);
+        }
+        catch (const RefundProbeFailure& nested) {
+            nestedFailure = std::string(nested.what()) == "refund unavailable";
+        }
+    }
+    catch (const FileException&) {
+        originalFailure = true;
+    }
+    assert(gateway.chargeCount() == 1 && gateway.refundCalls() == 1);
+    assert(near(gateway.refundedAmount(), total) && !gateway.prematureSuccess());
+    assert(refundFailure == failRefund && nestedFailure == failRefund);
+    assert(originalFailure == !failRefund);
+    assert(gateway.refundedTransactions().size() == (failRefund ? 0U : 1U));
+    assert(card.cardNumber.empty() && card.holder.empty() && card.expiry.empty() && card.cvv.empty());
+    assert(e.st.orderItems().get(itemId).isUnpaid() && e.st.orders().size() == 1);
+    bool successLogged = false;
+    bool failureLogged = false;
+    for (const AuditEntry& entry : e.st.auditLog()) {
+        successLogged = successLogged || entry.getText().find("платёж возвращён") != std::string::npos;
+        failureLogged = failureLogged || entry.getText().find("возврат платежа не подтверждён") != std::string::npos;
+    }
+    assert(successLogged == (!failRefund && !failAudit));
+    assert(failureLogged == (failRefund && !failAudit));
+}
+
 void testCheckoutRefundOutcomeAndAuditFailure() {
     for (bool failRefund : {false, true}) {
         for (bool failAudit : {false, true}) {
-            Env e(kTmp + "/blocker");
-            writeFile("blocker");
-            e.asClient();
-            const int itemId = e.checkout.addItem(e.distribution(), kNow);
-            const double total = e.checkout.unpaidTotal();
-            RefundProbeGateway gateway(e.st, failRefund);
-            if (failAudit) {
-                e.st.setClock([]() -> DateTime { throw std::runtime_error("audit unavailable"); });
-            }
-            PaymentDetails card{"4111111111111111", "IVAN", "12/30", "123"};
-            bool originalFailure = false;
-            bool refundFailure = false;
-            bool nestedFailure = false;
-            try {
-                e.checkout.checkout({itemId}, gateway, card, kNow);
-            }
-            catch (const PaymentException& ex) {
-                refundFailure = true;
-                const std::string message = ex.what();
-                assert(message.find("возврат платежа не подтверждён") != std::string::npos);
-                assert(message.find("MOCK-1") != std::string::npos);
-                try {
-                    std::rethrow_if_nested(ex);
-                }
-                catch (const std::runtime_error& nested) {
-                    nestedFailure = std::string(nested.what()) == "refund unavailable";
-                }
-            }
-            catch (const FileException&) {
-                originalFailure = true;
-            }
-            assert(gateway.chargeCount() == 1 && gateway.refundCalls == 1);
-            assert(near(gateway.refundedAmount, total) && !gateway.prematureSuccess);
-            assert(refundFailure == failRefund && nestedFailure == failRefund);
-            assert(originalFailure == !failRefund);
-            assert(gateway.refundedTransactions().size() == (failRefund ? 0U : 1U));
-            assert(card.cardNumber.empty() && card.holder.empty() && card.expiry.empty() && card.cvv.empty());
-            assert(e.st.orderItems().get(itemId).isUnpaid() && e.st.orders().size() == 1);
-            bool successLogged = false;
-            bool failureLogged = false;
-            for (const AuditEntry& entry : e.st.auditLog()) {
-                successLogged = successLogged || entry.getText().find("платёж возвращён") != std::string::npos;
-                failureLogged = failureLogged || entry.getText().find("возврат платежа не подтверждён") != std::string::npos;
-            }
-            assert(successLogged == (!failRefund && !failAudit));
-            assert(failureLogged == (failRefund && !failAudit));
+            checkCheckoutRefundOutcome(failRefund, failAudit);
         }
     }
 }

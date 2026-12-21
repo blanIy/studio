@@ -16,7 +16,7 @@ public:
 private:
     QWidget* buildTab(QTableWidget*& table, int columns, bool canAdd, const std::function<void()>& add, const std::function<void()>& edit,
                       const std::function<void()>& remove);
-    int selectedId(QTableWidget* table) const;
+    int selectedId(const QTableWidget* table) const;
     void fillClients();
     void fillEngineers();
     void fillProducers();

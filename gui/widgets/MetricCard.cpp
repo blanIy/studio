@@ -1,5 +1,6 @@
 ﻿#include "MetricCard.h"
 
+#include <memory>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPixmap>
@@ -31,7 +32,8 @@ MetricCard::MetricCard(const QString& iconName,
     iconLabel_->setAlignment(Qt::AlignCenter);
     rowLayout->addWidget(iconLabel_, 0, Qt::AlignVCenter);
 
-    auto* textCol = new QVBoxLayout();
+    auto textColOwner = std::make_unique<QVBoxLayout>();
+    auto* textCol = textColOwner.get();
     textCol->setContentsMargins(0, 0, 0, 0);
     textCol->setSpacing(4);
 
@@ -44,7 +46,7 @@ MetricCard::MetricCard(const QString& iconName,
     captionLabel_->setWordWrap(true);
     textCol->addWidget(captionLabel_);
 
-    rowLayout->addLayout(textCol, 1);
+    rowLayout->addLayout(textColOwner.release(), 1);
 
     connect(&themeManager_, &ThemeManager::themeChanged, this, &MetricCard::applyTheme);
     applyTheme();

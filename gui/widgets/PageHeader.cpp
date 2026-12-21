@@ -1,5 +1,6 @@
 ﻿#include "PageHeader.h"
 
+#include <memory>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QSizePolicy>
@@ -16,7 +17,8 @@ PageHeader::PageHeader(const QString& title,
     rootLayout->setContentsMargins(0, 0, 0, 0);
     rootLayout->setSpacing(16);
 
-    auto* textLayout = new QVBoxLayout();
+    auto textLayoutOwner = std::make_unique<QVBoxLayout>();
+    auto* textLayout = textLayoutOwner.get();
     textLayout->setContentsMargins(0, 0, 0, 0);
     textLayout->setSpacing(4);
 
@@ -32,7 +34,7 @@ PageHeader::PageHeader(const QString& title,
     subtitleLabel_->setVisible(!subtitle.isEmpty());
     textLayout->addWidget(subtitleLabel_);
 
-    rootLayout->addLayout(textLayout, 1);
+    rootLayout->addLayout(textLayoutOwner.release(), 1);
 
     if (actions) {
         actions->setParent(this);

@@ -1,5 +1,6 @@
 ﻿#include "ContactsPage.h"
 
+#include <memory>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -51,9 +52,10 @@ ContactsPage::ContactsPage(ThemeManager& themeManager, QWidget* parent)
         container);
     mainLayout->addWidget(header);
 
-    grid_ = new QGridLayout();
+    auto gridOwner = std::make_unique<QGridLayout>();
+    grid_ = gridOwner.get();
     grid_->setSpacing(12);
-    mainLayout->addLayout(grid_);
+    mainLayout->addLayout(gridOwner.release());
 
     struct ItemSpec {
         QString icon;
@@ -82,7 +84,8 @@ ContactsPage::ContactsPage(ThemeManager& themeManager, QWidget* parent)
         iconLbl->setAlignment(Qt::AlignCenter);
         row->addWidget(iconLbl, 0, Qt::AlignVCenter);
 
-        auto* textCol = new QVBoxLayout();
+        auto textColOwner = std::make_unique<QVBoxLayout>();
+        auto* textCol = textColOwner.get();
         textCol->setContentsMargins(0, 0, 0, 0);
         textCol->setSpacing(4);
 
@@ -96,7 +99,7 @@ ContactsPage::ContactsPage(ThemeManager& themeManager, QWidget* parent)
         valLbl->setWordWrap(true);
         textCol->addWidget(valLbl);
 
-        row->addLayout(textCol, 1);
+        row->addLayout(textColOwner.release(), 1);
 
         cards_.push_back(card);
         iconLabels_.push_back(iconLbl);
@@ -127,8 +130,8 @@ void ContactsPage::relayoutCards() {
     if (cards_.empty()) {
         return;
     }
-    while (QLayoutItem* item = grid_->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{grid_->takeAt(0)}) {
+
     }
 
     int cols = 1;

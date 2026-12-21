@@ -32,6 +32,14 @@ private:
     void reportsMenu();
     void fileMenu();
 
+    void handleUserChoice(int c);
+    void handleClientChoice(int c);
+    void handleStaffChoice(int c);
+    void handleRoomChoice(int code);
+    void handleProjectChoice(int code, const User* user, Role role);
+    void handleSessionChoice(int code, const User* user, Role role);
+    void handleReportChoice(int c);
+
     void createSession();
     void printStatistics() const;
 

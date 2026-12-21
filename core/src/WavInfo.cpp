@@ -15,6 +15,46 @@ namespace {
             (static_cast<std::uint32_t>(p[3]) << 24U);
     }
 
+    std::optional<std::uint32_t> readFormatChunk(std::istream& in, std::uint32_t chunkSize, std::uint64_t paddedSkip) {
+        if (chunkSize < 16U) {
+            return std::nullopt;
+        }
+        std::array<std::uint8_t, 16> fmtBody{};
+        in.read(reinterpret_cast<char*>(fmtBody.data()), static_cast<std::streamsize>(fmtBody.size()));
+        if (in.gcount() != 16) {
+            return std::nullopt;
+        }
+        const std::uint32_t rate = readU32LE(fmtBody.data() + 8);
+        if (rate == 0U) {
+            return std::nullopt;
+        }
+
+        const std::uint64_t rem = paddedSkip - 16ULL;
+        if (rem > 0ULL) {
+            in.seekg(static_cast<std::streamoff>(rem), std::ios::cur);
+            if (!in) return std::nullopt;
+        }
+        return rate;
+    }
+
+    std::optional<std::uint32_t> readDataChunk(std::istream& in, std::uint32_t chunkSize, std::uint64_t paddedSkip) {
+        const std::streampos posBefore = in.tellg();
+        in.seekg(0, std::ios::end);
+        const std::streampos posEnd = in.tellg();
+        if (posBefore == std::streampos(-1) || posEnd == std::streampos(-1) || posEnd < posBefore) {
+            return std::nullopt;
+        }
+        if (const auto available = static_cast<std::uint64_t>(posEnd - posBefore); available < chunkSize) {
+            return std::nullopt;
+        }
+        in.seekg(posBefore);
+        if (!in) return std::nullopt;
+        in.seekg(static_cast<std::streamoff>(paddedSkip), std::ios::cur);
+        if (!in && !in.eof()) return std::nullopt;
+        return chunkSize;
+    }
+
+
 }
 
 std::optional<int> wavDurationSeconds(const std::filesystem::path& file) {
@@ -53,41 +93,12 @@ std::optional<int> wavDurationSeconds(const std::filesystem::path& file) {
         const std::uint64_t paddedSkip = static_cast<std::uint64_t>(chunkSize) + (chunkSize & 1U);
 
         if (std::memcmp(chunkHeader.data(), "fmt ", 4) == 0) {
-            if (chunkSize < 16U) {
-                return std::nullopt;
-            }
-            std::array<std::uint8_t, 16> fmtBody{};
-            in.read(reinterpret_cast<char*>(fmtBody.data()), static_cast<std::streamsize>(fmtBody.size()));
-            if (in.gcount() != 16) {
-                return std::nullopt;
-            }
-            const std::uint32_t rate = readU32LE(fmtBody.data() + 8);
-            if (rate == 0U) {
-                return std::nullopt;
-            }
-            byteRate = rate;
-
-            const std::uint64_t rem = paddedSkip - 16ULL;
-            if (rem > 0ULL) {
-                in.seekg(static_cast<std::streamoff>(rem), std::ios::cur);
-                if (!in) return std::nullopt;
-            }
+            byteRate = readFormatChunk(in, chunkSize, paddedSkip);
+            if (!byteRate) return std::nullopt;
         }
         else if (std::memcmp(chunkHeader.data(), "data", 4) == 0) {
-            const std::streampos posBefore = in.tellg();
-            in.seekg(0, std::ios::end);
-            const std::streampos posEnd = in.tellg();
-            if (posBefore == std::streampos(-1) || posEnd == std::streampos(-1) || posEnd < posBefore) {
-                return std::nullopt;
-            }
-            if (const auto available = static_cast<std::uint64_t>(posEnd - posBefore); available < chunkSize) {
-                return std::nullopt;
-            }
-            dataSize = chunkSize;
-            in.seekg(posBefore);
-            if (!in) return std::nullopt;
-            in.seekg(static_cast<std::streamoff>(paddedSkip), std::ios::cur);
-            if (!in && !in.eof()) return std::nullopt;
+            dataSize = readDataChunk(in, chunkSize, paddedSkip);
+            if (!dataSize) return std::nullopt;
         }
         else {
             in.seekg(static_cast<std::streamoff>(paddedSkip), std::ios::cur);

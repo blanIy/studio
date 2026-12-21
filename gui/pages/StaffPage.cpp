@@ -1,5 +1,6 @@
 ﻿#include "StaffPage.h"
 
+#include <memory>
 #include <functional>
 
 #include <QCheckBox>
@@ -46,7 +47,8 @@ QWidget* StaffPage::buildTab(QTableWidget*& table, int columns, bool canAdd, con
                              const std::function<void()>& remove) {
     auto* page = new QWidget(this);
     auto* l = new QVBoxLayout(page);
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     if (canAdd) {
         auto* b = ui::iconButton(Format::ru("Добавить"), QStringLiteral("plus"), "primary", themeManager_, page);
         connect(b, &QPushButton::clicked, this, add);
@@ -59,14 +61,14 @@ QWidget* StaffPage::buildTab(QTableWidget*& table, int columns, bool canAdd, con
     bar->addWidget(e);
     bar->addWidget(d);
     bar->addStretch(1);
-    l->addLayout(bar);
+    l->addLayout(barOwner.release());
     table = ui::table(QStringList(), page);
     table->setColumnCount(columns);
     l->addWidget(table, 1);
     return page;
 }
 
-int StaffPage::selectedId(QTableWidget* table) const {
+int StaffPage::selectedId(const QTableWidget* table) const {
     const auto items = table->selectedItems();
     if (items.isEmpty()) return 0;
     return table->item(items.first()->row(), 0)->data(Qt::UserRole).toInt();

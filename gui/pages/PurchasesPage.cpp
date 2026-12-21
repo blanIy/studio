@@ -1,5 +1,6 @@
 ﻿#include "PurchasesPage.h"
 
+#include <memory>
 #include <QCheckBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -15,7 +16,7 @@
 #include "UiKit.h"
 
 namespace {
-enum Column { ColCheck, ColService, ColDetails, ColPrice, ColDelete };
+enum class Column { ColCheck, ColService, ColDetails, ColPrice, ColDelete };
 }
 
 PurchasesPage::PurchasesPage(AppContext& context, ThemeManager& themeManager, QWidget* parent)
@@ -30,11 +31,12 @@ PurchasesPage::PurchasesPage(AppContext& context, ThemeManager& themeManager, QW
     root->addWidget(emptyLabel_);
 
     table_ = ui::table({ QString(), Format::ru("Услуга"), Format::ru("Параметры"), Format::ru("Цена"), QString() }, this);
-    table_->horizontalHeader()->setSectionResizeMode(ColDetails, QHeaderView::Stretch);
+    table_->horizontalHeader()->setSectionResizeMode(static_cast<int>(Column::ColDetails), QHeaderView::Stretch);
     table_->setSelectionMode(QAbstractItemView::NoSelection);
     root->addWidget(table_, 1);
 
-    auto* bottom = new QHBoxLayout();
+    auto bottomOwner = std::make_unique<QHBoxLayout>();
+    auto* bottom = bottomOwner.get();
     discountLabel_ = ui::label(QString(), "caption", this);
     totalLabel_ = ui::label(QString(), "price", this);
     payBtn_ = ui::iconButton(Format::ru("Оплатить выбранные"), QStringLiteral("credit-card"), "primary", themeManager_, this);
@@ -43,7 +45,7 @@ PurchasesPage::PurchasesPage(AppContext& context, ThemeManager& themeManager, QW
     bottom->addWidget(totalLabel_);
     bottom->addWidget(payAllBtn_);
     bottom->addWidget(payBtn_);
-    root->addLayout(bottom);
+    root->addLayout(bottomOwner.release());
     connect(payBtn_, &QPushButton::clicked, this, [this]() { onPay(false); });
     connect(payAllBtn_, &QPushButton::clicked, this, [this]() { onPay(true); });
 }
@@ -59,15 +61,15 @@ void PurchasesPage::refresh() {
         check->setChecked(true);
         check->setProperty("itemId", item->getId());
         connect(check, &QCheckBox::toggled, this, [this]() { if (!rebuilding_) updateTotals(); });
-        table_->setCellWidget(row, ColCheck, check);
-        ui::setCell(table_, row, ColService, Format::itemTitle(*item), item->getId());
-        ui::setCell(table_, row, ColDetails, Format::itemDetails(context_.studio(), *item));
-        ui::setCell(table_, row, ColPrice, Format::money(context_.checkout().currentPrice(*item)));
+        table_->setCellWidget(row, static_cast<int>(Column::ColCheck), check);
+        ui::setCell(table_, row, static_cast<int>(Column::ColService), Format::itemTitle(*item), item->getId());
+        ui::setCell(table_, row, static_cast<int>(Column::ColDetails), Format::itemDetails(context_.studio(), *item));
+        ui::setCell(table_, row, static_cast<int>(Column::ColPrice), Format::money(context_.checkout().currentPrice(*item)));
         auto* remove = ui::iconButton(QString(), QStringLiteral("trash"), "ghost", themeManager_, table_);
         remove->setToolTip(Format::ru("Убрать из корзины"));
         const int id = item->getId();
         connect(remove, &QPushButton::clicked, this, [this, id]() { onRemove(id); });
-        table_->setCellWidget(row, ColDelete, remove);
+        table_->setCellWidget(row, static_cast<int>(Column::ColDelete), remove);
         ++row;
     }
     table_->resizeRowsToContents();
@@ -80,7 +82,7 @@ void PurchasesPage::refresh() {
 std::vector<int> PurchasesPage::selectedIds() const {
     std::vector<int> ids;
     for (int r = 0; r < table_->rowCount(); ++r) {
-        const auto* check = qobject_cast<QCheckBox*>(table_->cellWidget(r, ColCheck));
+        const auto* check = qobject_cast<QCheckBox*>(table_->cellWidget(r, static_cast<int>(Column::ColCheck)));
         if (check != nullptr && check->isChecked()) ids.push_back(check->property("itemId").toInt());
     }
     return ids;

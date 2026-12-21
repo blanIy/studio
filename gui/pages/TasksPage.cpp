@@ -1,5 +1,6 @@
 ﻿#include "TasksPage.h"
 
+#include <memory>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QTableWidget>
@@ -16,13 +17,14 @@ TasksPage::TasksPage(AppContext& context, ThemeManager& themeManager, QWidget* p
     root->setContentsMargins(24, 20, 24, 20);
     root->setSpacing(12);
     root->addWidget(new PageHeader(Format::ru("Мои задания"), Format::ru("Заказы без времени в студии: сведение, мастеринг, тексты, биты, дистрибуция"), nullptr, this));
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     auto* start = ui::iconButton(Format::ru("Взять в работу"), QStringLiteral("play"), "secondary", themeManager_, this);
     auto* done = ui::iconButton(Format::ru("Завершить"), QStringLiteral("check"), "primary", themeManager_, this);
     bar->addWidget(start);
     bar->addWidget(done);
     bar->addStretch(1);
-    root->addLayout(bar);
+    root->addLayout(barOwner.release());
     table_ = ui::table({ Format::ru("Заказ"), Format::ru("Клиент"), Format::ru("Услуга"), Format::ru("Параметры"), Format::ru("Срок"), Format::ru("Статус") }, this);
     root->addWidget(table_, 1);
     connect(start, &QPushButton::clicked, this, [this]() {

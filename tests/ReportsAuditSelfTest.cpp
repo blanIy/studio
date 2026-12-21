@@ -82,7 +82,7 @@ struct Env {
     void asVolkov() { as("volkov_eng", "Sound#Pass2026"); }
     void asKim() { as("kim_eng", "Studio#Pass2026"); }
 
-    OrderFile audioFile(const std::string& name) {
+    OrderFile audioFile(const std::string& name) const {
         std::ofstream out(kTmp + "/" + name, std::ios::binary);
         out << "xxxx";
         OrderFile f;
@@ -163,17 +163,7 @@ struct Env {
     }
 };
 
-void testRevenueAndPayroll() {
-    Env e;
-    e.buildScenario();
-    const DateTime from = at(10, 0);
-    const DateTime to = at(31, 0);
-    const DateTime asOf = at(20, 0);
-    // сессии подобраны по умениям
-    assert(e.st.sessions().get(e.st.orderItems().get(e.items[1]).data().sessionId)->engineerId() == 1);
-    assert(e.st.sessions().get(e.st.orderItems().get(e.items[2]).data().sessionId)->engineerId() == 2);
-    assert(e.st.sessions().get(e.st.orderItems().get(e.items[6]).data().sessionId)->engineerId() == 1);
-
+void checkReportPermissions(Env& e, const DateTime& from, const DateTime& to, const DateTime& asOf) {
     // ---- права
     e.asClient();
     expectThrows<PermissionDeniedException>([&e, &from, &to] { e.reports.revenue(from, to); });
@@ -186,6 +176,10 @@ void testRevenueAndPayroll() {
     expectThrows<PermissionDeniedException>([&e, &from, &to, &asOf] { e.reports.payroll(1, from, to, asOf); });
     expectThrows<PermissionDeniedException>([&e, &from, &to, &asOf] { e.reports.studioResult(from, to, asOf); });
 
+
+}
+
+void checkRevenue(Env& e, const DateTime& from, const DateTime& to) {
     // ---- выручка
     e.asAdmin();
     const RevenueReport rev = e.reports.revenue(from, to);
@@ -214,6 +208,10 @@ void testRevenueAndPayroll() {
     expectThrows<ValidationException>([&e] { e.reports.revenue(at(10, 0), at(9, 0)); });
     expectThrows<ValidationException>([&e] { e.reports.revenue(DateTime(2026, 1, 1, 0, 0), DateTime(2027, 12, 31, 0, 0)); });
 
+
+}
+
+void checkPayroll(Env& e, const DateTime& from, const DateTime& to, const DateTime& asOf) {
     // ---- оплата труда: Волков (25/ч, 40%) и Ким (35/ч, 40%)
     const PayrollReport volkov = e.reports.payroll(1, from, to, asOf);
     assert(near(volkov.hours, 4.0) && near(volkov.hourlyTotal, 100.0) && near(volkov.perTrackTotal, 100.0) && near(volkov.total, 200.0));
@@ -249,6 +247,22 @@ void testRevenueAndPayroll() {
     const PayrollReport mine = e.reports.myPayroll(from, to, asOf);
     assert(mine.engineerId == 2 && near(mine.total, 100.0));
     assert(near(e.reports.payroll(2, from, to, asOf).total, 100.0));
+}
+
+void testRevenueAndPayroll() {
+    Env e;
+    e.buildScenario();
+    const DateTime from = at(10, 0);
+    const DateTime to = at(31, 0);
+    const DateTime asOf = at(20, 0);
+    // сессии подобраны по умениям
+    assert(e.st.sessions().get(e.st.orderItems().get(e.items[1]).data().sessionId)->engineerId() == 1);
+    assert(e.st.sessions().get(e.st.orderItems().get(e.items[2]).data().sessionId)->engineerId() == 2);
+    assert(e.st.sessions().get(e.st.orderItems().get(e.items[6]).data().sessionId)->engineerId() == 1);
+
+    checkReportPermissions(e, from, to, asOf);
+    checkRevenue(e, from, to);
+    checkPayroll(e, from, to, asOf);
 }
 
 void testEfficiency() {

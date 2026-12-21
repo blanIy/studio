@@ -571,29 +571,23 @@ void Studio::checkAvailability(const Session& s) const {
 bool Studio::isSlotBusy(int roomId, int engineerId, int clientId, const DateTime& start, double hours) const {
     const long long sMin = start.toMinutes();
     const long long eMin = sMin + std::llround(hours * 60.0);
-    for (const auto& other : sessions_) {
-        if (other->status() != SessionStatus::CONFIRMED) continue;
+    return std::ranges::any_of(sessions_, [roomId, engineerId, clientId, sMin, eMin](const auto& other) {
+        if (other->status() != SessionStatus::CONFIRMED) return false;
         if (const bool sameResource =
             other->roomId() == roomId ||
             (engineerId != 0 && other->engineerId() == engineerId) ||
             other->clientId() == clientId;
-            !sameResource) continue;
-        if (other->start().toMinutes() < eMin && sMin < other->end().toMinutes()) {
-            return true;
-        }
-    }
-    return false;
+            !sameResource) return false;
+        return other->start().toMinutes() < eMin && sMin < other->end().toMinutes();
+    });
 }
 
 bool Studio::roomHasBrokenCriticalEquipment(int roomId) const {
     const StudioRoom& room = rooms_.get(roomId);
-    for (int eqId : room.equipmentIds()) {
+    return std::ranges::any_of(room.equipmentIds(), [this](int eqId) {
         const Equipment& eq = equipment_.get(eqId);
-        if (!eq.isWorking() && eq.isCritical()) {
-            return true;
-        }
-    }
-    return false;
+        return !eq.isWorking() && eq.isCritical();
+    });
 }
 
 std::string engineerBlockLabel(EngineerBlock b) {
@@ -792,12 +786,11 @@ void Studio::payInvoice(int invoiceId, const DateTime& when) {
 
 bool Studio::isRoomOrClientBusy(int roomId, int clientId, long long startMin, long long endMin,
                                 int ignoreSessionId) const {
-    for (const auto& s : sessions_) {
-        if (s->getId() == ignoreSessionId || s->status() != SessionStatus::CONFIRMED) continue;
-        if (!(s->start().toMinutes() < endMin && startMin < s->end().toMinutes())) continue;
-        if (s->roomId() == roomId || (clientId != 0 && s->clientId() == clientId)) return true;
-    }
-    return false;
+    return std::ranges::any_of(sessions_, [roomId, clientId, startMin, endMin, ignoreSessionId](const auto& s) {
+        if (s->getId() == ignoreSessionId || s->status() != SessionStatus::CONFIRMED) return false;
+        if (!(s->start().toMinutes() < endMin && startMin < s->end().toMinutes())) return false;
+        return s->roomId() == roomId || (clientId != 0 && s->clientId() == clientId);
+    });
 }
 
 std::vector<DateTime> Studio::freeSlots(int roomId, int engineerId, const DateTime& day, double hours,

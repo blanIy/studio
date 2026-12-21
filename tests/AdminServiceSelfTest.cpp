@@ -1,4 +1,6 @@
-﻿#undef NDEBUG  // проверки должны работать и в Release
+﻿#ifdef NDEBUG
+#undef NDEBUG  // проверки должны работать и в Release
+#endif
 #include <cassert>
 #include <iostream>
 

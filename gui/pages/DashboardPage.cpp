@@ -1,5 +1,7 @@
 ﻿#include "DashboardPage.h"
 
+#include <cstdio>
+#include <memory>
 #include <algorithm>
 
 #include <QColor>
@@ -72,9 +74,10 @@ DashboardPage::DashboardPage(AppContext& context, ThemeManager& themeManager, QW
 
     mainLayout->addWidget(heroBanner_);
 
-    cardsLayout_ = new QGridLayout();
+    auto cardsLayoutOwner = std::make_unique<QGridLayout>();
+    cardsLayout_ = cardsLayoutOwner.get();
     cardsLayout_->setSpacing(12);
-    mainLayout->addLayout(cardsLayout_);
+    mainLayout->addLayout(cardsLayoutOwner.release());
 
     tableTitleLabel_ = new QLabel(QString::fromUtf8("Ближайшие сессии"), container);
     tableTitleLabel_->setProperty("role", QStringLiteral("h2"));
@@ -124,8 +127,8 @@ void DashboardPage::resizeEvent(QResizeEvent* event) {
 }
 
 void DashboardPage::clearCards() {
-    while (QLayoutItem* item = cardsLayout_->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{cardsLayout_->takeAt(0)}) {
+
     }
     for (MetricCard* card : metricCards_) {
         card->hide();
@@ -138,8 +141,8 @@ void DashboardPage::relayoutCards() {
     if (metricCards_.empty()) {
         return;
     }
-    while (QLayoutItem* item = cardsLayout_->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{cardsLayout_->takeAt(0)}) {
+
     }
     const int cols = (width() >= 900) ? 3 : 2;
     for (std::size_t i = 0; i < metricCards_.size(); ++i) {
@@ -161,7 +164,7 @@ QColor DashboardPage::statusColorFor(const QString& statusKey) const {
     return themeManager_.color(QStringLiteral("info"));
 }
 
-void DashboardPage::refreshTableTheme() {
+void DashboardPage::refreshTableTheme() const {
     if (!sessionsTable_ || !sessionsTable_->isVisible()) {
         return;
     }
@@ -193,7 +196,8 @@ void DashboardPage::populateSessionsTable(const std::vector<const Session*>& sho
         const QString code = QString::fromStdString(toString(s->status()));
         const QString statusText = QString::fromUtf8("● %1").arg(QString::fromUtf8(statusLabel(s->status()).c_str()));
 
-        auto* statusItem = new QTableWidgetItem(statusText);
+        auto statusItemOwner = std::make_unique<QTableWidgetItem>(statusText);
+        auto* statusItem = statusItemOwner.get();
         statusItem->setData(Qt::UserRole, code);
         statusItem->setForeground(QBrush(statusColorFor(code)));
 
@@ -203,7 +207,7 @@ void DashboardPage::populateSessionsTable(const std::vector<const Session*>& sho
         sessionsTable_->setItem(row, 3, new QTableWidgetItem(QString::number(s->durationHours(), 'f', 1)));
         sessionsTable_->setItem(row, 4, new QTableWidgetItem(clientName));
         sessionsTable_->setItem(row, 5, new QTableWidgetItem(engName));
-        sessionsTable_->setItem(row, 6, statusItem);
+        sessionsTable_->setItem(row, 6, statusItemOwner.release());
     }
 }
 
@@ -242,6 +246,7 @@ void DashboardPage::refresh() {
         unread = context_.notifications().unreadCount();
     }
     catch (const StudioException&) {
+        std::fputs("gui/pages/DashboardPage.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
     }
     const QString unreadToken = unread > 0 ? warning : accent;
 
@@ -258,6 +263,7 @@ void DashboardPage::refresh() {
             monthRevenue = context_.reports().revenue(from, nowDt).net;
         }
         catch (const StudioException&) {
+            std::fputs("gui/pages/DashboardPage.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
         }
         const std::size_t queue = context_.orders().queue().size();
         const std::size_t offers = context_.failures().openOffers().size();

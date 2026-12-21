@@ -1,5 +1,6 @@
 ﻿#include "BookingFormDialog.h"
 
+#include <memory>
 #include <QComboBox>
 #include <QDateTimeEdit>
 #include <QDoubleSpinBox>
@@ -81,10 +82,11 @@ BookingFormDialog::BookingFormDialog(AppContext& context, ThemeManager& themeMan
     cardLayout->setSpacing(12);
     contentLayout->addWidget(formCard);
 
-    auto* formLayout = new QFormLayout();
+    auto formLayoutOwner = std::make_unique<QFormLayout>();
+    auto* formLayout = formLayoutOwner.get();
     formLayout->setSpacing(10);
     formLayout->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    cardLayout->addLayout(formLayout);
+    cardLayout->addLayout(formLayoutOwner.release());
 
     clientRowLabel_ = new QLabel(QString::fromUtf8("Клиент:"), formCard);
     clientCombo_ = new QComboBox(formCard);
@@ -172,7 +174,8 @@ BookingFormDialog::BookingFormDialog(AppContext& context, ThemeManager& themeMan
 
     contentLayout->addStretch(1);
 
-    auto* btnRow = new QHBoxLayout();
+    auto btnRowOwner = std::make_unique<QHBoxLayout>();
+    auto* btnRow = btnRowOwner.get();
     btnRow->setSpacing(10);
     btnRow->addStretch(1);
 
@@ -185,7 +188,7 @@ BookingFormDialog::BookingFormDialog(AppContext& context, ThemeManager& themeMan
     submitBtn_->setDefault(true);
     btnRow->addWidget(submitBtn_);
 
-    rootLayout->addLayout(btnRow);
+    rootLayout->addLayout(btnRowOwner.release());
 
     populateClients();
     populatePreferences();

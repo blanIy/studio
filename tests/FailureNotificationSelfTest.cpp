@@ -1,4 +1,5 @@
-﻿#include <format>
+﻿#include <algorithm>
+#include <format>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -91,20 +92,23 @@ struct Env {
             const Equipment& eq = st.equipment().get(eqId);
             if (!eq.isWorking()) continue;
             if (eq.isCritical() && critical == 0) {
-                for (const auto& cand : st.equipment())
-                    if (cand.getType() == eq.getType() && cand.getId() != eqId && st.roomOfEquipment(cand.getId()) == 0)
-                        critical = eqId;
+                if (hasSpare(eq)) critical = eqId;
             }
             if (!eq.isCritical() && eq.getRentalFee() > 0.0 && rentable == 0) {
-                for (const auto& cand : st.equipment())
-                    if (cand.getType() == eq.getType() && cand.getId() != eqId && st.roomOfEquipment(cand.getId()) == 0)
-                        rentable = eqId;
+                if (hasSpare(eq)) rentable = eqId;
             }
         }
         assert(critical != 0 && rentable != 0);
         for (const auto& e : st.equipment())
             if (st.roomOfEquipment(e.getId()) == 0) spares.push_back(e.getId());
         assert(spares.size() == 4);
+    }
+
+    bool hasSpare(const Equipment& eq) const {
+        return std::ranges::any_of(st.equipment(), [this, &eq](const Equipment& candidate) {
+            return candidate.getType() == eq.getType() && candidate.getId() != eq.getId() &&
+                   st.roomOfEquipment(candidate.getId()) == 0;
+        });
     }
 
     void as(const std::string& login, const std::string& pw) {

@@ -1,5 +1,6 @@
 ﻿#include "AppContext.h"
 
+#include <cstdio>
 #include <chrono>
 #include <ctime>
 #include <iomanip>
@@ -36,6 +37,7 @@ AppContext::AppContext(const std::filesystem::path& baseDir)
             Storage::appendLog(logPathStr, msg);
         }
         catch (const FileException&) {
+            std::fputs("gui/AppContext.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
         }
         });
 }
@@ -160,6 +162,7 @@ void AppContext::onLoggedIn() {
         failures_.processExpiredOffers(current);
     }
     catch (const StudioException&) {
+        std::fputs("gui/AppContext.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
         // напоминания не должны мешать входу
     }
     saveQuietly();

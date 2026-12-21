@@ -1,5 +1,6 @@
 ﻿#include "FormDialog.h"
 
+#include <memory>
 #include <exception>
 
 #include <QCheckBox>
@@ -22,11 +23,12 @@ FormDialog::FormDialog(const QString& title, QWidget* parent) : QDialog(parent) 
     setMinimumWidth(460);
     auto* root = new QVBoxLayout(this);
     root->setSpacing(12);
-    form_ = new QFormLayout();
+    auto formOwner = std::make_unique<QFormLayout>();
+    form_ = formOwner.get();
     form_->setRowWrapPolicy(QFormLayout::WrapLongRows);
     form_->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form_->setVerticalSpacing(10);
-    root->addLayout(form_);
+    root->addLayout(formOwner.release());
     error_ = ui::label(QString(), nullptr, this);
     error_->setProperty("state", QStringLiteral("danger"));
     error_->hide();

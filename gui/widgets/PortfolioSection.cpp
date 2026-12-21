@@ -1,5 +1,6 @@
 #include "PortfolioSection.h"
 
+#include <memory>
 #include <QFrame>
 #include <QGridLayout>
 #include <QLabel>
@@ -30,9 +31,10 @@ PortfolioSection::PortfolioSection(QWidget* parent) : QWidget(parent) {
     note->setWordWrap(true);
     root->addWidget(note);
 
-    grid_ = new QGridLayout();
+    auto gridOwner = std::make_unique<QGridLayout>();
+    grid_ = gridOwner.get();
     grid_->setSpacing(12);
-    root->addLayout(grid_);
+    root->addLayout(gridOwner.release());
 
     for (const portfolio::Artist& a : portfolio::kArtists) {
         auto* card = new QFrame(this);
@@ -62,7 +64,7 @@ void PortfolioSection::resizeEvent(QResizeEvent* event) {
 }
 
 void PortfolioSection::relayout() {
-    while (QLayoutItem* item = grid_->takeAt(0)) delete item;
+    while (std::unique_ptr<QLayoutItem> item{grid_->takeAt(0)}){ /* The detached layout item is released at the end of the iteration. */ }
     int cols = 1;
     if (width() >= 900) cols = 3;
     else if (width() >= 560) cols = 2;

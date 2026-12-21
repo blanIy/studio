@@ -1,5 +1,6 @@
 ﻿#include "EquipmentPage.h"
 
+#include <memory>
 #include <functional>
 
 #include <QCheckBox>
@@ -45,7 +46,8 @@ EquipmentPage::EquipmentPage(AppContext& context, ThemeManager& themeManager, bo
 QWidget* EquipmentPage::buildEquipmentTab() {
     auto* page = new QWidget(this);
     auto* l = new QVBoxLayout(page);
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     const auto addBtn = [&](const QString& text, const QString& icon, const char* variant, auto slot) {
         auto* b = ui::iconButton(text, icon, variant, themeManager_, page);
         connect(b, &QPushButton::clicked, this, slot);
@@ -60,7 +62,7 @@ QWidget* EquipmentPage::buildEquipmentTab() {
         addBtn(Format::ru("Удалить"), QStringLiteral("trash"), "danger", [this]() { removeEquipment(); });
     }
     bar->addStretch(1);
-    l->addLayout(bar);
+    l->addLayout(barOwner.release());
     equipment_ = ui::table({ Format::ru("Модель"), Format::ru("Тип"), Format::ru("Аренда"), Format::ru("Критичное"), Format::ru("Состояние"), Format::ru("Где") }, page);
     l->addWidget(equipment_, 1);
     return page;
@@ -69,7 +71,8 @@ QWidget* EquipmentPage::buildEquipmentTab() {
 QWidget* EquipmentPage::buildRoomsTab() {
     auto* page = new QWidget(this);
     auto* l = new QVBoxLayout(page);
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     auto* add = ui::iconButton(Format::ru("Добавить зал"), QStringLiteral("plus"), "primary", themeManager_, page);
     auto* rates = ui::iconButton(Format::ru("Изменить цены"), QStringLiteral("edit"), "secondary", themeManager_, page);
     auto* del = ui::iconButton(Format::ru("Удалить"), QStringLiteral("trash"), "danger", themeManager_, page);
@@ -80,13 +83,13 @@ QWidget* EquipmentPage::buildRoomsTab() {
     bar->addWidget(rates);
     bar->addWidget(del);
     bar->addStretch(1);
-    l->addLayout(bar);
+    l->addLayout(barOwner.release());
     rooms_ = ui::table({ Format::ru("Зал"), Format::ru("Запись, в час"), Format::ru("Аренда, в час"), Format::ru("Оборудование") }, page);
     l->addWidget(rooms_, 1);
     return page;
 }
 
-int EquipmentPage::selectedId(QTableWidget* table) const {
+int EquipmentPage::selectedId(const QTableWidget* table) const {
     const auto items = table->selectedItems();
     return items.isEmpty() ? 0 : table->item(items.first()->row(), 0)->data(Qt::UserRole).toInt();
 }
@@ -127,7 +130,9 @@ void EquipmentPage::reportBroken() {
     const int id = selectedId(equipment_);
     if (id == 0) return ui::info(this, Format::ru("Оборудование"), Format::ru("Выберите единицу оборудования в таблице."));
     if (const Equipment& eq = context_.studio().equipment().get(id);
-        !ui::confirm(this, Format::ru("Поломка"), Format::ru("Сообщить, что «%1» вышло из строя?").arg(Format::qs(eq.getModel())))) return;
+        !ui::confirm(this, Format::ru("Поломка"), Format::ru("Сообщить, что «%1» вышло из строя?").arg(Format::qs(eq.getModel())))) {
+        return;
+    }
     FailureReport report;
     if (!ui::guarded(this, [this, &report, &id]() { report = context_.failures().reportBroken(id, context_.now()); })) return;
     emit dataChanged();

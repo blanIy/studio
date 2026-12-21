@@ -23,7 +23,6 @@ public:
     std::string toString() const;      
     std::string dateString() const;   
 
-    bool operator==(const DateTime&) const = default;
     auto operator<=>(const DateTime&) const = default;
 
 private:

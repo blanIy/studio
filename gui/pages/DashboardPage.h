@@ -34,7 +34,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private slots:
-    void refreshTableTheme();
+    void refreshTableTheme() const;
 
 private:
     void clearCards();

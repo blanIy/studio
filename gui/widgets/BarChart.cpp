@@ -47,7 +47,7 @@ void BarChart::paintEvent(QPaintEvent*) {
         return;
     }
     double maxValue = 0.0;
-    for (const auto& d : data_) maxValue = std::max(maxValue, d.second);
+    for (const auto& [label, value] : data_) maxValue = std::max(maxValue, value);
     p.setPen(text);
     p.drawText(QRect(area.left(), 0, area.width(), kMargin + 4), Qt::AlignLeft | Qt::AlignTop,
                Format::ru("Максимум: %1").arg(Format::money(maxValue)));

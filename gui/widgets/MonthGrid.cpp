@@ -1,5 +1,6 @@
 ﻿#include "MonthGrid.h"
 
+#include <memory>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -25,7 +26,8 @@ MonthGrid::MonthGrid(const QDate& today, QWidget* parent)
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(8);
 
-    auto* head = new QHBoxLayout();
+    auto headOwner = std::make_unique<QHBoxLayout>();
+    auto* head = headOwner.get();
     titleLabel_ = ui::label(QString(), "h2", this);
     head->addWidget(titleLabel_, 1);
     prevBtn_ = ui::button(QString::fromUtf8("˄"), "ghost", this);
@@ -40,11 +42,12 @@ MonthGrid::MonthGrid(const QDate& today, QWidget* parent)
     nextBtn_->setToolTip(Format::ru("Следующий месяц"));
     head->addWidget(prevBtn_);
     head->addWidget(nextBtn_);
-    root->addLayout(head);
+    root->addLayout(headOwner.release());
 
-    grid_ = new QGridLayout();
+    auto gridOwner = std::make_unique<QGridLayout>();
+    grid_ = gridOwner.get();
     grid_->setSpacing(6);
-    root->addLayout(grid_);
+    root->addLayout(gridOwner.release());
 
     const QLocale ru(QLocale::Russian);
     for (int c = 0; c < kDaysInWeek; ++c) {

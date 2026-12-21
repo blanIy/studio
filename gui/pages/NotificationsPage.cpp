@@ -1,5 +1,6 @@
 ﻿#include "NotificationsPage.h"
 
+#include <memory>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -25,7 +26,7 @@ NotificationsPage::NotificationsPage(AppContext& context, QWidget* parent) : Pag
         if (ui::guarded(this, [this]() { context_.notifications().markAllRead(); })) emit dataChanged();
     });
 
-    auto* content = new QWidget();
+    auto* content = new QWidget(this);
     list_ = new QVBoxLayout(content);
     list_->setContentsMargins(0, 0, 8, 0);
     list_->setSpacing(10);
@@ -50,35 +51,16 @@ void NotificationsPage::refresh() {
         auto* l = new QVBoxLayout(card);
         l->setContentsMargins(16, 12, 16, 12);
         l->setSpacing(6);
-        auto* head = new QHBoxLayout();
+        auto headOwner = std::make_unique<QHBoxLayout>();
+        auto* head = headOwner.get();
         head->addWidget(ui::label(Format::qs(d.title), "h2", card), 1);
         head->addWidget(ui::label(Format::dateTime(d.createdAt), "caption", card));
-        l->addLayout(head);
+        l->addLayout(headOwner.release());
         l->addWidget(ui::label(Format::qs(d.text), nullptr, card));
 
-        auto* actions = new QHBoxLayout();
-        if (d.offerId != 0) {
-            for (const RescheduleOffer* o : offers) {
-                if (o->getId() != d.offerId || !o->isOpen()) continue;
-                int index = 0;
-                for (const OfferOption& opt : o->data().options) {
-                    auto* b = ui::button(Format::ru("%1, %2").arg(Format::dateTime(opt.start), Format::roomName(context_.studio(), opt.roomId)), "primary", card);
-                    const int offerId = o->getId();
-                    const int idx = index++;
-                    connect(b, &QPushButton::clicked, this, [this, offerId, idx]() {
-                        if (ui::guarded(this, [this, &offerId, &idx]() { context_.failures().acceptOffer(offerId, idx, context_.now()); })) emit dataChanged();
-                    });
-                    actions->addWidget(b);
-                }
-                auto* refund = ui::button(Format::ru("Вернуть деньги"), "danger", card);
-                const int offerId = o->getId();
-                connect(refund, &QPushButton::clicked, this, [this, offerId]() {
-                    if (!ui::confirm(this, Format::ru("Возврат"), Format::ru("Сеанс будет отменён, деньги вернутся на карту. Продолжить?"))) return;
-                    if (ui::guarded(this, [this, &offerId]() { context_.failures().declineOffer(offerId, context_.now()); })) emit dataChanged();
-                });
-                actions->addWidget(refund);
-            }
-        }
+        auto actionsOwner = std::make_unique<QHBoxLayout>();
+        auto* actions = actionsOwner.get();
+        addMatchingOffers(actions, card, d.offerId, offers);
         actions->addStretch(1);
         if (!d.read) {
             auto* mark = ui::button(Format::ru("Прочитано"), "ghost", card);
@@ -88,8 +70,38 @@ void NotificationsPage::refresh() {
             });
             actions->addWidget(mark);
         }
-        l->addLayout(actions);
+        l->addLayout(actionsOwner.release());
         list_->addWidget(card);
     }
     list_->addStretch(1);
 }
+
+void NotificationsPage::addMatchingOffers(QHBoxLayout* actions, QWidget* card, int offerId,
+                                          const std::vector<const RescheduleOffer*>& offers) {
+    if (offerId == 0) return;
+    for (const RescheduleOffer* offer : offers) {
+        if (offer->getId() != offerId || !offer->isOpen()) continue;
+        addOfferActions(actions, card, *offer);
+    }
+}
+
+void NotificationsPage::addOfferActions(QHBoxLayout* actions, QWidget* card, const RescheduleOffer& offer) {
+    int index = 0;
+    for (const OfferOption& opt : offer.data().options) {
+        auto* b = ui::button(Format::ru("%1, %2").arg(Format::dateTime(opt.start), Format::roomName(context_.studio(), opt.roomId)), "primary", card);
+        const int offerId = offer.getId();
+        const int idx = index++;
+        connect(b, &QPushButton::clicked, this, [this, offerId, idx]() {
+            if (ui::guarded(this, [this, &offerId, &idx]() { context_.failures().acceptOffer(offerId, idx, context_.now()); })) emit dataChanged();
+        });
+        actions->addWidget(b);
+    }
+    auto* refund = ui::button(Format::ru("Вернуть деньги"), "danger", card);
+    const int offerId = offer.getId();
+    connect(refund, &QPushButton::clicked, this, [this, offerId]() {
+        if (!ui::confirm(this, Format::ru("Возврат"), Format::ru("Сеанс будет отменён, деньги вернутся на карту. Продолжить?"))) return;
+        if (ui::guarded(this, [this, &offerId]() { context_.failures().declineOffer(offerId, context_.now()); })) emit dataChanged();
+    });
+    actions->addWidget(refund);
+}
+

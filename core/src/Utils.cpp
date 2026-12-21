@@ -1,5 +1,7 @@
 ﻿#include "Utils.h"
 
+#include <cstdio>
+#include <stdexcept>
 #include <cctype>
 #include <iomanip>
 #include <iostream>
@@ -54,10 +56,11 @@ std::string escape(const std::string& s) {
 std::vector<std::string> splitRecord(const std::string& line) {
     std::vector<std::string> fields;
     std::string cur;
-    for (std::size_t i = 0; i < line.size(); ++i) {
-        const char c = line[i];
-        if (c == '\\' && i + 1 < line.size()) {
-            const char n = line[++i];
+    std::size_t i = 0;
+    while (i < line.size()) {
+        const char c = line[i++];
+        if (c == '\\' && i < line.size()) {
+            const char n = line[i++];
             if (n == 'p') cur += '|';
             else if (n == 'n') cur += '\n';
             else cur += n;
@@ -88,7 +91,10 @@ int parseInt(const std::string& s, const std::string& field) {
         std::size_t pos = 0;
         const int v = std::stoi(t, &pos);
         if (pos == t.size()) return v;
-    } catch (const std::exception&) {
+    } catch (const std::invalid_argument&) {
+        throw ValidationException("поле «" + field + "» должно быть целым числом");
+    } catch (const std::out_of_range&) {
+        throw ValidationException("поле «" + field + "» должно быть целым числом");
     }
     throw ValidationException("поле «" + field + "» должно быть целым числом");
 }
@@ -101,7 +107,10 @@ double parseDouble(const std::string& s, const std::string& field) {
         std::size_t pos = 0;
         const double v = std::stod(t, &pos);
         if (pos == t.size()) return v;
-    } catch (const std::exception&) {
+    } catch (const std::invalid_argument&) {
+        throw ValidationException("поле «" + field + "» должно быть числом");
+    } catch (const std::out_of_range&) {
+        throw ValidationException("поле «" + field + "» должно быть числом");
     }
     throw ValidationException("поле «" + field + "» должно быть числом");
 }

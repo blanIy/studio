@@ -119,7 +119,7 @@ void ImagePanel::drawFallbackArtwork(QPainter& painter, const QRectF& bounds) co
 }
 
 void ImagePanel::paintEvent(QPaintEvent* event) {
-    Q_UNUSED(event);
+    Q_UNUSED(event)
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);

@@ -15,7 +15,7 @@ public:
 private:
     QWidget* buildEquipmentTab();
     QWidget* buildRoomsTab();
-    int selectedId(QTableWidget* table) const;
+    int selectedId(const QTableWidget* table) const;
     void reportBroken();
     void addEquipment();
     void install();

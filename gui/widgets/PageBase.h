@@ -7,7 +7,7 @@ class PageBase : public QWidget {
     Q_OBJECT
 public:
     explicit PageBase(QWidget* parent = nullptr) : QWidget(parent) {}
-    virtual void refresh() {}
+    virtual void refresh() { /* Pages without dynamic content have nothing to reload. */ }
 
 signals:
     void dataChanged();                          // состояние ядра изменилось: сохранить и обновить остальные страницы

@@ -1,5 +1,6 @@
 ﻿#include "CatalogPage.h"
 
+#include <memory>
 #include <algorithm>
 
 #include <QGridLayout>
@@ -34,7 +35,7 @@ CatalogPage::CatalogPage(AppContext& context, ThemeManager& themeManager, QWidge
     root->addWidget(new PageHeader(Format::ru("Каталог услуг"),
                                    Format::ru("Выберите услугу, укажите параметры и добавьте её в «Мои покупки»"), nullptr, this));
 
-    container_ = new QWidget();
+    container_ = new QWidget(this);
     grid_ = new QGridLayout(container_);
     grid_->setContentsMargins(0, 0, 8, 0);
     grid_->setSpacing(16);
@@ -107,7 +108,9 @@ void CatalogPage::reflow() {
     const int cols = width() >= kTwoColumnsFrom ? 2 : 1;
     if (cols == columns_ && grid_->count() == static_cast<int>(cards_.size())) return;
     columns_ = cols;
-    while (grid_->count() > 0) delete grid_->takeAt(0);
+    while (std::unique_ptr<QLayoutItem> item{grid_->takeAt(0)}) {
+        // Detached items are destroyed; their widgets are retained for reflow.
+    }
     for (int i = 0; i < static_cast<int>(cards_.size()); ++i) grid_->addWidget(cards_[static_cast<std::size_t>(i)], i / cols, i % cols, Qt::AlignTop);
     for (int c = 0; c < cols; ++c) grid_->setColumnStretch(c, 1);
 }

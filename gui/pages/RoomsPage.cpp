@@ -1,5 +1,6 @@
 ﻿#include "RoomsPage.h"
 
+#include <memory>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHeaderView>
@@ -58,9 +59,10 @@ RoomsPage::RoomsPage(AppContext& context,
     contentLayout->setSpacing(16);
     mainLayout->addWidget(contentContainer_);
 
-    roomsGrid_ = new QGridLayout();
+    auto roomsGridOwner = std::make_unique<QGridLayout>();
+    roomsGrid_ = roomsGridOwner.get();
     roomsGrid_->setSpacing(12);
-    contentLayout->addLayout(roomsGrid_);
+    contentLayout->addLayout(roomsGridOwner.release());
 
     rentalTitle_ = new QLabel(QString::fromUtf8("Оборудование для аренды"), contentContainer_);
     rentalTitle_->setProperty("role", QStringLiteral("h2"));
@@ -103,8 +105,8 @@ void RoomsPage::resizeEvent(QResizeEvent* event) {
 }
 
 void RoomsPage::clearRoomCards() {
-    while (QLayoutItem* item = roomsGrid_->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{roomsGrid_->takeAt(0)}) {
+
     }
     for (QWidget* card : roomCards_) {
         card->hide();
@@ -117,8 +119,8 @@ void RoomsPage::relayoutRoomCards() {
     if (roomCards_.empty()) {
         return;
     }
-    while (QLayoutItem* item = roomsGrid_->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{roomsGrid_->takeAt(0)}) {
+
     }
 
     int cols = 1;

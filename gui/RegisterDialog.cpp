@@ -1,5 +1,6 @@
 ﻿#include "RegisterDialog.h"
 
+#include <memory>
 #include <QFormLayout>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -80,10 +81,11 @@ RegisterDialog::RegisterDialog(AppContext& context,
     subLabel->setWordWrap(true);
     cardLayout->addWidget(subLabel);
 
-    auto* formLayout = new QFormLayout();
+    auto formLayoutOwner = std::make_unique<QFormLayout>();
+    auto* formLayout = formLayoutOwner.get();
     formLayout->setSpacing(10);
     formLayout->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    cardLayout->addLayout(formLayout);
+    cardLayout->addLayout(formLayoutOwner.release());
 
     if (!bootstrapMode_) {
         nameEdit_ = new QLineEdit(card);
@@ -120,10 +122,11 @@ RegisterDialog::RegisterDialog(AppContext& context,
     confirmEdit_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     formLayout->addRow(QString::fromUtf8("Подтверждение:"), confirmEdit_);
 
-    rulesLayout_ = new QVBoxLayout();
+    auto rulesLayoutOwner = std::make_unique<QVBoxLayout>();
+    rulesLayout_ = rulesLayoutOwner.get();
     rulesLayout_->setContentsMargins(0, 0, 0, 0);
     rulesLayout_->setSpacing(4);
-    cardLayout->addLayout(rulesLayout_);
+    cardLayout->addLayout(rulesLayoutOwner.release());
 
     strengthLabel_ = new QLabel(card);
     strengthLabel_->setWordWrap(true);
@@ -135,7 +138,8 @@ RegisterDialog::RegisterDialog(AppContext& context,
     errorLabel_->hide();
     cardLayout->addWidget(errorLabel_);
 
-    auto* btnLayout = new QHBoxLayout();
+    auto btnLayoutOwner = std::make_unique<QHBoxLayout>();
+    auto* btnLayout = btnLayoutOwner.get();
     btnLayout->setSpacing(12);
     btnLayout->addStretch(1);
 
@@ -151,7 +155,7 @@ RegisterDialog::RegisterDialog(AppContext& context,
     submitBtn_->setProperty("variant", QStringLiteral("primary"));
     btnLayout->addWidget(submitBtn_);
 
-    cardLayout->addLayout(btnLayout);
+    cardLayout->addLayout(btnLayoutOwner.release());
 
     mainLayout->addStretch(1);
 

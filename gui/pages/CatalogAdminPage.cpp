@@ -1,5 +1,6 @@
 ﻿#include "CatalogAdminPage.h"
 
+#include <memory>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
@@ -21,7 +22,7 @@
 
 namespace {
 
-enum Kind { HourlyRecording, HourlyRental, PerTrack, FixedBrief, FixedRelease };
+enum class Kind { HourlyRecording, HourlyRental, PerTrack, FixedBrief, FixedRelease };
 
 QString modelText(const Service& s) {
     switch (s.model()) {
@@ -66,7 +67,8 @@ CatalogAdminPage::CatalogAdminPage(AppContext& context, ThemeManager& themeManag
     root->setContentsMargins(24, 20, 24, 20);
     root->setSpacing(12);
     root->addWidget(new PageHeader(Format::ru("Каталог услуг"), Format::ru("Услуги, тарифы и порядок в каталоге. Новые услуги добавляются без перекомпиляции"), nullptr, this));
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     const auto add = [&](const QString& text, const QString& icon, const char* variant, auto slot) {
         auto* b = ui::iconButton(text, icon, variant, themeManager_, this);
         connect(b, &QPushButton::clicked, this, slot);
@@ -78,7 +80,7 @@ CatalogAdminPage::CatalogAdminPage(AppContext& context, ThemeManager& themeManag
     add(Format::ru("Включить / выключить"), QStringLiteral("refresh"), "secondary", [this]() { toggleActive(); });
     add(Format::ru("Удалить"), QStringLiteral("trash"), "danger", [this]() { removeService(); });
     bar->addStretch(1);
-    root->addLayout(bar);
+    root->addLayout(barOwner.release());
     table_ = ui::table({ Format::ru("№"), Format::ru("Услуга"), Format::ru("Модель"), Format::ru("Тарифов"), Format::ru("Нужные умения"), Format::ru("Состояние") }, this);
     root->addWidget(table_, 1);
 }
@@ -108,11 +110,11 @@ int CatalogAdminPage::selectedId() const {
 
 void CatalogAdminPage::createService() {
     FormDialog dlg(Format::ru("Новая услуга"), this);
-    const auto* kind = dlg.addCombo(Format::ru("Модель расчёта"), { { Format::ru("Почасовая: запись (зал + продюсер)"), HourlyRecording },
-                                                               { Format::ru("Почасовая: аренда зала"), HourlyRental },
-                                                               { Format::ru("За трек (с онлайн-вариантом)"), PerTrack },
-                                                               { Format::ru("Фиксированная цена: бриф"), FixedBrief },
-                                                               { Format::ru("Фиксированная цена: релиз"), FixedRelease } });
+    const auto* kind = dlg.addCombo(Format::ru("Модель расчёта"), { { Format::ru("Почасовая: запись (зал + продюсер)"), static_cast<int>(Kind::HourlyRecording) },
+                                                               { Format::ru("Почасовая: аренда зала"), static_cast<int>(Kind::HourlyRental) },
+                                                               { Format::ru("За трек (с онлайн-вариантом)"), static_cast<int>(Kind::PerTrack) },
+                                                               { Format::ru("Фиксированная цена: бриф"), static_cast<int>(Kind::FixedBrief) },
+                                                               { Format::ru("Фиксированная цена: релиз"), static_cast<int>(Kind::FixedRelease) } });
     const auto* name = dlg.addText(Format::ru("Название"));
     const auto* shortText = dlg.addText(Format::ru("Кратко"));
     const auto* fullText = dlg.addMemo(Format::ru("Описание"));
@@ -130,10 +132,10 @@ void CatalogAdminPage::createService() {
         d.sortOrder = order->value();
         d.requiredSkills = skills.value();
         switch (kind->currentData().toInt()) {
-        case HourlyRecording: context_.catalog().createHourlyService(d, HourlyMode::RECORDING); break;
-        case HourlyRental: context_.catalog().createHourlyService(d, HourlyMode::RENTAL); break;
-        case PerTrack: context_.catalog().createPerTrackService(d); break;
-        case FixedBrief: context_.catalog().createFixedTariffService(d, WizardTemplate::BRIEF); break;
+        case static_cast<int>(Kind::HourlyRecording): context_.catalog().createHourlyService(d, HourlyMode::RECORDING); break;
+        case static_cast<int>(Kind::HourlyRental): context_.catalog().createHourlyService(d, HourlyMode::RENTAL); break;
+        case static_cast<int>(Kind::PerTrack): context_.catalog().createPerTrackService(d); break;
+        case static_cast<int>(Kind::FixedBrief): context_.catalog().createFixedTariffService(d, WizardTemplate::BRIEF); break;
         default: context_.catalog().createFixedTariffService(d, WizardTemplate::RELEASE); break;
         }
     });
@@ -189,7 +191,8 @@ void CatalogAdminPage::editTariffs() {
     dlg.setWindowTitle(Format::ru("Тарифы: %1").arg(Format::qs(context_.catalog().service(serviceId).getName())));
     dlg.setMinimumSize(640, 400);
     auto* l = new QVBoxLayout(&dlg);
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     auto* add = ui::iconButton(Format::ru("Добавить"), QStringLiteral("plus"), "primary", themeManager_, &dlg);
     auto* edit = ui::iconButton(Format::ru("Изменить"), QStringLiteral("edit"), "secondary", themeManager_, &dlg);
     auto* del = ui::iconButton(Format::ru("Удалить"), QStringLiteral("trash"), "danger", themeManager_, &dlg);
@@ -197,7 +200,7 @@ void CatalogAdminPage::editTariffs() {
     bar->addWidget(edit);
     bar->addWidget(del);
     bar->addStretch(1);
-    l->addLayout(bar);
+    l->addLayout(barOwner.release());
     auto* table = ui::table({ Format::ru("Тариф"), Format::ru("Цена"), Format::ru("Слот"), Format::ru("Зал"), Format::ru("Примечание") }, &dlg);
     l->addWidget(table, 1);
 
@@ -218,28 +221,8 @@ void CatalogAdminPage::editTariffs() {
         const auto items = table->selectedItems();
         return items.isEmpty() ? 0 : table->item(items.first()->row(), 0)->data(Qt::UserRole).toInt();
     };
-    const auto form = [&](int tariffId) {
-        Tariff t;
-        if (tariffId != 0) t = context_.catalog().service(serviceId).tariff(tariffId);
-        FormDialog f(tariffId == 0 ? Format::ru("Новый тариф") : Format::ru("Тариф"), &dlg);
-        const auto* name = f.addText(Format::ru("Название"), Format::qs(t.name));
-        const auto* price = f.addNumber(Format::ru("Цена"), 0.0, 100000.0, t.price, 2, QStringLiteral(" BYN"));
-        const auto* note = f.addText(Format::ru("Примечание"), Format::qs(t.note));
-        const auto* hours = f.addNumber(Format::ru("Слот в зале"), 0.0, 12.0, t.slotHours, 1, Format::ru(" ч (0 — без слота)"));
-        std::vector<std::pair<QString, QVariant>> rooms{ { Format::ru("Зал выбирает клиент"), 0 } };
-        for (const StudioRoom& r : context_.studio().rooms()) rooms.emplace_back(Format::qs(r.getName()), r.getId());
-        const auto* room = f.addCombo(Format::ru("Зал слота"), rooms, t.slotRoomId);
-        f.setApplier([this, &t, &name, &price, &note, &hours, &room, &tariffId, &serviceId]() {
-            Tariff out = t;
-            out.name = Format::std8(name->text());
-            out.price = price->value();
-            out.note = Format::std8(note->text());
-            out.slotHours = hours->value();
-            out.slotRoomId = room->currentData().toInt();
-            if (tariffId == 0) context_.catalog().addTariff(serviceId, out);
-            else context_.catalog().updateTariff(serviceId, out);
-        });
-        if (f.exec() == QDialog::Accepted) {
+    const auto form = [this, serviceId, &dlg, &reload](int tariffId) {
+        if (editTariff(serviceId, tariffId, &dlg)) {
             reload();
             emit dataChanged();
         }
@@ -259,4 +242,28 @@ void CatalogAdminPage::editTariffs() {
     l->addWidget(buttons);
     reload();
     dlg.exec();
+}
+
+bool CatalogAdminPage::editTariff(int serviceId, int tariffId, QWidget* parent) {
+    Tariff t;
+    if (tariffId != 0) t = context_.catalog().service(serviceId).tariff(tariffId);
+    FormDialog f(tariffId == 0 ? Format::ru("Новый тариф") : Format::ru("Тариф"), parent);
+    const auto* name = f.addText(Format::ru("Название"), Format::qs(t.name));
+    const auto* price = f.addNumber(Format::ru("Цена"), 0.0, 100000.0, t.price, 2, QStringLiteral(" BYN"));
+    const auto* note = f.addText(Format::ru("Примечание"), Format::qs(t.note));
+    const auto* hours = f.addNumber(Format::ru("Слот в зале"), 0.0, 12.0, t.slotHours, 1, Format::ru(" ч (0 — без слота)"));
+    std::vector<std::pair<QString, QVariant>> rooms{ { Format::ru("Зал выбирает клиент"), 0 } };
+    for (const StudioRoom& r : context_.studio().rooms()) rooms.emplace_back(Format::qs(r.getName()), r.getId());
+    const auto* room = f.addCombo(Format::ru("Зал слота"), rooms, t.slotRoomId);
+    f.setApplier([this, &t, &name, &price, &note, &hours, &room, &tariffId, &serviceId]() {
+        Tariff out = t;
+        out.name = Format::std8(name->text());
+        out.price = price->value();
+        out.note = Format::std8(note->text());
+        out.slotHours = hours->value();
+        out.slotRoomId = room->currentData().toInt();
+        if (tariffId == 0) context_.catalog().addTariff(serviceId, out);
+        else context_.catalog().updateTariff(serviceId, out);
+    });
+    return f.exec() == QDialog::Accepted;
 }

@@ -1,5 +1,6 @@
 ﻿#include "UsersPage.h"
 
+#include <memory>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLineEdit>
@@ -20,7 +21,8 @@ UsersPage::UsersPage(AppContext& context, ThemeManager& themeManager, QWidget* p
     root->setContentsMargins(24, 20, 24, 20);
     root->setSpacing(12);
     root->addWidget(new PageHeader(Format::ru("Пользователи"), Format::ru("Учётные записи сотрудников и клиентов"), nullptr, this));
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     auto* add = ui::iconButton(Format::ru("Создать учётную запись"), QStringLiteral("plus"), "primary", themeManager_, this);
     auto* pass = ui::iconButton(Format::ru("Сменить пароль"), QStringLiteral("edit"), "secondary", themeManager_, this);
     auto* del = ui::iconButton(Format::ru("Удалить"), QStringLiteral("trash"), "danger", themeManager_, this);
@@ -30,7 +32,7 @@ UsersPage::UsersPage(AppContext& context, ThemeManager& themeManager, QWidget* p
     bar->addWidget(del);
     bar->addWidget(demo);
     bar->addStretch(1);
-    root->addLayout(bar);
+    root->addLayout(barOwner.release());
     table_ = ui::table({ Format::ru("Логин"), Format::ru("Роль"), Format::ru("Связан с"), Format::ru("Состояние") }, this);
     root->addWidget(table_, 1);
     connect(add, &QPushButton::clicked, this, &UsersPage::createAccount);

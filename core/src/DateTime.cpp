@@ -1,5 +1,6 @@
 ﻿#include "DateTime.h"
 
+#include <chrono>
 #include <array>
 #include <ctime>
 
@@ -20,7 +21,7 @@ int daysInMonth(int y, int m) {
 
 
 long long daysFromCivil(int y, int m, int d) {
-    y -= m <= 2;
+    if (m <= 2) --y;
     const long long era = (y >= 0 ? y : y - 399) / 400;
     const long long yoe = y - era * 400;
     const long long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
@@ -101,7 +102,7 @@ std::string DateTime::toString() const {
 std::ostream& operator<<(std::ostream& os, const DateTime& dt) { return os << dt.toString(); }
 
 DateTime DateTime::now() {
-    const std::time_t raw = std::time(nullptr);
+    const std::time_t raw = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     std::tm local{};
 #ifdef _WIN32
     localtime_s(&local, &raw);

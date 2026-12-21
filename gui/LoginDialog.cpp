@@ -1,5 +1,6 @@
 ﻿#include "LoginDialog.h"
 
+#include <memory>
 #include <QButtonGroup>
 #include <QFormLayout>
 #include <QFrame>
@@ -99,7 +100,8 @@ LoginDialog::LoginDialog(AppContext& context, ThemeManager& themeManager, QWidge
     roleGroup_ = new QButtonGroup(card);
     roleGroup_->setExclusive(true);
 
-    auto* tabsLayout = new QHBoxLayout();
+    auto tabsLayoutOwner = std::make_unique<QHBoxLayout>();
+    auto* tabsLayout = tabsLayoutOwner.get();
     tabsLayout->setSpacing(8);
 
     adminTab_ = new QPushButton(QString::fromUtf8("Администратор"), card);
@@ -123,7 +125,7 @@ LoginDialog::LoginDialog(AppContext& context, ThemeManager& themeManager, QWidge
     roleGroup_->addButton(clientTab_, 2);
     tabsLayout->addWidget(clientTab_);
 
-    cardLayout->addLayout(tabsLayout);
+    cardLayout->addLayout(tabsLayoutOwner.release());
 
     roleHintLabel_ = new QLabel(card);
     roleHintLabel_->setProperty("role", QStringLiteral("caption"));
@@ -137,10 +139,11 @@ LoginDialog::LoginDialog(AppContext& context, ThemeManager& themeManager, QWidge
     credLayout->setSpacing(12);
     cardLayout->addWidget(credentialsContainer_);
 
-    auto* formLayout = new QFormLayout();
+    auto formLayoutOwner = std::make_unique<QFormLayout>();
+    auto* formLayout = formLayoutOwner.get();
     formLayout->setSpacing(10);
     formLayout->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    credLayout->addLayout(formLayout);
+    credLayout->addLayout(formLayoutOwner.release());
 
     loginEdit_ = new QLineEdit(credentialsContainer_);
     loginEdit_->setPlaceholderText(QString::fromUtf8("Введите логин или email"));
@@ -152,7 +155,8 @@ LoginDialog::LoginDialog(AppContext& context, ThemeManager& themeManager, QWidge
     passwordEdit_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     formLayout->addRow(QString::fromUtf8("Пароль:"), passwordEdit_);
 
-    auto* actionRow = new QHBoxLayout();
+    auto actionRowOwner = std::make_unique<QHBoxLayout>();
+    auto* actionRow = actionRowOwner.get();
     actionRow->setSpacing(10);
 
     loginBtn_ = new QPushButton(QString::fromUtf8("Войти"), credentialsContainer_);
@@ -166,7 +170,7 @@ LoginDialog::LoginDialog(AppContext& context, ThemeManager& themeManager, QWidge
     registerBtn_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     actionRow->addWidget(registerBtn_, 1);
 
-    credLayout->addLayout(actionRow);
+    credLayout->addLayout(actionRowOwner.release());
 
     bootstrapContainer_ = new QFrame(card);
     bootstrapContainer_->setObjectName(QStringLiteral("CardFrame"));

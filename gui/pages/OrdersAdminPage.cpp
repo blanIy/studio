@@ -1,5 +1,6 @@
 ﻿#include "OrdersAdminPage.h"
 
+#include <memory>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QPushButton>
@@ -23,13 +24,14 @@ OrdersAdminPage::OrdersAdminPage(AppContext& context, ThemeManager& themeManager
 
     auto* queuePage = new QWidget(this);
     auto* ql = new QVBoxLayout(queuePage);
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     auto* assign = ui::iconButton(Format::ru("Назначить исполнителя"), QStringLiteral("users"), "primary", themeManager_, queuePage);
     auto* done = ui::iconButton(Format::ru("Завершить"), QStringLiteral("check"), "secondary", themeManager_, queuePage);
     bar->addWidget(assign);
     bar->addWidget(done);
     bar->addStretch(1);
-    ql->addLayout(bar);
+    ql->addLayout(barOwner.release());
     queue_ = ui::table({ Format::ru("№ заказа"), Format::ru("Клиент"), Format::ru("Услуга"), Format::ru("Параметры"), Format::ru("Исполнитель"), Format::ru("Статус") }, queuePage);
     ql->addWidget(queue_, 1);
     tabs->addTab(queuePage, Format::ru("Очередь"));

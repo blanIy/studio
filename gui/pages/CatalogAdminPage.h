@@ -19,6 +19,7 @@ private:
     void toggleActive();
     void removeService();
     void editTariffs();
+    bool editTariff(int serviceId, int tariffId, QWidget* parent);
 
     AppContext& context_;
     ThemeManager& themeManager_;

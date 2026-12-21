@@ -14,7 +14,7 @@
 
 namespace {
 
-enum Column { ColTime, ColKind, ColRoom, ColEngineer, ColStatus, ColNote };
+enum class Column { ColTime, ColKind, ColRoom, ColEngineer, ColStatus, ColNote };
 
 QString statusText(SessionStatus s) {
     switch (s) {
@@ -36,7 +36,7 @@ MyBookingsPage::MyBookingsPage(AppContext& context, QWidget* parent) : PageBase(
     root->addWidget(new PageHeader(Format::ru("Мои записи"), Format::ru("Адрес студии: %1").arg(address), nullptr, this));
     table_ = ui::table({ Format::ru("Время"), Format::ru("Сеанс"), Format::ru("Зал"), Format::ru("Звукорежиссёр"), Format::ru("Статус"),
                          Format::ru("Примечание") }, this);
-    table_->horizontalHeader()->setSectionResizeMode(ColNote, QHeaderView::Stretch);
+    table_->horizontalHeader()->setSectionResizeMode(static_cast<int>(Column::ColNote), QHeaderView::Stretch);
     root->addWidget(table_, 1);
 }
 
@@ -51,12 +51,12 @@ void MyBookingsPage::refresh() {
     table_->setRowCount(static_cast<int>(mine.size()));
     int row = 0;
     for (const Session* s : mine) {
-        ui::setCell(table_, row, ColTime, Format::dateTime(s->start()) + QStringLiteral(" – ") + Format::timeOnly(s->end()));
-        ui::setCell(table_, row, ColKind, Format::sessionTitle(*s));
-        ui::setCell(table_, row, ColRoom, Format::roomName(context_.studio(), s->roomId()));
-        ui::setCell(table_, row, ColEngineer, Format::engineerName(context_.studio(), s->engineerId()));
-        ui::setCell(table_, row, ColStatus, statusText(s->status()));
-        ui::setCell(table_, row, ColNote, Format::qs(s->adminNote()));
+        ui::setCell(table_, row, static_cast<int>(Column::ColTime), Format::dateTime(s->start()) + QStringLiteral(" – ") + Format::timeOnly(s->end()));
+        ui::setCell(table_, row, static_cast<int>(Column::ColKind), Format::sessionTitle(*s));
+        ui::setCell(table_, row, static_cast<int>(Column::ColRoom), Format::roomName(context_.studio(), s->roomId()));
+        ui::setCell(table_, row, static_cast<int>(Column::ColEngineer), Format::engineerName(context_.studio(), s->engineerId()));
+        ui::setCell(table_, row, static_cast<int>(Column::ColStatus), statusText(s->status()));
+        ui::setCell(table_, row, static_cast<int>(Column::ColNote), Format::qs(s->adminNote()));
         ++row;
     }
     table_->resizeRowsToContents();

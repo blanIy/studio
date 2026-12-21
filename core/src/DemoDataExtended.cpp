@@ -1,5 +1,6 @@
 ﻿#include "DemoData.h"
 
+#include <cstdio>
 #include <string_view>
 #include <array>
 #include <filesystem>
@@ -327,6 +328,7 @@ void advanceDemoProjects(Studio& st) {
             if (target == MIXING && p.getStatus() < MIXING) st.advanceProject(p.getId(), MIXING);
         }
         catch (const StudioException&) {
+            std::fputs("core/src/DemoDataExtended.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
             // проект уже на нужном или более позднем этапе
         }
     }

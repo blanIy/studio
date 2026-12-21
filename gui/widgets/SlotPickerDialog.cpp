@@ -1,5 +1,6 @@
 ﻿#include "SlotPickerDialog.h"
 
+#include <memory>
 #include <algorithm>
 
 #include <QDialogButtonBox>
@@ -27,7 +28,7 @@ constexpr std::size_t kNearestCount = 5;
 SlotPickerDialog::SlotPickerDialog(AppContext& context, ThemeManager& themeManager, const SlotQuery& query,
                                    QWidget* parent)
     : QDialog(parent), context_(context), query_(query) {
-    Q_UNUSED(themeManager);
+    Q_UNUSED(themeManager)
     setWindowTitle(Format::ru("Выбор даты и времени"));
     setMinimumSize(560, 520);
     today_ = Format::toQDate(context_.now());
@@ -53,9 +54,10 @@ SlotPickerDialog::SlotPickerDialog(AppContext& context, ThemeManager& themeManag
 
     hintLabel_ = ui::label(Format::ru("Выберите день"), "caption", pickerCard);
     cardLayout->addWidget(hintLabel_);
-    timeGrid_ = new QGridLayout();
+    auto timeGridOwner = std::make_unique<QGridLayout>();
+    timeGrid_ = timeGridOwner.get();
     timeGrid_->setSpacing(6);
-    cardLayout->addLayout(timeGrid_);
+    cardLayout->addLayout(timeGridOwner.release());
     root->addWidget(pickerCard);
 
     auto* nearestBtn = ui::button(Format::ru("Ближайшие свободные окна"), "secondary", content);
@@ -166,7 +168,8 @@ void SlotPickerDialog::showNearest() {
     }
     for (int roomId : rooms) {
         std::size_t perRoom = 0;
-        for (int d = 0; d < kNearestScanDays && perRoom < kNearestCount; ++d) {
+        for (int d = 0; d < kNearestScanDays; ++d) {
+            if (perRoom >= kNearestCount) break;
             const auto daySlots = slotsFor(roomId, today_.addDays(d));
             if (!daySlots.empty()) {
                 found.emplace_back(daySlots.front(), roomId);

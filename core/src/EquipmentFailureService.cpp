@@ -9,6 +9,12 @@
 
 namespace {
 
+void appendFutureWindows(std::vector<OfferOption>& all, int roomId,
+                         const std::vector<DateTime>& slots, const DateTime& now) {
+    for (const DateTime& slot : slots)
+        if (slot > now) all.emplace_back(roomId, slot);
+}
+
 bool rents(const Session& s, int equipmentId) {
     const auto& ids = s.rentedEquipmentIds();
     return std::ranges::find(ids, equipmentId) != ids.end();
@@ -83,8 +89,8 @@ std::vector<OfferOption> EquipmentFailureService::findWindows(const Session& s, 
         const DateTime day = DateTime::fromMinutes(day0 + static_cast<long long>(offset) * 24 * 60);
         for (const auto& room : studio_.rooms()) {
             if (room.getId() == brokenRoomId || !studio_.roomIsUsable(room.getId())) continue;
-            for (const DateTime& slot : studio_.freeSlots(room.getId(), s.engineerId(), day, s.durationHours(), opt))
-                if (slot > now) all.emplace_back(room.getId(), slot);
+            appendFutureWindows(all, room.getId(),
+                                studio_.freeSlots(room.getId(), s.engineerId(), day, s.durationHours(), opt), now);
         }
     }
     std::ranges::sort(all, [](const OfferOption& a, const OfferOption& b) {

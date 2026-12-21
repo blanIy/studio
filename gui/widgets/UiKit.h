@@ -2,6 +2,7 @@
 #include <functional>
 #include <string>
 
+#include <QScrollArea>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -10,7 +11,6 @@ class QFrame;
 class QLabel;
 class QLayout;
 class QPushButton;
-#include <QScrollArea>
 class QTableWidget;
 class QTableWidgetItem;
 class QWidget;

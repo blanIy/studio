@@ -1,5 +1,6 @@
 ﻿#include "ServiceWizardDialog.h"
 
+#include <memory>
 #include <array>
 #include <filesystem>
 
@@ -55,19 +56,21 @@ ServiceWizardDialog::ServiceWizardDialog(AppContext& context, ThemeManager& them
     root->setSpacing(12);
     buildHeader(content);
 
-    form_ = new QFormLayout();
+    auto formOwner = std::make_unique<QFormLayout>();
+    form_ = formOwner.get();
     form_->setRowWrapPolicy(QFormLayout::WrapLongRows);
     form_->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form_->setVerticalSpacing(10);
     buildForm(form_);
-    root->addLayout(form_);
+    root->addLayout(formOwner.release());
 
     noteLabel_ = ui::label(QString(), "caption", content);
     root->addWidget(noteLabel_);
     root->addStretch(1);
     outer->addWidget(ui::scroll(content, this), 1);
 
-    auto* bottom = new QHBoxLayout();
+    auto bottomOwner = std::make_unique<QHBoxLayout>();
+    auto* bottom = bottomOwner.get();
     priceLabel_ = ui::label(QString(), "price", this);
     bottom->addWidget(priceLabel_, 1);
     auto* buttons = new QDialogButtonBox(this);
@@ -76,7 +79,7 @@ ServiceWizardDialog::ServiceWizardDialog(AppContext& context, ThemeManager& them
     QPushButton* cancel = buttons->addButton(Format::ru("Отмена"), QDialogButtonBox::RejectRole);
     cancel->setProperty("variant", QStringLiteral("secondary"));
     bottom->addWidget(buttons);
-    outer->addLayout(bottom);
+    outer->addLayout(bottomOwner.release());
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(submitBtn_, &QPushButton::clicked, this, &ServiceWizardDialog::onSubmit);
 

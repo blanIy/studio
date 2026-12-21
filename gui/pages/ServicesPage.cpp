@@ -1,5 +1,6 @@
 ﻿#include "ServicesPage.h"
 
+#include <memory>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -137,10 +138,11 @@ ServicesPage::ServicesPage(AppContext& context,
     calcTitle->setProperty("role", QStringLiteral("h2"));
     calcLayout->addWidget(calcTitle);
 
-    auto* calcForm = new QFormLayout();
+    auto calcFormOwner = std::make_unique<QFormLayout>();
+    auto* calcForm = calcFormOwner.get();
     calcForm->setSpacing(8);
     calcForm->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    calcLayout->addLayout(calcForm);
+    calcLayout->addLayout(calcFormOwner.release());
 
     calcTypeCombo_ = new QComboBox(calcCard_);
     calcTypeCombo_->addItem(QString::fromUtf8("Запись (K = 1.00)"), static_cast<int>(SessionType::RECORDING));

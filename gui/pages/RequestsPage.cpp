@@ -1,5 +1,6 @@
 ﻿#include "RequestsPage.h"
 
+#include <memory>
 #include <QColor>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -114,12 +115,13 @@ RequestsPage::RequestsPage(AppContext& context, ThemeManager& themeManager, QWid
         clientView_);
     clientLayout->addWidget(clientEmpty_, 1);
 
-    auto* clientBtns = new QHBoxLayout();
+    auto clientBtnsOwner = std::make_unique<QHBoxLayout>();
+    auto* clientBtns = clientBtnsOwner.get();
     clientBtns->addStretch(1);
     cancelBtn_ = new QPushButton(QString::fromUtf8("Отменить"), clientView_);
     cancelBtn_->setProperty("variant", QStringLiteral("danger"));
     clientBtns->addWidget(cancelBtn_);
-    clientLayout->addLayout(clientBtns);
+    clientLayout->addLayout(clientBtnsOwner.release());
 
     rootLayout->addWidget(clientView_, 1);
 
@@ -162,7 +164,8 @@ RequestsPage::RequestsPage(AppContext& context, ThemeManager& themeManager, QWid
 
     adminLayout->addWidget(adminTabs_, 1);
 
-    auto* adminBtns = new QHBoxLayout();
+    auto adminBtnsOwner = std::make_unique<QHBoxLayout>();
+    auto* adminBtns = adminBtnsOwner.get();
     adminBtns->setSpacing(10);
     adminBtns->addStretch(1);
 
@@ -174,7 +177,7 @@ RequestsPage::RequestsPage(AppContext& context, ThemeManager& themeManager, QWid
     approveBtn_->setProperty("variant", QStringLiteral("primary"));
     adminBtns->addWidget(approveBtn_);
 
-    adminLayout->addLayout(adminBtns);
+    adminLayout->addLayout(adminBtnsOwner.release());
     rootLayout->addWidget(adminView_, 1);
 
     connect(newRequestBtn_, &QPushButton::clicked, this, &RequestsPage::onNewRequestClicked);
@@ -199,7 +202,7 @@ QColor RequestsPage::statusColorFor(RequestStatus st) const {
 }
 
 void RequestsPage::refreshThemeColors() {
-    auto applyCol = [this](QTableWidget* tbl, int col) {
+    auto applyCol = [this](const QTableWidget* tbl, int col) {
         if (!tbl) return;
         for (int r = 0; r < tbl->rowCount(); ++r) {
             QTableWidgetItem* it = tbl->item(r, col);
@@ -214,7 +217,7 @@ void RequestsPage::refreshThemeColors() {
     applyCol(allTable_, 6);
 }
 
-int RequestsPage::selectedRequestId(QTableWidget* table) const {
+int RequestsPage::selectedRequestId(const QTableWidget* table) const {
     if (!table) return 0;
     const int row = table->currentRow();
     if (row < 0) return 0;
@@ -242,8 +245,9 @@ void RequestsPage::populateClientTable(const std::vector<const BookingRequest*>&
             note = QString::fromUtf8("Причина: %1").arg(QString::fromStdString(r->getDecisionNote()));
         }
 
-        auto* statusItem = new QTableWidgetItem(QString::fromUtf8("● %1")
+        auto statusItemOwner = std::make_unique<QTableWidgetItem>(QString::fromUtf8("● %1")
             .arg(QString::fromUtf8(statusLabel(r->getStatus()).c_str())));
+        auto* statusItem = statusItemOwner.get();
         statusItem->setData(Qt::UserRole, static_cast<int>(r->getStatus()));
         statusItem->setForeground(QBrush(statusColorFor(r->getStatus())));
 
@@ -252,7 +256,7 @@ void RequestsPage::populateClientTable(const std::vector<const BookingRequest*>&
         clientTable_->setItem(row, 2, new QTableWidgetItem(projTitle));
         clientTable_->setItem(row, 3, new QTableWidgetItem(QString::fromStdString(r->getDesiredStart().toString())));
         clientTable_->setItem(row, 4, new QTableWidgetItem(QString::number(r->getHours(), 'f', 1)));
-        clientTable_->setItem(row, 5, statusItem);
+        clientTable_->setItem(row, 5, statusItemOwner.release());
         clientTable_->setItem(row, 6, new QTableWidgetItem(note));
     }
 }
@@ -284,8 +288,9 @@ void RequestsPage::populateAdminTable(QTableWidget* table, const std::vector<con
             extra = QString::fromStdString(r->getComment());
         }
 
-        auto* statusItem = new QTableWidgetItem(QString::fromUtf8("● %1")
+        auto statusItemOwner = std::make_unique<QTableWidgetItem>(QString::fromUtf8("● %1")
             .arg(QString::fromUtf8(statusLabel(r->getStatus()).c_str())));
+        auto* statusItem = statusItemOwner.get();
         statusItem->setData(Qt::UserRole, static_cast<int>(r->getStatus()));
         statusItem->setForeground(QBrush(statusColorFor(r->getStatus())));
 
@@ -295,7 +300,7 @@ void RequestsPage::populateAdminTable(QTableWidget* table, const std::vector<con
         table->setItem(row, 3, new QTableWidgetItem(projTitle));
         table->setItem(row, 4, new QTableWidgetItem(QString::fromStdString(r->getDesiredStart().toString())));
         table->setItem(row, 5, new QTableWidgetItem(QString::number(r->getHours(), 'f', 1)));
-        table->setItem(row, 6, statusItem);
+        table->setItem(row, 6, statusItemOwner.release());
         table->setItem(row, 7, new QTableWidgetItem(extra));
     }
 }

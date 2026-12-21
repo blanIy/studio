@@ -65,6 +65,9 @@ private:
 
     int requireClient(Permission permission) const;
     Plan validate(const OrderItemData& data, int clientId, const DateTime& now, std::vector<OrderFile>* checkedFiles) const;
+    void validateDetails(const OrderItemData& data, const Service& service, const Plan& plan, int clientId,
+                         std::vector<OrderFile>* checkedFiles) const;
+    void validateSlot(const OrderItemData& data, int clientId, const DateTime& now, const Plan& plan) const;
     void checkNoOverlap(const OrderItemData& data, double hours, int clientId, const Plan* other, int exceptItemId) const;
     OrderFile checkFile(const OrderFile& f) const;
     std::vector<int> selectItems(const std::vector<int>& itemIds, int clientId) const;

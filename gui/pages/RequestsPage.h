@@ -35,7 +35,7 @@ private:
     void populateClientTable(const std::vector<const BookingRequest*>& items);
     void populateAdminTable(QTableWidget* table, const std::vector<const BookingRequest*>& items, bool pendingMode);
     QColor statusColorFor(RequestStatus st) const;
-    int selectedRequestId(QTableWidget* table) const;
+    int selectedRequestId(const QTableWidget* table) const;
 
     AppContext& context_;
     ThemeManager& themeManager_;

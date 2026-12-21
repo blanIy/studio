@@ -1,4 +1,5 @@
-﻿#include <string_view>
+﻿#include <algorithm>
+#include <string_view>
 #include <format>
 #include <cassert>
 #include <cstdio>
@@ -45,9 +46,9 @@ DateTime at(int day, int hour, int minute = 0) {
 }
 
 bool containsText(const std::vector<const AuditEntry*>& v, std::string_view needle) {
-    for (const AuditEntry* e : v)
-        if (e->getText().find(needle) != std::string::npos) return true;
-    return false;
+    return std::ranges::any_of(v, [needle](const AuditEntry* e) {
+        return e->getText().find(needle) != std::string::npos;
+    });
 }
 
 struct Env {

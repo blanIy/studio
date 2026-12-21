@@ -1,5 +1,6 @@
 ﻿#include "CalendarPage.h"
 
+#include <cstdio>
 #include <algorithm>
 #include <cmath>
 
@@ -143,6 +144,7 @@ void WeekScheduleGrid::recomputeFreeSlots() {
             }
         }
         catch (const StudioException&) {
+            std::fputs("gui/pages/CalendarPage.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
         }
     }
 }
@@ -170,7 +172,7 @@ QColor WeekScheduleGrid::sessionFillColor(const Session& s) const {
 }
 
 void WeekScheduleGrid::paintEvent(QPaintEvent* event) {
-    Q_UNUSED(event);
+    Q_UNUSED(event)
     blocks_.clear();
 
     QPainter painter(this);
@@ -616,6 +618,7 @@ void CalendarPage::onSessionClicked(const Session* session) {
         costText = QString::fromUtf8("\nСтоимость: %1").arg(Format::money(cost));
     }
     catch (const StudioException&) {
+        std::fputs("gui/pages/CalendarPage.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
     }
 
     const QString info = QString::fromUtf8(

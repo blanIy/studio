@@ -1,5 +1,6 @@
 ﻿#include "CheckoutService.h"
 
+#include <cstdio>
 #include <string_view>
 #include <format>
 #include <algorithm>
@@ -38,12 +39,40 @@ std::string safeStem(const std::string& fileName) {
     return out.empty() ? "file" : out;
 }
 
+int approveRequestWithCleanup(Studio& studio, int requestId, const ApprovalData& approval, const DateTime& now) {
+    try {
+        return studio.approveRequest(requestId, approval, now);
+    } catch (...) {
+        studio.discardRequest(requestId);
+        throw;
+    }
+}
+
+int findProjectByTitle(const Studio& studio, int clientId, std::string_view lower) {
+    int projectId = 0;
+    for (const Project& pr : studio.projects()) {
+        if (pr.getClientId() == clientId && util::toLowerUtf8(pr.getTitle()) == lower) projectId = pr.getId();
+    }
+    return projectId;
+}
+
+int chooseSlotEngineer(const Studio& studio, const OrderItemData& d, SessionType type, double hours) {
+    if (type == SessionType::RENTAL) return 0;
+    const Skill skill = *requiredSkill(type);
+    const int engineerId = d.requestedEngineerId != 0
+                               ? d.requestedEngineerId
+                               : studio.pickEngineer(skill, d.slotStart, hours).value_or(0);
+    if (engineerId == 0) throw ConstraintViolationException("на это время нет свободного звукорежиссёра");
+    return engineerId;
+}
+
 // Диагностика не должна препятствовать возврату или подменять исходную ошибку.
 void auditFailedCheckout(Studio& studio, int clientId, const char* outcome) noexcept {
     try {
         studio.audit(AuditCategory::PAYMENT, std::format("Оформление заказа клиента #{} отменено из-за ошибки, {}", std::to_string(clientId), outcome));
     }
     catch (...) {
+        std::fputs("core/src/CheckoutService.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
         // Аудит может отказать (например, при нехватке памяти); ошибка операции сохраняется.
     }
 }
@@ -58,6 +87,7 @@ struct CardGuard {
             card.clear();
         }
         catch (...) {
+            std::fputs("core/src/CheckoutService.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
             // очистка реквизитов не должна выбрасывать исключения из деструктора
         }
     }
@@ -106,6 +136,17 @@ CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clie
                                              : "для услуги «" + svc.getName() + "» время не выбирается");
     plan.price = svc.price(d.params, studio_.pricingContext(clientId, d.params));
 
+    validateDetails(d, svc, plan, clientId, checkedFiles);
+
+    if (!expectSlot) return plan;
+
+    validateSlot(d, clientId, now, plan);
+    return plan;
+}
+
+void CheckoutService::validateDetails(const OrderItemData& d, const Service& svc, const Plan& plan, int clientId,
+                                       std::vector<OrderFile>* checkedFiles) const {
+    const bool expectSlot = plan.slotType.has_value();
     // Описание и файлы по шаблону мастера
     const auto text = [&d](const char* key) { return util::trim(d.details.contains(key) ? d.details.at(key) : std::string()); };
     if (const bool needsProject = svc.model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING; needsProject) {
@@ -131,8 +172,9 @@ CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clie
         throw ValidationException("обложка нужна только для дистрибуции");
     if (checkedFiles != nullptr) *checkedFiles = std::move(files);
 
-    if (!expectSlot) return plan;
+}
 
+void CheckoutService::validateSlot(const OrderItemData& d, int clientId, const DateTime& now, const Plan& plan) const {
     // Слот
     const SessionType type = *plan.slotType;
     studio_.validateSlotInterval(d.slotStart, plan.slotHours);
@@ -161,7 +203,6 @@ CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clie
     }
     if (!studio_.slotIsFree(roomId, clientId, d.slotStart, plan.slotHours))
         throw ScheduleConflictException("выбранное время уже занято: " + d.slotStart.toString());
-    return plan;
 }
 
 void CheckoutService::checkNoOverlap(const OrderItemData& d, double hours, int clientId, const Plan* other,
@@ -339,6 +380,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
                 (*it)();
             }
             catch (...) {
+                std::fputs("core/src/CheckoutService.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
             }
         }
     };
@@ -372,8 +414,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
                 const std::string lower = util::toLowerUtf8(title);
                 const bool needsRecordingStage =
                     plan.service->model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::MIXING;
-                for (const Project& pr : studio_.projects())
-                    if (pr.getClientId() == clientId && util::toLowerUtf8(pr.getTitle()) == lower) projectId = pr.getId();
+                projectId = findProjectByTitle(studio_, clientId, lower);
                 if (projectId == 0) {
                     const std::string genre = text(DetailKey::kGenre);
                     projectId = studio_.createProject(Project(0, clientId, title, genre.empty() ? kDefaultGenre : genre));
@@ -390,13 +431,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
             int engineerId = 0;
             if (plan.slotType) {
                 const SessionType type = *plan.slotType;
-                if (type != SessionType::RENTAL) {
-                    const Skill skill = *requiredSkill(type);
-                    engineerId = d.requestedEngineerId != 0
-                                     ? d.requestedEngineerId
-                                     : studio_.pickEngineer(skill, d.slotStart, plan.slotHours).value_or(0);
-                    if (engineerId == 0) throw ConstraintViolationException("на это время нет свободного звукорежиссёра");
-                }
+                engineerId = chooseSlotEngineer(studio_, d, type, plan.slotHours);
                 RequestData rd;
                 rd.clientId = clientId;
                 rd.projectId = requiresProject(type) ? projectId : 0;
@@ -413,13 +448,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
                 ap.engineerId = engineerId;
                 ap.producerId = d.params.producerId;
                 ap.rentedEquipmentIds = d.params.rentedEquipmentIds;
-                try {
-                    sessionId = studio_.approveRequest(requestId, ap, now);
-                }
-                catch (...) {
-                    studio_.discardRequest(requestId);
-                    throw;
-                }
+                sessionId = approveRequestWithCleanup(studio_, requestId, ap, now);
                 undo.emplace_back([this, requestId]() { studio_.discardRequest(requestId); });
             }
 

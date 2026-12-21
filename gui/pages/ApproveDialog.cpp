@@ -1,5 +1,6 @@
 ﻿#include "ApproveDialog.h"
 
+#include <memory>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTimeEdit>
@@ -54,10 +55,11 @@ ApproveDialog::ApproveDialog(int requestId, AppContext& context, ThemeManager& t
     noAssignmentsLabel_->hide();
     cardLayout->addWidget(noAssignmentsLabel_);
 
-    auto* formLayout = new QFormLayout();
+    auto formLayoutOwner = std::make_unique<QFormLayout>();
+    auto* formLayout = formLayoutOwner.get();
     formLayout->setSpacing(10);
     formLayout->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    cardLayout->addLayout(formLayout);
+    cardLayout->addLayout(formLayoutOwner.release());
 
     assignmentCombo_ = new QComboBox(card);
     assignmentCombo_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
@@ -102,7 +104,8 @@ ApproveDialog::ApproveDialog(int requestId, AppContext& context, ThemeManager& t
     errorLabel_->hide();
     cardLayout->addWidget(errorLabel_);
 
-    auto* btnRow = new QHBoxLayout();
+    auto btnRowOwner = std::make_unique<QHBoxLayout>();
+    auto* btnRow = btnRowOwner.get();
     btnRow->setSpacing(10);
     btnRow->addStretch(1);
 
@@ -115,7 +118,7 @@ ApproveDialog::ApproveDialog(int requestId, AppContext& context, ThemeManager& t
     approveBtn_->setDefault(true);
     btnRow->addWidget(approveBtn_);
 
-    rootLayout->addLayout(btnRow);
+    rootLayout->addLayout(btnRowOwner.release());
 
     populateProducers();
     loadAssignments();
@@ -192,8 +195,8 @@ void ApproveDialog::loadAssignments() {
 }
 
 void ApproveDialog::rebuildEquipmentForRoom(int roomId) {
-    while (QLayoutItem* item = equipLayout_->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{equipLayout_->takeAt(0)}) {
+
     }
     for (QCheckBox* cb : equipCheckboxes_) {
         cb->hide();

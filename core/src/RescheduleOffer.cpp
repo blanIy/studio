@@ -1,11 +1,25 @@
 ﻿#include "RescheduleOffer.h"
 
+#include <string_view>
 #include <format>
 #include <ostream>
 
 #include "Exceptions.h"
 #include "Order.h"
 #include "Utils.h"
+
+namespace {
+
+OfferOption parseOfferOption(std::string_view text) {
+    const auto at = text.find('@');
+    if (at == std::string_view::npos) throw ValidationException("вариант предложения повреждён");
+    OfferOption option;
+    option.roomId = util::parseInt(std::string(text.substr(0, at)), "зал");
+    option.start = DateTime::parse(std::string(text.substr(at + 1)));
+    return option;
+}
+
+}  // namespace
 
 std::string toString(OfferStatus s) {
     switch (s) {
@@ -102,12 +116,7 @@ RescheduleOffer RescheduleOffer::fromFields(const std::vector<std::string>& f) {
         std::string cur;
         for (std::size_t i = 0; i <= f[6].size(); ++i) {
             if (i == f[6].size() || f[6][i] == ';') {
-                const auto at = cur.find('@');
-                if (at == std::string::npos) throw ValidationException("вариант предложения повреждён");
-                OfferOption o;
-                o.roomId = util::parseInt(cur.substr(0, at), "зал");
-                o.start = DateTime::parse(cur.substr(at + 1));
-                d.options.push_back(o);
+                d.options.push_back(parseOfferOption(cur));
                 cur.clear();
             }
             else {

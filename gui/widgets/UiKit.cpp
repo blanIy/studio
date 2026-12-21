@@ -1,5 +1,6 @@
 ﻿#include "UiKit.h"
 
+#include <memory>
 #include <exception>
 
 #include <QAbstractItemView>
@@ -87,9 +88,10 @@ QTableWidget* table(const QStringList& headers, QWidget* parent) {
 }
 
 QTableWidgetItem* setCell(QTableWidget* t, int row, int col, const QString& text, const QVariant& data) {
-    auto* item = new QTableWidgetItem(text);
+    auto itemOwner = std::make_unique<QTableWidgetItem>(text);
+    auto* item = itemOwner.get();
     if (data.isValid()) item->setData(Qt::UserRole, data);
-    t->setItem(row, col, item);
+    t->setItem(row, col, itemOwner.release());
     return item;
 }
 
@@ -103,7 +105,7 @@ QScrollArea* scroll(QWidget* content, QWidget* parent) {
 }
 
 void clearLayout(QLayout* layout) {
-    while (QLayoutItem* item = layout->takeAt(0)) {
+    while (std::unique_ptr<QLayoutItem> item{layout->takeAt(0)}) {
         if (QWidget* w = item->widget()) {
             w->hide();
             w->deleteLater();
@@ -112,7 +114,7 @@ void clearLayout(QLayout* layout) {
             clearLayout(child);
             child->deleteLater();
         }
-        delete item;
+
     }
 }
 

@@ -1,5 +1,6 @@
 ﻿#include "AuditPage.h"
 
+#include <memory>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -22,7 +23,8 @@ AuditPage::AuditPage(AppContext& context, QWidget* parent) : PageBase(parent), c
     root->setContentsMargins(24, 20, 24, 20);
     root->setSpacing(12);
     root->addWidget(new PageHeader(Format::ru("Журнал действий"), Format::ru("Последние 500 записей, новые сверху"), nullptr, this));
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     category_ = new QComboBox(this);
     category_->addItem(Format::ru("Все категории"), -1);
     for (AuditCategory c : { ACCOUNT, PEOPLE, EQUIPMENT, CATALOG, ORDERS,
@@ -35,7 +37,7 @@ AuditPage::AuditPage(AppContext& context, QWidget* parent) : PageBase(parent), c
     bar->addWidget(category_);
     bar->addWidget(text_, 1);
     bar->addWidget(actor_, 1);
-    root->addLayout(bar);
+    root->addLayout(barOwner.release());
     table_ = ui::table({ Format::ru("Время"), Format::ru("Кто"), Format::ru("Категория"), Format::ru("Событие") }, this);
     // Таблица до 500 строк: режим ResizeToContents пересчитывал бы ширину всех строк при каждой добавленной ячейке
     // (сотни тысяч замеров текста), и программа зависала. Ширины задаём вручную, перенос слов отключаем.

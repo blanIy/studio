@@ -1,5 +1,6 @@
 ﻿#include "PayrollPage.h"
 
+#include <memory>
 #include <QDateEdit>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -17,7 +18,8 @@ PayrollPage::PayrollPage(AppContext& context, QWidget* parent) : PageBase(parent
     root->setContentsMargins(24, 20, 24, 20);
     root->setSpacing(12);
     root->addWidget(new PageHeader(Format::ru("Мои начисления"), Format::ru("Учитываются состоявшиеся сеансы и выполненные заказы"), nullptr, this));
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     const QDate today = QDate::currentDate();
     from_ = new QDateEdit(QDate(today.year(), today.month(), 1), this);
     to_ = new QDateEdit(today, this);
@@ -32,7 +34,7 @@ PayrollPage::PayrollPage(AppContext& context, QWidget* parent) : PageBase(parent
     bar->addWidget(to_);
     bar->addWidget(apply);
     bar->addStretch(1);
-    root->addLayout(bar);
+    root->addLayout(barOwner.release());
     summary_ = ui::label(QString(), "price", this);
     root->addWidget(summary_);
     table_ = ui::table({ Format::ru("Дата"), Format::ru("Основание"), Format::ru("Часы"), Format::ru("База"), Format::ru("Процент"), Format::ru("Начислено") }, this);

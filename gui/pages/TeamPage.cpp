@@ -1,5 +1,6 @@
 ﻿#include "TeamPage.h"
 
+#include <memory>
 #include <QColor>
 #include <QFont>
 #include <QFrame>
@@ -52,9 +53,10 @@ TeamPage::TeamPage(AppContext& context,
         container);
     mainLayout->addWidget(header);
 
-    grid_ = new QGridLayout();
+    auto gridOwner = std::make_unique<QGridLayout>();
+    grid_ = gridOwner.get();
     grid_->setSpacing(12);
-    mainLayout->addLayout(grid_);
+    mainLayout->addLayout(gridOwner.release());
 
     emptyState_ = new EmptyState(
         QStringLiteral("mic"),
@@ -70,7 +72,7 @@ TeamPage::TeamPage(AppContext& context,
         TeamPage::refresh();
         });
 
-    refresh();
+    TeamPage::refresh();
 }
 
 void TeamPage::resizeEvent(QResizeEvent* event) {
@@ -117,8 +119,8 @@ QPixmap TeamPage::makeAvatar(const QString& name) const {
 }
 
 void TeamPage::clearCards() {
-    while (QLayoutItem* item = grid_->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{grid_->takeAt(0)}) {
+
     }
     for (QWidget* c : cards_) {
         c->hide();
@@ -131,8 +133,8 @@ void TeamPage::relayoutCards() {
     if (cards_.empty()) {
         return;
     }
-    while (QLayoutItem* item = grid_->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{grid_->takeAt(0)}) {
+
     }
 
     int cols = 1;
@@ -176,7 +178,8 @@ void TeamPage::refresh() {
         avatarLbl->setPixmap(makeAvatar(engName));
         row->addWidget(avatarLbl, 0, Qt::AlignVCenter);
 
-        auto* infoCol = new QVBoxLayout();
+        auto infoColOwner = std::make_unique<QVBoxLayout>();
+        auto* infoCol = infoColOwner.get();
         infoCol->setContentsMargins(0, 0, 0, 0);
         infoCol->setSpacing(4);
 
@@ -196,7 +199,7 @@ void TeamPage::refresh() {
         expLbl->setProperty("role", QStringLiteral("caption"));
         infoCol->addWidget(expLbl);
 
-        row->addLayout(infoCol, 1);
+        row->addLayout(infoColOwner.release(), 1);
         cards_.push_back(card);
     }
 

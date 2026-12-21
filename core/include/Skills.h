@@ -25,7 +25,7 @@ public:
     unsigned bits() const { return bits_; }
     std::string label() const;  // «запись, тексты»
 
-    bool operator==(const SkillSet& other) const { return bits_ == other.bits_; }
+    bool operator==(const SkillSet& other) const = default;
 
 private:
     unsigned bits_ = 0U;

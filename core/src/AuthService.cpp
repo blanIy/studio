@@ -1,5 +1,6 @@
 ﻿#include "AuthService.h"
 
+#include <cstdio>
 #include <algorithm>
 #include <cctype>
 
@@ -84,6 +85,7 @@ int AuthService::registerClientAccount(const std::string& login,
             studio_.removeClient(clientId);
         }
         catch (...) {
+            std::fputs("core/src/AuthService.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
         }
         throw;
     }

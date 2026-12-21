@@ -1,5 +1,6 @@
 ﻿#include "PublicHomePage.h"
 
+#include <memory>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -98,7 +99,8 @@ PublicHomePage::PublicHomePage(AppContext& context,
     heroTagline->setWordWrap(true);
     heroLayout->addWidget(heroTagline);
 
-    auto* heroActions = new QHBoxLayout();
+    auto heroActionsOwner = std::make_unique<QHBoxLayout>();
+    auto* heroActions = heroActionsOwner.get();
     heroActions->setSpacing(12);
 
     loginBtn_ = new QPushButton(QString::fromUtf8("Войти"), heroBanner_);
@@ -110,7 +112,7 @@ PublicHomePage::PublicHomePage(AppContext& context,
     heroActions->addWidget(bookBtn_);
 
     heroActions->addStretch(1);
-    heroLayout->addLayout(heroActions);
+    heroLayout->addLayout(heroActionsOwner.release());
 
     mainLayout->addWidget(heroBanner_);
 
@@ -145,9 +147,10 @@ PublicHomePage::PublicHomePage(AppContext& context,
     servicesTitle->setProperty("role", QStringLiteral("h2"));
     mainLayout->addWidget(servicesTitle);
 
-    servicesGrid_ = new QGridLayout();
+    auto servicesGridOwner = std::make_unique<QGridLayout>();
+    servicesGrid_ = servicesGridOwner.get();
     servicesGrid_->setSpacing(12);
-    mainLayout->addLayout(servicesGrid_);
+    mainLayout->addLayout(servicesGridOwner.release());
 
     serviceCards_.push_back(makeInfoCard(sv(branding::kServiceRecordingTitle), sv(branding::kServiceRecordingDesc), container));
     serviceCards_.push_back(makeInfoCard(sv(branding::kServiceMixingTitle), sv(branding::kServiceMixingDesc), container));
@@ -158,9 +161,10 @@ PublicHomePage::PublicHomePage(AppContext& context,
     stepsTitle->setProperty("role", QStringLiteral("h2"));
     mainLayout->addWidget(stepsTitle);
 
-    stepsGrid_ = new QGridLayout();
+    auto stepsGridOwner = std::make_unique<QGridLayout>();
+    stepsGrid_ = stepsGridOwner.get();
     stepsGrid_->setSpacing(12);
-    mainLayout->addLayout(stepsGrid_);
+    mainLayout->addLayout(stepsGridOwner.release());
 
     stepCards_.push_back(makeInfoCard(sv(branding::kStep1Title), sv(branding::kStep1Desc), container));
     stepCards_.push_back(makeInfoCard(sv(branding::kStep2Title), sv(branding::kStep2Desc), container));
@@ -172,9 +176,10 @@ PublicHomePage::PublicHomePage(AppContext& context,
     statsTitle->setProperty("role", QStringLiteral("h2"));
     mainLayout->addWidget(statsTitle);
 
-    statsGrid_ = new QGridLayout();
+    auto statsGridOwner = std::make_unique<QGridLayout>();
+    statsGrid_ = statsGridOwner.get();
     statsGrid_->setSpacing(12);
-    mainLayout->addLayout(statsGrid_);
+    mainLayout->addLayout(statsGridOwner.release());
 
     mainLayout->addStretch(1);
 
@@ -196,8 +201,8 @@ void PublicHomePage::resizeEvent(QResizeEvent* event) {
 }
 
 void PublicHomePage::clearMetricCards() {
-    while (QLayoutItem* item = statsGrid_->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{statsGrid_->takeAt(0)}) {
+
     }
     for (QWidget* w : metricCards_) {
         w->hide();
@@ -210,8 +215,8 @@ void PublicHomePage::relayoutCards(QGridLayout* grid, const std::vector<QWidget*
     if (!grid || items.empty()) {
         return;
     }
-    while (QLayoutItem* item = grid->takeAt(0)) {
-        delete item;
+    while (std::unique_ptr<QLayoutItem> item{grid->takeAt(0)}) {
+
     }
 
     int cols = 1;

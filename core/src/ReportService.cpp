@@ -10,6 +10,48 @@
 #include "Pricing.h"
 #include "Utils.h"
 
+namespace {
+
+PayrollLine sessionPayrollLine(Studio& studio, const SoundEngineer& eng, const Session& s) {
+    PayrollLine line;
+    line.sessionId = s.getId();
+    line.date = s.end();
+    line.title = s.typeName() + " " + s.start().toString();
+    const OrderItem* item = studio.orderItemOfSession(s.getId());
+    if (const bool perTrack = item != nullptr &&
+                          studio.services().get(item->data().serviceId)->model() == ServiceModel::PER_TRACK;
+        perTrack) {
+        line.kind = PayrollLine::Kind::PER_TRACK;
+        line.itemId = item->getId();
+        line.title = "«" + item->data().serviceName + "» (в студии)";
+        line.base = roundMoney(item->netPrice());
+        line.percent = eng.getPerTrackPercent();
+        line.amount = roundMoney(line.base * line.percent / 100.0);
+    }
+    else {
+        line.kind = PayrollLine::Kind::HOURLY;
+        line.hours = s.durationHours();
+        line.base = eng.getPayRatePerHour();
+        line.amount = roundMoney(line.hours * line.base);
+    }
+    return line;
+}
+
+PayrollLine itemPayrollLine(const SoundEngineer& eng, const OrderItem& item) {
+    const OrderItemData& d = item.data();
+    PayrollLine line;
+    line.kind = PayrollLine::Kind::PER_TRACK;
+    line.date = d.completedAt;
+    line.itemId = item.getId();
+    line.title = "«" + d.serviceName + "»" + (d.tariffName.empty() ? "" : " / " + d.tariffName);
+    line.base = roundMoney(item.netPrice());
+    line.percent = eng.getPerTrackPercent();
+    line.amount = roundMoney(line.base * line.percent / 100.0);
+    return line;
+}
+
+}  // namespace
+
 ReportService::ReportService(Studio& studio, AuthService& auth) : studio_(studio), auth_(auth) {}
 
 ReportService::Range ReportService::range(const DateTime& from, const DateTime& to) {
@@ -89,41 +131,14 @@ PayrollReport ReportService::buildPayroll(const SoundEngineer& eng, const DateTi
         const Session& s = *sp;
         if (s.status() != SessionStatus::CONFIRMED || s.engineerId() != eng.getId()) continue;
         if (const long long end = s.end().toMinutes(); end < r.from || end >= r.to || end > until) continue;  // считаем только проведённые сессии
-        PayrollLine line;
-        line.sessionId = s.getId();
-        line.date = s.end();
-        line.title = s.typeName() + " " + s.start().toString();
-        const OrderItem* item = studio_.orderItemOfSession(s.getId());
-        if (const bool perTrack = item != nullptr &&
-                              studio_.services().get(item->data().serviceId)->model() == ServiceModel::PER_TRACK;
-            perTrack) {
-            line.kind = PayrollLine::Kind::PER_TRACK;
-            line.itemId = item->getId();
-            line.title = "«" + item->data().serviceName + "» (в студии)";
-            line.base = roundMoney(item->netPrice());
-            line.percent = eng.getPerTrackPercent();
-            line.amount = roundMoney(line.base * line.percent / 100.0);
-        }
-        else {
-            line.kind = PayrollLine::Kind::HOURLY;
-            line.hours = s.durationHours();
-            line.base = eng.getPayRatePerHour();
-            line.amount = roundMoney(line.hours * line.base);
-        }
+        PayrollLine line = sessionPayrollLine(studio_, eng, s);
         rep.lines.push_back(line);
     }
     for (const auto& item : studio_.orderItems()) {
         const OrderItemData& d = item.data();
         if (d.hasSlot || d.engineerId != eng.getId() || d.status != OrderItemStatus::DONE) continue;
         if (const long long done = d.completedAt.toMinutes(); done < r.from || done >= r.to) continue;
-        PayrollLine line;
-        line.kind = PayrollLine::Kind::PER_TRACK;
-        line.date = d.completedAt;
-        line.itemId = item.getId();
-        line.title = "«" + d.serviceName + "»" + (d.tariffName.empty() ? "" : " / " + d.tariffName);
-        line.base = roundMoney(item.netPrice());
-        line.percent = eng.getPerTrackPercent();
-        line.amount = roundMoney(line.base * line.percent / 100.0);
+        PayrollLine line = itemPayrollLine(eng, item);
         rep.lines.push_back(line);
     }
     std::ranges::sort(rep.lines, [](const PayrollLine& a, const PayrollLine& b) {
@@ -211,6 +226,23 @@ EfficiencyMetrics measure(const std::map<DayKey, std::vector<TimeSpan>>& days, i
     return m;
 }
 
+std::optional<Candidate> bestCandidate(const Studio& studio, const Session& session,
+                                       std::map<DayKey, std::vector<TimeSpan>>& state, bool smart) {
+    const long long a = session.start().toMinutes();
+    const long long b = session.end().toMinutes();
+    const long long day = session.start().dayStart().toMinutes();
+    const auto skill = requiredSkill(session.type());
+    std::optional<Candidate> best;
+    for (const auto& e : studio.engineers()) {
+        if (skill && !e.hasSkill(*skill)) continue;
+        const std::vector<TimeSpan>& spans = state[{e.getId(), day}];
+        if (checkEngineerDay(spans, a, b) != EngineerBlock::NONE) continue;
+        const Candidate c{e.getId(), presenceIncrease(spans, a, b), dayStats(spans).minutes};
+        if (!best || (smart ? isBetterCandidate(c, *best) : c.id < best->id)) best = c;
+    }
+    return best;
+}
+
 double percentOf(long long part, long long whole) {
     return whole <= 0 ? 0.0 : roundMoney(100.0 * static_cast<double>(part) / static_cast<double>(whole));
 }
@@ -246,15 +278,7 @@ EfficiencyReport ReportService::efficiency(const DateTime& from, const DateTime&
             const long long a = s->start().toMinutes();
             const long long b = s->end().toMinutes();
             const long long day = s->start().dayStart().toMinutes();
-            const auto skill = requiredSkill(s->type());
-            std::optional<Candidate> best;
-            for (const auto& e : studio_.engineers()) {
-                if (skill && !e.hasSkill(*skill)) continue;
-                const std::vector<TimeSpan>& spans = state[{e.getId(), day}];
-                if (checkEngineerDay(spans, a, b) != EngineerBlock::NONE) continue;
-                const Candidate c{e.getId(), presenceIncrease(spans, a, b), dayStats(spans).minutes};
-                if (!best || (smart ? isBetterCandidate(c, *best) : c.id < best->id)) best = c;
-            }
+            const auto best = bestCandidate(studio_, *s, state, smart);
             if (!best) {
                 ++unassigned;
                 continue;

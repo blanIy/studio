@@ -1,5 +1,6 @@
 ﻿#include "ReportsPage.h"
 
+#include <memory>
 #include <QDateEdit>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -21,7 +22,8 @@ ReportsPage::ReportsPage(AppContext& context, ThemeManager& themeManager, QWidge
     root->setSpacing(12);
     root->addWidget(new PageHeader(Format::ru("Отчёты"), Format::ru("Все показатели считаются ядром по оплаченным заказам и состоявшимся сеансам"), nullptr, this));
 
-    auto* bar = new QHBoxLayout();
+    auto barOwner = std::make_unique<QHBoxLayout>();
+    auto* bar = barOwner.get();
     const QDate today = QDate::currentDate();
     from_ = new QDateEdit(QDate(today.year(), today.month(), 1), this);
     to_ = new QDateEdit(today, this);
@@ -36,7 +38,7 @@ ReportsPage::ReportsPage(AppContext& context, ThemeManager& themeManager, QWidge
     bar->addWidget(to_);
     bar->addWidget(apply);
     bar->addStretch(1);
-    root->addLayout(bar);
+    root->addLayout(barOwner.release());
 
     auto* tabs = new QTabWidget(this);
     tabs->addTab(buildRevenueTab(), Format::ru("Выручка"));

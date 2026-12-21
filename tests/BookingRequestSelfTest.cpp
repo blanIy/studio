@@ -364,6 +364,15 @@ namespace {
         assert(studio.requests().get(reqBroken).getStatus() == RequestStatus::PENDING);
     }
 
+    void writeEscapedFields(std::ostream& out, const std::vector<std::string>& fields) {
+        bool first = true;
+        for (const std::string& field : fields) {
+            if (!first) out << '|';
+            out << util::escape(field);
+            first = false;
+        }
+    }
+
     void testAssignmentsCostIntegrityAndStorage() {
         const auto tmpDir = std::filesystem::current_path() / ".selftest_tmp" / "studio_booking_selftest";
         std::filesystem::remove_all(tmpDir);
@@ -545,10 +554,7 @@ namespace {
                 if (line.rfind("REQUEST|", 0) == 0) {
                     auto fields = util::splitRecord(line);
                     fields[2] = "99999";
-                    for (std::size_t i = 0; i < fields.size(); ++i) {
-                        if (i > 0) out << '|';
-                        out << util::escape(fields[i]);
-                    }
+                    writeEscapedFields(out, fields);
                     out << '\n';
                 }
                 else {
@@ -576,10 +582,7 @@ namespace {
                     if (fields[12] == "APPROVED") {
                         fields[15] = "88888";
                     }
-                    for (std::size_t i = 0; i < fields.size(); ++i) {
-                        if (i > 0) out << '|';
-                        out << util::escape(fields[i]);
-                    }
+                    writeEscapedFields(out, fields);
                     out << '\n';
                 }
                 else {

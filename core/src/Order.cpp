@@ -66,7 +66,7 @@ std::map<std::string, std::string> decodeDetails(const std::string& s) {
     for (const std::string& pair : splitBy(s, kPairSeparator)) {
         const auto parts = splitBy(pair, kKeyValueSeparator);
         if (parts.size() != 2) throw ValidationException("повреждённое поле деталей заказа");
-        if (!out.emplace(parts[0], parts[1]).second) throw ValidationException("повторяющийся ключ в деталях заказа");
+        if (!out.try_emplace(parts[0], parts[1]).second) throw ValidationException("повторяющийся ключ в деталях заказа");
     }
     return out;
 }

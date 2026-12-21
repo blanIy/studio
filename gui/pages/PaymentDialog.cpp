@@ -1,5 +1,6 @@
 ﻿#include "PaymentDialog.h"
 
+#include <memory>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
@@ -20,7 +21,8 @@ PaymentDialog::PaymentDialog(const QString& amountText, ThemeManager& themeManag
     root->addWidget(ui::label(Format::ru("Это учебная оплата: деньги не списываются, данные карты нигде не сохраняются. "
                                          "Подойдёт любая карта, например 4242 4242 4242 4242."),
                               "caption", this));
-    auto* form = new QFormLayout();
+    auto formOwner = std::make_unique<QFormLayout>();
+    auto* form = formOwner.get();
     number_ = new QLineEdit(this);
     number_->setPlaceholderText(QStringLiteral("0000 0000 0000 0000"));
     number_->setMaxLength(23);
@@ -35,7 +37,7 @@ PaymentDialog::PaymentDialog(const QString& amountText, ThemeManager& themeManag
     form->addRow(Format::ru("Владелец"), holder_);
     form->addRow(Format::ru("Срок действия"), expiry_);
     form->addRow(QStringLiteral("CVV"), cvv_);
-    root->addLayout(form);
+    root->addLayout(formOwner.release());
     error_ = ui::label(QString(), nullptr, this);
     error_->setProperty("state", QStringLiteral("danger"));
     root->addWidget(error_);

@@ -1,5 +1,6 @@
 ﻿#include "MainWindow.h"
 
+#include <memory>
 #include <algorithm>
 
 #include <QCloseEvent>
@@ -77,7 +78,8 @@ MainWindow::MainWindow(AppContext& context, ThemeManager& themeManager, QWidget*
     setupTopHeader();
     rootLayout->addWidget(headerLogoLabel_->parentWidget());
 
-    auto* body = new QHBoxLayout();
+    auto bodyOwner = std::make_unique<QHBoxLayout>();
+    auto* body = bodyOwner.get();
     body->setContentsMargins(0, 0, 0, 0);
     body->setSpacing(0);
 
@@ -99,7 +101,7 @@ MainWindow::MainWindow(AppContext& context, ThemeManager& themeManager, QWidget*
 
     stack_ = new QStackedWidget(central);
     body->addWidget(stack_, 1);
-    rootLayout->addLayout(body, 1);
+    rootLayout->addLayout(bodyOwner.release(), 1);
 
     sidebarAnim_ = new QVariantAnimation(this);
     sidebarAnim_->setDuration(kSidebarAnimationMs);
@@ -115,7 +117,7 @@ MainWindow::MainWindow(AppContext& context, ThemeManager& themeManager, QWidget*
         if (item->childCount() > 0) item->setExpanded(!item->isExpanded());
         if (!key.isEmpty()) navigate(key);
     });
-    connect(navTree_, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem* item, int) {
+    connect(navTree_, &QTreeWidget::itemActivated, this, [this](const QTreeWidgetItem* item, int) {
         const QString key = item->data(0, Qt::UserRole).toString();
         if (!key.isEmpty()) navigate(key);
     });
@@ -210,7 +212,10 @@ void MainWindow::addPage(const QString& key, QWidget* page) {
 }
 
 QTreeWidgetItem* MainWindow::addNavItem(const NavSpec& spec, QTreeWidgetItem* parent) {
-    auto* item = parent != nullptr ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(navTree_);
+    auto itemOwner = std::make_unique<QTreeWidgetItem>();
+    auto* item = itemOwner.get();
+    if (parent != nullptr) parent->addChild(itemOwner.release());
+    else navTree_->addTopLevelItem(itemOwner.release());
     item->setText(0, spec.title);
     item->setToolTip(0, spec.title);
     item->setData(0, Qt::UserRole, spec.key);

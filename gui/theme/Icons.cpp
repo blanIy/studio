@@ -14,8 +14,7 @@ namespace {
     QByteArray loadSvgData(const QString& name) {
         if (name == QStringLiteral("logo")) {
             const QString externalLogo = QCoreApplication::applicationDirPath() + QStringLiteral("/images/logo.svg");
-            QFile extFile(externalLogo);
-            if (extFile.exists() && extFile.open(QIODevice::ReadOnly)) {
+            if (QFile extFile(externalLogo); extFile.exists() && extFile.open(QIODevice::ReadOnly)) {
                 return extFile.readAll();
             }
             QFile resCustomLogo(QStringLiteral(":/images/logo.svg"));
@@ -24,8 +23,7 @@ namespace {
             }
         }
 
-        QFile iconFile(QStringLiteral(":/icons/") + name + QStringLiteral(".svg"));
-        if (iconFile.open(QIODevice::ReadOnly)) {
+        if (QFile iconFile(QStringLiteral(":/icons/") + name + QStringLiteral(".svg")); iconFile.open(QIODevice::ReadOnly)) {
             return iconFile.readAll();
         }
         return {};
