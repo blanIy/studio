@@ -1,5 +1,6 @@
 ﻿#include "TrackService.h"
 
+#include <format>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -56,7 +57,7 @@ namespace {
         }
         ext = toLowerAscii(ext);
         if (static constexpr std::array<std::string_view, 4> kAllowed = { "wav", "mp3", "flac", "ogg" };
-            std::find(kAllowed.begin(), kAllowed.end(), ext) == kAllowed.end()) {
+            std::ranges::find(kAllowed, ext) == kAllowed.end()) {
             throw ValidationException("неподдерживаемое расширение аудиофайла (разрешены wav, mp3, flac, ogg)");
         }
         return ext;
@@ -79,11 +80,12 @@ const User& TrackService::requireLoggedIn() const {
 bool TrackService::canAccessProject(const User& user, int projectId) const {
     const Project& pr = studio_.projects().get(projectId);
     switch (user.getRole()) {
-    case Role::ADMIN:
+        using enum Role;
+    case ADMIN:
         return true;
-    case Role::CLIENT:
+    case CLIENT:
         return pr.getClientId() == user.getLinkedPersonId();
-    case Role::ENGINEER: {
+    case ENGINEER: {
         const int engId = user.getLinkedPersonId();
         return studio_.sessions().findIf([&projectId, &engId](const std::unique_ptr<Session>& s) {
             return s->projectId() == projectId &&
@@ -155,8 +157,8 @@ int TrackService::importTrack(const std::filesystem::path& sourceFile,
     }
 
     const int futureId = studio_.tracks().nextId();
-    const std::string fileName = std::to_string(futureId) + "_" + sanitizeFileStem(trimmedTitle) + "." + ext;
-    const std::string relPath = std::to_string(projectId) + "/" + fileName;
+    const std::string fileName = std::format("{}_{}.{}", std::to_string(futureId), sanitizeFileStem(trimmedTitle), ext);
+    const std::string relPath = std::format("{}/{}", std::to_string(projectId), fileName);
 
     const std::filesystem::path destDir = mediaDir_ / std::to_string(projectId);
     const std::filesystem::path destFile = destDir / fileName;
@@ -229,30 +231,32 @@ std::vector<const Track*> TrackService::visibleTracks() const {
 }
 
 std::vector<const Track*> TrackService::visibleTracks(int projectId) const {
+    using enum Permission;
     const User& user = requireLoggedIn();
-    if (!can(user.getRole(), Permission::ListenAllTracks) && !can(user.getRole(), Permission::ListenOwnTracks)) {
+    if (!can(user.getRole(), ListenAllTracks) && !can(user.getRole(), ListenOwnTracks)) {
         throw PermissionDeniedException("просмотр треков проекта");
     }
-    if (!can(user.getRole(), Permission::ListenAllTracks) && !canAccessProject(user, projectId)) {
+    if (!can(user.getRole(), ListenAllTracks) && !canAccessProject(user, projectId)) {
         throw PermissionDeniedException("нет доступа к трекам проекта #" + std::to_string(projectId));
     }
     return studio_.tracksOfProject(projectId);
 }
 
 std::filesystem::path TrackService::audioFilePath(int trackId) const {
+    using enum Permission;
     const User& user = requireLoggedIn();
-    if (!can(user.getRole(), Permission::ListenAllTracks) && !can(user.getRole(), Permission::ListenOwnTracks)) {
+    if (!can(user.getRole(), ListenAllTracks) && !can(user.getRole(), ListenOwnTracks)) {
         throw PermissionDeniedException("прослушивание трека");
     }
 
     const Track& tr = studio_.tracks().get(trackId);
-    if (!can(user.getRole(), Permission::ListenAllTracks) && !canAccessProject(user, tr.getProjectId())) {
+    if (!can(user.getRole(), ListenAllTracks) && !canAccessProject(user, tr.getProjectId())) {
         throw PermissionDeniedException("нет доступа к треку #" + std::to_string(trackId));
     }
 
     const std::filesystem::path fullPath = resolveSafePath(tr.getRelativePath());
     if (std::error_code ec; !std::filesystem::exists(fullPath, ec) || !std::filesystem::is_regular_file(fullPath, ec) || ec) {
-        throw FileException("аудиофайл трека #" + std::to_string(trackId) + " отсутствует на диске");
+        throw FileException(std::format("аудиофайл трека #{} отсутствует на диске", std::to_string(trackId)));
     }
     return fullPath;
 }

@@ -47,7 +47,7 @@ std::vector<const Service*> CatalogPage::sellable() const {
     std::vector<const Service*> list;
     for (const auto& s : context_.studio().services())
         if (s->isSellable()) list.push_back(s.get());
-    std::sort(list.begin(), list.end(), [](const Service* a, const Service* b) { return a->getSortOrder() < b->getSortOrder(); });
+    std::ranges::sort(list, [](const Service* a, const Service* b) { return a->getSortOrder() < b->getSortOrder(); });
     return list;
 }
 

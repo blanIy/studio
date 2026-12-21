@@ -1,5 +1,6 @@
 ﻿#include "CheckoutService.h"
 
+#include <format>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -21,7 +22,7 @@ fs::path pathFromUtf8(const std::string& s) {
 }
 
 bool hasRole(const std::vector<OrderFile>& files, const char* role) {
-    return std::any_of(files.begin(), files.end(), [&role](const OrderFile& f) { return f.role == role; });
+    return std::ranges::any_of(files, [&role](const OrderFile& f) { return f.role == role; });
 }
 
 std::string safeStem(const std::string& fileName) {
@@ -39,8 +40,7 @@ std::string safeStem(const std::string& fileName) {
 // Диагностика не должна препятствовать возврату или подменять исходную ошибку.
 void auditFailedCheckout(Studio& studio, int clientId, const char* outcome) noexcept {
     try {
-        studio.audit(AuditCategory::PAYMENT, "Оформление заказа клиента #" + std::to_string(clientId) +
-                                               " отменено из-за ошибки, " + outcome);
+        studio.audit(AuditCategory::PAYMENT, std::format("Оформление заказа клиента #{} отменено из-за ошибки, {}", std::to_string(clientId), outcome));
     }
     catch (...) {
         // Аудит может отказать (например, при нехватке памяти); ошибка операции сохраняется.
@@ -235,8 +235,7 @@ int CheckoutService::addItem(const NewOrderItem& n, const DateTime& now) {
         const std::string name = d.serviceName;
         const double price = d.price;
         const int itemId = studio_.addOrderItem(OrderItem(std::move(d)));
-        studio_.audit(AuditCategory::ORDERS, "Клиент #" + std::to_string(clientId) + " добавил в «Мои покупки» «" + name +
-                                                 "» на " + util::formatMoney(price));
+        studio_.audit(AuditCategory::ORDERS, std::format("Клиент #{} добавил в «Мои покупки» «{}» на {}", std::to_string(clientId), name, util::formatMoney(price)));
         return itemId;
     }
     catch (...) {
@@ -253,7 +252,7 @@ void CheckoutService::removeItem(int itemId) {
     const int orderId = item.getOrderId();
     const std::string name = item.data().serviceName;
     studio_.removeOrderItem(itemId);
-    studio_.audit(AuditCategory::ORDERS, "Клиент #" + std::to_string(clientId) + " удалил из «Мои покупки» «" + name + "»");
+    studio_.audit(AuditCategory::ORDERS, std::format("Клиент #{} удалил из «Мои покупки» «{}»", std::to_string(clientId), name));
     if (studio_.itemsOfOrder(orderId).empty()) studio_.removeOrder(orderId);
 }
 
@@ -267,7 +266,7 @@ std::vector<const OrderItem*> CheckoutService::unpaidItems() const {
     std::vector<const OrderItem*> v;
     for (const OrderItem* i : studio_.itemsOfClient(clientId))
         if (i->isUnpaid()) v.push_back(i);
-    std::sort(v.begin(), v.end(), [](const OrderItem* a, const OrderItem* b) { return a->getId() < b->getId(); });
+    std::ranges::sort(v, [](const OrderItem* a, const OrderItem* b) { return a->getId() < b->getId(); });
     return v;
 }
 
@@ -289,16 +288,16 @@ std::vector<int> CheckoutService::selectItems(const std::vector<int>& itemIds, i
     if (itemIds.empty()) {
         for (const OrderItem* i : studio_.itemsOfClient(clientId))
             if (i->isUnpaid()) ids.push_back(i->getId());
-        std::sort(ids.begin(), ids.end());
+        std::ranges::sort(ids);
         return ids;
     }
     for (int id : itemIds) {
         const OrderItem& item = studio_.orderItems().get(id);
         if (item.getClientId() != clientId) throw PermissionDeniedException("оплата чужой позиции");
-        if (!item.isUnpaid()) throw ConstraintViolationException("позиция #" + std::to_string(id) + " уже оплачена");
-        if (std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(id);
+        if (!item.isUnpaid()) throw ConstraintViolationException(std::format("позиция #{} уже оплачена", std::to_string(id)));
+        if (std::ranges::find(ids, id) == ids.end()) ids.push_back(id);
     }
-    std::sort(ids.begin(), ids.end());
+    std::ranges::sort(ids);
     return ids;
 }
 
@@ -327,8 +326,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
 
     const PaymentResult paid = gateway.charge(card, total, "Оплата заказа клиента #" + std::to_string(clientId));
     if (!paid.success) {
-        studio_.audit(AuditCategory::PAYMENT, "Платёж клиента #" + std::to_string(clientId) + " отклонён на " +
-                                                  util::formatMoney(total));
+        studio_.audit(AuditCategory::PAYMENT, std::format("Платёж клиента #{} отклонён на {}", std::to_string(clientId), util::formatMoney(total)));
         throw PaymentException(paid.message.empty() ? "платёж отклонён" : paid.message);
     }
 
@@ -352,7 +350,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
         od.discountPercent = studio_.clients().get(clientId).getDiscountPercent();
         od.total = total;
         const int orderId = studio_.addOrder(Order(od));
-        undo.push_back([this, orderId]() { studio_.removeOrder(orderId); });
+        undo.emplace_back([this, orderId]() { studio_.removeOrder(orderId); });
 
         const fs::path orderDir = mediaDir_ / "orders" / std::to_string(orderId);
         bool dirCreated = false;
@@ -379,7 +377,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
                     const std::string genre = text(DetailKey::kGenre);
                     projectId = studio_.createProject(Project(0, clientId, title, genre.empty() ? kDefaultGenre : genre));
                     const int newProjectId = projectId;
-                    undo.push_back([this, newProjectId]() { studio_.removeProject(newProjectId); });
+                    undo.emplace_back([this, newProjectId]() { studio_.removeProject(newProjectId); });
                 }
                 // Материал принят: проект переходит на этап записи (откатить этап нельзя, он только вперёд)
                 if (needsRecordingStage && studio_.projects().get(projectId).getStatus() < ProjectStatus::RECORDING)
@@ -421,7 +419,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
                     studio_.discardRequest(requestId);
                     throw;
                 }
-                undo.push_back([this, requestId]() { studio_.discardRequest(requestId); });
+                undo.emplace_back([this, requestId]() { studio_.discardRequest(requestId); });
             }
 
             // Копирование файлов в media/orders/<orderId>/
@@ -433,36 +431,36 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
                     fs::create_directories(orderDir, ec);
                     if (ec) throw FileException("не удалось создать каталог заказа");
                     dirCreated = true;
-                    undo.push_back([orderDir]() {
+                    undo.emplace_back([orderDir]() {
                         std::error_code e;
                         fs::remove_all(orderDir, e);
                     });
                 }
                 const std::string ext = pathFromUtf8(src.path).extension().string();
-                const std::string name = std::to_string(itemId) + "_" + std::to_string(k + 1) + "_" +
-                                         safeStem(pathFromUtf8(src.path).filename().string()) + ext;
+                const std::string name = std::format("{}_{}_{}{}",
+                    std::to_string(itemId), std::to_string(k + 1), safeStem(pathFromUtf8(src.path).filename().string()), ext);
                 fs::copy_file(pathFromUtf8(src.path), orderDir / name, fs::copy_options::none, ec);
                 if (ec) throw FileException("не удалось скопировать файл: " + src.path);
                 OrderFile dst;
                 dst.role = src.role;
-                dst.path = "orders/" + std::to_string(orderId) + "/" + name;
+                dst.path = std::format("orders/{}/{}", std::to_string(orderId), name);
                 dst.sizeBytes = src.sizeBytes;
                 stored.push_back(std::move(dst));
             }
 
             // Возврат позиции выполняется первым (последним добавлен): проект и сессия освобождаются после него
-            undo.push_back([this, itemId, backup]() { studio_.orderItemMutable(itemId) = backup; });
+            undo.emplace_back([this, itemId, backup]() { studio_.orderItemMutable(itemId) = backup; });
             item.applyPayment(orderId, plan.price, engineerId, sessionId, projectId, std::move(stored));
         }
 
         // Уведомления: клиенту, звукорежиссёрам и администраторам (откатываются вместе с оплатой)
         const auto keep = [&created](const std::vector<int>& newIds) { created.insert(created.end(), newIds.begin(), newIds.end()); };
-        undo.push_back([this, &created]() {
+        undo.emplace_back([this, &created]() {
             for (int id : created) studio_.removeNotification(id);
         });
         keep(studio_.notifyClient(clientId, NotificationType::PAYMENT_CONFIRMED, "Оплата подтверждена",
-                                  "Заказ #" + std::to_string(orderId) + " на сумму " + util::formatMoney(total) +
-                                      " оплачен. Позиций: " + std::to_string(plans.size()) + ".",
+                                  std::format("Заказ #{} на сумму {} оплачен. Позиций: {}.",
+                                      std::to_string(orderId), util::formatMoney(total), std::to_string(plans.size())),
                                   orderId));
         for (const Plan& plan : plans) {
             const OrderItemData& d = plan.item->data();
@@ -474,14 +472,13 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
             }
             else {
                 keep(studio_.notifyAdmins(NotificationType::NEW_QUEUE_ORDER, "Новый заказ в очереди",
-                                          "«" + d.serviceName + "» (клиент #" + std::to_string(clientId) + "), заказ #" +
-                                              std::to_string(orderId) + ".",
+                                          std::format("«{}» (клиент #{}), заказ #{}.",
+                                              d.serviceName, std::to_string(clientId), std::to_string(orderId)),
                                           orderId));
             }
         }
-        studio_.audit(AuditCategory::PAYMENT, "Оплачен заказ #" + std::to_string(orderId) + " клиента #" +
-                                                  std::to_string(clientId) + " на " + util::formatMoney(total) +
-                                                  ", позиций: " + std::to_string(plans.size()));
+        studio_.audit(AuditCategory::PAYMENT, std::format("Оплачен заказ #{} клиента #{} на {}, позиций: {}",
+            std::to_string(orderId), std::to_string(clientId), util::formatMoney(total), std::to_string(plans.size())));
     }
     catch (...) {
         rollback();

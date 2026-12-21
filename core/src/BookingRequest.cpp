@@ -42,30 +42,33 @@ void validateRequestStatus(const RequestData& data) {
 
 std::string toString(RequestStatus s) {
     switch (s) {
-    case RequestStatus::PENDING: return "PENDING";
-    case RequestStatus::APPROVED: return "APPROVED";
-    case RequestStatus::REJECTED: return "REJECTED";
-    case RequestStatus::CANCELLED: return "CANCELLED";
+        using enum RequestStatus;
+    case PENDING: return "PENDING";
+    case APPROVED: return "APPROVED";
+    case REJECTED: return "REJECTED";
+    case CANCELLED: return "CANCELLED";
     }
     return "?";
 }
 
 std::string statusLabel(RequestStatus s) {
     switch (s) {
-    case RequestStatus::PENDING: return "ожидает";
-    case RequestStatus::APPROVED: return "одобрена";
-    case RequestStatus::REJECTED: return "отклонена";
-    case RequestStatus::CANCELLED: return "отменена";
+        using enum RequestStatus;
+    case PENDING: return "ожидает";
+    case APPROVED: return "одобрена";
+    case REJECTED: return "отклонена";
+    case CANCELLED: return "отменена";
     }
     return "?";
 }
 
 RequestStatus requestStatusFromString(const std::string& s) {
+    using enum RequestStatus;
     for (auto st : {
-             RequestStatus::PENDING,
-             RequestStatus::APPROVED,
-             RequestStatus::REJECTED,
-             RequestStatus::CANCELLED }) {
+             PENDING,
+             APPROVED,
+             REJECTED,
+             CANCELLED }) {
         if (toString(st) == s) return st;
     }
     throw ValidationException("неизвестный статус заявки: " + s);
@@ -120,21 +123,23 @@ void BookingRequest::setId(int id) {
 }
 
 void BookingRequest::approve(int sessionId, const DateTime& decidedAt) {
-    if (d_.status != RequestStatus::PENDING) {
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(RequestStatus::APPROVED));
+    using enum RequestStatus;
+    if (d_.status != PENDING) {
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(APPROVED));
     }
     if (sessionId <= 0) {
         throw ValidationException("идентификатор созданной сессии должен быть положительным");
     }
-    d_.status = RequestStatus::APPROVED;
+    d_.status = APPROVED;
     d_.sessionId = sessionId;
     d_.decidedAt = decidedAt;
     d_.decisionNote.clear();
 }
 
 void BookingRequest::reject(const std::string& reason, const DateTime& decidedAt) {
-    if (d_.status != RequestStatus::PENDING) {
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(RequestStatus::REJECTED));
+    using enum RequestStatus;
+    if (d_.status != PENDING) {
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(REJECTED));
     }
     const std::string trimmed = util::trim(reason);
     if (trimmed.empty()) {
@@ -143,17 +148,18 @@ void BookingRequest::reject(const std::string& reason, const DateTime& decidedAt
     if (util::utf8Length(trimmed) > kMaxDecisionNoteLength) {
         throw ValidationException("причина отклонения заявки не должна превышать 300 символов");
     }
-    d_.status = RequestStatus::REJECTED;
+    d_.status = REJECTED;
     d_.decisionNote = trimmed;
     d_.decidedAt = decidedAt;
     d_.sessionId = 0;
 }
 
 void BookingRequest::cancel(const DateTime& decidedAt) {
-    if (d_.status != RequestStatus::PENDING) {
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(RequestStatus::CANCELLED));
+    using enum RequestStatus;
+    if (d_.status != PENDING) {
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(CANCELLED));
     }
-    d_.status = RequestStatus::CANCELLED;
+    d_.status = CANCELLED;
     d_.decidedAt = decidedAt;
     d_.sessionId = 0;
 }

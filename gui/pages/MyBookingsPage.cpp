@@ -18,9 +18,10 @@ enum Column { ColTime, ColKind, ColRoom, ColEngineer, ColStatus, ColNote };
 
 QString statusText(SessionStatus s) {
     switch (s) {
-    case SessionStatus::PLANNED: return Format::ru("Запланирована");
-    case SessionStatus::CONFIRMED: return Format::ru("Подтверждена");
-    case SessionStatus::CANCELLED: return Format::ru("Отменена");
+        using enum SessionStatus;
+    case PLANNED: return Format::ru("Запланирована");
+    case CONFIRMED: return Format::ru("Подтверждена");
+    case CANCELLED: return Format::ru("Отменена");
     }
     return QString();
 }
@@ -45,7 +46,7 @@ void MyBookingsPage::refresh() {
     std::vector<const Session*> mine;
     for (const auto& s : context_.studio().sessions())
         if (s->clientId() == clientId) mine.push_back(s.get());
-    std::sort(mine.begin(), mine.end(), [](const Session* a, const Session* b) { return a->start() > b->start(); });
+    std::ranges::sort(mine, [](const Session* a, const Session* b) { return a->start() > b->start(); });
 
     table_->setRowCount(static_cast<int>(mine.size()));
     int row = 0;

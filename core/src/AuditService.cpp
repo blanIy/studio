@@ -22,7 +22,7 @@ std::vector<const AuditEntry*> AuditService::entries(const AuditFilter& f) const
         if (!actor.empty() && util::toLowerUtf8(e.getActor()).find(actor) == std::string::npos) continue;
         out.push_back(&e);
     }
-    std::sort(out.begin(), out.end(), [](const AuditEntry* a, const AuditEntry* b) {
+    std::ranges::sort(out, [](const AuditEntry* a, const AuditEntry* b) {
         if (a->getTime() != b->getTime()) return a->getTime() > b->getTime();
         return a->getId() > b->getId();
     });

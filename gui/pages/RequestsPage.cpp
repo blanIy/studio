@@ -186,12 +186,13 @@ RequestsPage::RequestsPage(AppContext& context, ThemeManager& themeManager, QWid
 
 QColor RequestsPage::statusColorFor(RequestStatus st) const {
     switch (st) {
-    case RequestStatus::APPROVED:
+        using enum RequestStatus;
+    case APPROVED:
         return themeManager_.color(QStringLiteral("success"));
-    case RequestStatus::PENDING:
+    case PENDING:
         return themeManager_.color(QStringLiteral("warning"));
-    case RequestStatus::REJECTED:
-    case RequestStatus::CANCELLED:
+    case REJECTED:
+    case CANCELLED:
     default:
         return themeManager_.color(QStringLiteral("danger"));
     }

@@ -1,5 +1,6 @@
 ﻿#include "Invoice.h"
 
+#include <format>
 #include <iostream>
 #include <sstream>
 
@@ -20,7 +21,7 @@ void Invoice::setId(int id) {
 }
 
 void Invoice::processPayment(const DateTime& when) {
-    if (paid_) throw ConstraintViolationException("счёт #" + std::to_string(id_) + " уже оплачен");
+    if (paid_) throw ConstraintViolationException(std::format("счёт #{} уже оплачен", std::to_string(id_)));
     paid_ = true;
     paymentDate_ = when.toString();
 }

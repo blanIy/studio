@@ -156,13 +156,14 @@ QColor WeekScheduleGrid::sessionFillColor(const Session& s) const {
         return themeManager_.color(QStringLiteral("warning"));
     }
     switch (s.type()) {
-    case SessionType::RECORDING:
+        using enum SessionType;
+    case RECORDING:
         return themeManager_.color(QStringLiteral("accent"));
-    case SessionType::MIXING:
+    case MIXING:
         return themeManager_.color(QStringLiteral("info"));
-    case SessionType::MASTERING:
+    case MASTERING:
         return themeManager_.color(QStringLiteral("success"));
-    case SessionType::REHEARSAL:
+    case REHEARSAL:
     default:
         return themeManager_.color(QStringLiteral("accent_hover"));
     }

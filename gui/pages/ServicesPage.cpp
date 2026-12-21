@@ -29,13 +29,14 @@ namespace {
 
     QString calcParamLabelForType(SessionType t) {
         switch (t) {
-        case SessionType::RECORDING:
+            using enum SessionType;
+        case RECORDING:
             return QString::fromUtf8("Треков:");
-        case SessionType::MIXING:
+        case MIXING:
             return QString::fromUtf8("Стемов:");
-        case SessionType::MASTERING:
+        case MASTERING:
             return QString::fromUtf8("Формат выдачи:");
-        case SessionType::REHEARSAL:
+        case REHEARSAL:
         default:
             return QString::fromUtf8("Музыкантов:");
         }

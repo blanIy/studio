@@ -29,7 +29,7 @@ namespace {
             "iloveyou1",  "monkey123"
         };
         const std::string lower = toLowerAscii(password);
-        return std::find(kCommon.begin(), kCommon.end(), lower) != kCommon.end();
+        return std::ranges::find(kCommon, lower) != kCommon.end();
     }
 
 }
@@ -40,37 +40,37 @@ std::vector<std::string> PasswordPolicy::validateLogin(const std::string& login)
     // Логин-email: например, gleb@mail.ru
     if (login.find('@') != std::string::npos) {
         if (login.size() < 6 || login.size() > 64) {
-            errors.push_back("логин-email должен содержать от 6 до 64 символов");
+            errors.emplace_back("логин-email должен содержать от 6 до 64 символов");
         }
         const auto at = login.find('@');
         const bool singleAt = login.find('@', at + 1) == std::string::npos;
         const bool hasLocal = at > 0;
         const auto dot = login.find('.', at);
         const bool hasDomain = dot != std::string::npos && dot > at + 1 && dot + 1 < login.size();
-        const bool validChars = std::all_of(login.begin(), login.end(), [](unsigned char c) {
+        const bool validChars = std::ranges::all_of(login, [](unsigned char c) {
             return std::isalnum(c) || c == '@' || c == '.' || c == '_' || c == '-' || c == '+';
             });
         if (!singleAt || !hasLocal || !hasDomain) {
-            errors.push_back("email-логин должен иметь вид имя@домен.зона");
+            errors.emplace_back("email-логин должен иметь вид имя@домен.зона");
         }
         if (!validChars) {
-            errors.push_back("email-логин может содержать латинские буквы, цифры и знаки @ . _ - +");
+            errors.emplace_back("email-логин может содержать латинские буквы, цифры и знаки @ . _ - +");
         }
         return errors;
     }
 
     // Обычный логин: имя пользователя
     if (login.size() < 4 || login.size() > 20) {
-        errors.push_back("логин должен содержать от 4 до 20 символов");
+        errors.emplace_back("логин должен содержать от 4 до 20 символов");
     }
     if (!login.empty() && std::isdigit(static_cast<unsigned char>(login.front()))) {
-        errors.push_back("логин не должен начинаться с цифры");
+        errors.emplace_back("логин не должен начинаться с цифры");
     }
-    const bool validChars = std::all_of(login.begin(), login.end(), [](unsigned char c) {
+    const bool validChars = std::ranges::all_of(login, [](unsigned char c) {
         return std::isalnum(c) || c == '_';
         });
     if (!validChars) {
-        errors.push_back("логин может содержать только латинские буквы, цифры и знак '_' (или быть адресом email)");
+        errors.emplace_back("логин может содержать только латинские буквы, цифры и знак '_' (или быть адресом email)");
     }
     return errors;
 }
@@ -81,7 +81,7 @@ std::vector<std::string> PasswordPolicy::validatePassword(const std::string& log
     std::vector<std::string> violations;
 
     if (password.size() < 8 || password.size() > 64) {
-        violations.push_back("длина пароля должна быть от 8 до 64 символов");
+        violations.emplace_back("длина пароля должна быть от 8 до 64 символов");
     }
 
     bool hasUpper = false;
@@ -99,35 +99,35 @@ std::vector<std::string> PasswordPolicy::validatePassword(const std::string& log
     }
 
     if (!hasUpper) {
-        violations.push_back("пароль должен содержать хотя бы одну заглавную латинскую букву");
+        violations.emplace_back("пароль должен содержать хотя бы одну заглавную латинскую букву");
     }
     if (!hasLower) {
-        violations.push_back("пароль должен содержать хотя бы одну строчную латинскую букву");
+        violations.emplace_back("пароль должен содержать хотя бы одну строчную латинскую букву");
     }
     if (!hasDigit) {
-        violations.push_back("пароль должен содержать хотя бы одну цифру");
+        violations.emplace_back("пароль должен содержать хотя бы одну цифру");
     }
     if (!hasSpecial) {
-        violations.push_back("пароль должен содержать хотя бы один спецсимвол (например, ! @ # $ % & * - _ + / .)");
+        violations.emplace_back("пароль должен содержать хотя бы один спецсимвол (например, ! @ # $ % & * - _ + / .)");
     }
     if (hasSpace) {
-        violations.push_back("пароль не должен содержать пробелы");
+        violations.emplace_back("пароль не должен содержать пробелы");
     }
 
     if (!login.empty()) {
         const std::string lowerPass = toLowerAscii(password);
         const std::string lowerLogin = toLowerAscii(login);
         if (lowerPass.find(lowerLogin) != std::string::npos) {
-            violations.push_back("пароль не должен содержать логин");
+            violations.emplace_back("пароль не должен содержать логин");
         }
     }
 
     if (isCommonPassword(password)) {
-        violations.push_back("пароль входит в список слишком простых и распространённых");
+        violations.emplace_back("пароль входит в список слишком простых и распространённых");
     }
 
     if (password != confirm) {
-        violations.push_back("пароль и его подтверждение не совпадают");
+        violations.emplace_back("пароль и его подтверждение не совпадают");
     }
 
     return violations;

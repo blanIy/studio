@@ -31,13 +31,14 @@ namespace {
 
     QString paramCaptionForType(SessionType t) {
         switch (t) {
-        case SessionType::RECORDING:
+            using enum SessionType;
+        case RECORDING:
             return QString::fromUtf8("Количество треков:");
-        case SessionType::MIXING:
+        case MIXING:
             return QString::fromUtf8("Количество стемов:");
-        case SessionType::MASTERING:
+        case MASTERING:
             return QString::fromUtf8("Количество форматов выдачи:");
-        case SessionType::REHEARSAL:
+        case REHEARSAL:
         default:
             return QString::fromUtf8("Количество музыкантов:");
         }

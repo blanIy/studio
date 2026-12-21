@@ -16,40 +16,42 @@ const NotificationType kAll[] = {
 
 std::string toString(NotificationType t) {
     switch (t) {
-        case NotificationType::PAYMENT_CONFIRMED: return "PAYMENT_CONFIRMED";
-        case NotificationType::ORDER_IN_PROGRESS: return "ORDER_IN_PROGRESS";
-        case NotificationType::ORDER_DONE: return "ORDER_DONE";
-        case NotificationType::SESSION_REMINDER: return "SESSION_REMINDER";
-        case NotificationType::SESSION_RESCHEDULED: return "SESSION_RESCHEDULED";
-        case NotificationType::SESSION_CANCELLED: return "SESSION_CANCELLED";
-        case NotificationType::SESSION_REASSIGNED: return "SESSION_REASSIGNED";
-        case NotificationType::ROOM_CHANGED: return "ROOM_CHANGED";
-        case NotificationType::REFUND: return "REFUND";
-        case NotificationType::RESCHEDULE_OFFER: return "RESCHEDULE_OFFER";
-        case NotificationType::TASK_ASSIGNED: return "TASK_ASSIGNED";
-        case NotificationType::NEW_QUEUE_ORDER: return "NEW_QUEUE_ORDER";
-        case NotificationType::EQUIPMENT_FAILURE: return "EQUIPMENT_FAILURE";
-        case NotificationType::OFFER_ANSWERED: return "OFFER_ANSWERED";
+        using enum NotificationType;
+        case PAYMENT_CONFIRMED: return "PAYMENT_CONFIRMED";
+        case ORDER_IN_PROGRESS: return "ORDER_IN_PROGRESS";
+        case ORDER_DONE: return "ORDER_DONE";
+        case SESSION_REMINDER: return "SESSION_REMINDER";
+        case SESSION_RESCHEDULED: return "SESSION_RESCHEDULED";
+        case SESSION_CANCELLED: return "SESSION_CANCELLED";
+        case SESSION_REASSIGNED: return "SESSION_REASSIGNED";
+        case ROOM_CHANGED: return "ROOM_CHANGED";
+        case REFUND: return "REFUND";
+        case RESCHEDULE_OFFER: return "RESCHEDULE_OFFER";
+        case TASK_ASSIGNED: return "TASK_ASSIGNED";
+        case NEW_QUEUE_ORDER: return "NEW_QUEUE_ORDER";
+        case EQUIPMENT_FAILURE: return "EQUIPMENT_FAILURE";
+        case OFFER_ANSWERED: return "OFFER_ANSWERED";
     }
     return "?";
 }
 
 std::string notificationTypeLabel(NotificationType t) {
     switch (t) {
-        case NotificationType::PAYMENT_CONFIRMED: return "Оплата";
-        case NotificationType::ORDER_IN_PROGRESS: return "Заказ в работе";
-        case NotificationType::ORDER_DONE: return "Заказ готов";
-        case NotificationType::SESSION_REMINDER: return "Напоминание";
-        case NotificationType::SESSION_RESCHEDULED: return "Сеанс перенесён";
-        case NotificationType::SESSION_CANCELLED: return "Сеанс отменён";
-        case NotificationType::SESSION_REASSIGNED: return "Смена звукорежиссёра";
-        case NotificationType::ROOM_CHANGED: return "Замена зала";
-        case NotificationType::REFUND: return "Возврат";
-        case NotificationType::RESCHEDULE_OFFER: return "Предложение переноса";
-        case NotificationType::TASK_ASSIGNED: return "Новое задание";
-        case NotificationType::NEW_QUEUE_ORDER: return "Новый заказ в очереди";
-        case NotificationType::EQUIPMENT_FAILURE: return "Поломка оборудования";
-        case NotificationType::OFFER_ANSWERED: return "Ответ на предложение";
+        using enum NotificationType;
+        case PAYMENT_CONFIRMED: return "Оплата";
+        case ORDER_IN_PROGRESS: return "Заказ в работе";
+        case ORDER_DONE: return "Заказ готов";
+        case SESSION_REMINDER: return "Напоминание";
+        case SESSION_RESCHEDULED: return "Сеанс перенесён";
+        case SESSION_CANCELLED: return "Сеанс отменён";
+        case SESSION_REASSIGNED: return "Смена звукорежиссёра";
+        case ROOM_CHANGED: return "Замена зала";
+        case REFUND: return "Возврат";
+        case RESCHEDULE_OFFER: return "Предложение переноса";
+        case TASK_ASSIGNED: return "Новое задание";
+        case NEW_QUEUE_ORDER: return "Новый заказ в очереди";
+        case EQUIPMENT_FAILURE: return "Поломка оборудования";
+        case OFFER_ANSWERED: return "Ответ на предложение";
     }
     return "?";
 }

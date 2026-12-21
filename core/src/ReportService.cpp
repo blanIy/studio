@@ -65,7 +65,7 @@ RevenueReport ReportService::revenue(const DateTime& from, const DateTime& to) c
         line.refunds = roundMoney(line.refunds);
         rep.byService.push_back(line);
     }
-    std::sort(rep.byService.begin(), rep.byService.end(), [](const RevenueLine& a, const RevenueLine& b) {
+    std::ranges::sort(rep.byService, [](const RevenueLine& a, const RevenueLine& b) {
         if (a.net() != b.net()) return a.net() > b.net();
         return a.name < b.name;
     });
@@ -126,7 +126,7 @@ PayrollReport ReportService::buildPayroll(const SoundEngineer& eng, const DateTi
         line.amount = roundMoney(line.base * line.percent / 100.0);
         rep.lines.push_back(line);
     }
-    std::sort(rep.lines.begin(), rep.lines.end(), [](const PayrollLine& a, const PayrollLine& b) {
+    std::ranges::sort(rep.lines, [](const PayrollLine& a, const PayrollLine& b) {
         if (a.date != b.date) return a.date < b.date;
         return a.sessionId != b.sessionId ? a.sessionId < b.sessionId : a.itemId < b.itemId;
     });
@@ -230,7 +230,7 @@ EfficiencyReport ReportService::efficiency(const DateTime& from, const DateTime&
         const long long start = s->start().toMinutes();
         if (start >= r.from && start < r.to) sessions.push_back(s.get());
     }
-    std::sort(sessions.begin(), sessions.end(), [](const Session* a, const Session* b) { return a->getId() < b->getId(); });
+    std::ranges::sort(sessions, [](const Session* a, const Session* b) { return a->getId() < b->getId(); });
     rep.sessionsConsidered = static_cast<int>(sessions.size());
 
     std::map<DayKey, std::vector<TimeSpan>> actual;
@@ -285,7 +285,7 @@ std::vector<const AuditEntry*> ReportService::failureLog(const DateTime& from, c
         const long long t = e.getTime().toMinutes();
         if (t >= r.from && t < r.to) out.push_back(&e);
     }
-    std::sort(out.begin(), out.end(), [](const AuditEntry* a, const AuditEntry* b) {
+    std::ranges::sort(out, [](const AuditEntry* a, const AuditEntry* b) {
         if (a->getTime() != b->getTime()) return a->getTime() > b->getTime();
         return a->getId() > b->getId();
     });

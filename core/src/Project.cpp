@@ -7,26 +7,29 @@
 
 std::string toString(ProjectStatus s) {
     switch (s) {
-        case ProjectStatus::DEMO: return "DEMO";
-        case ProjectStatus::RECORDING: return "RECORDING";
-        case ProjectStatus::MIXING: return "MIXING";
-        case ProjectStatus::MASTERED: return "MASTERED";
+        using enum ProjectStatus;
+        case DEMO: return "DEMO";
+        case RECORDING: return "RECORDING";
+        case MIXING: return "MIXING";
+        case MASTERED: return "MASTERED";
     }
     return "?";
 }
 
 std::string statusLabel(ProjectStatus s) {
     switch (s) {
-        case ProjectStatus::DEMO: return "демо";
-        case ProjectStatus::RECORDING: return "запись";
-        case ProjectStatus::MIXING: return "сведение";
-        case ProjectStatus::MASTERED: return "мастеринг завершён";
+        using enum ProjectStatus;
+        case DEMO: return "демо";
+        case RECORDING: return "запись";
+        case MIXING: return "сведение";
+        case MASTERED: return "мастеринг завершён";
     }
     return "?";
 }
 
 ProjectStatus projectStatusFromString(const std::string& s) {
-    for (auto v : {ProjectStatus::DEMO, ProjectStatus::RECORDING, ProjectStatus::MIXING, ProjectStatus::MASTERED})
+    using enum ProjectStatus;
+    for (auto v : {DEMO, RECORDING, MIXING, MASTERED})
         if (toString(v) == s) return v;
     throw ValidationException("неизвестный статус проекта: " + s);
 }

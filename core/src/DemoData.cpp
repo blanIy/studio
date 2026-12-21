@@ -94,6 +94,7 @@ void seedDemoCatalog(Studio& st, int roomBId) {
 }  // namespace
 
 void seedDemoData(Studio& st) {
+    using enum EquipmentType;
     st.setActor("демо-данные");
     st.noteTime(DateTime(2026, 12, 1, 8, 0));
     const int c1 = st.registerClient(Client(0, "Иван Петров", "+375291112233", "ivan@mail.by", "Северный ветер", 10));
@@ -106,16 +107,16 @@ void seedDemoData(Studio& st) {
                                       SkillSet{Skill::MIXING, Skill::BEATS}, 35.0, 12));
     const int p1 = st.registerProducer(Producer(0, "Олег Лис", "+375291000003", "lis@studio.by", "рок", 20.0));
 
-    const int mic = st.registerEquipment(Equipment(0, "Neumann U87", EquipmentType::MIC, 15.0, false));
-    const int cons = st.registerEquipment(Equipment(0, "SSL Nucleus", EquipmentType::CONSOLE, 0.0, true));
-    const int mon = st.registerEquipment(Equipment(0, "Genelec 8040", EquipmentType::MONITOR, 0.0, true));
-    const int gtr = st.registerEquipment(Equipment(0, "Fender Telecaster", EquipmentType::INSTRUMENT, 10.0, false));
-    const int mic2 = st.registerEquipment(Equipment(0, "Shure SM7B", EquipmentType::MIC, 0.0, false));
+    const int mic = st.registerEquipment(Equipment(0, "Neumann U87", MIC, 15.0, false));
+    const int cons = st.registerEquipment(Equipment(0, "SSL Nucleus", CONSOLE, 0.0, true));
+    const int mon = st.registerEquipment(Equipment(0, "Genelec 8040", MONITOR, 0.0, true));
+    const int gtr = st.registerEquipment(Equipment(0, "Fender Telecaster", INSTRUMENT, 10.0, false));
+    const int mic2 = st.registerEquipment(Equipment(0, "Shure SM7B", MIC, 0.0, false));
     // Запасное оборудование (склад): не установлено ни в одном зале.
-    st.registerEquipment(Equipment(0, "Rode NT1 (резерв)", EquipmentType::MIC, 10.0, false));
-    st.registerEquipment(Equipment(0, "Behringer X32 (резерв)", EquipmentType::CONSOLE, 0.0, true));
-    st.registerEquipment(Equipment(0, "Genelec 8030 (резерв)", EquipmentType::MONITOR, 0.0, true));
-    st.registerEquipment(Equipment(0, "Yamaha P-45 (резерв)", EquipmentType::INSTRUMENT, 10.0, false));
+    st.registerEquipment(Equipment(0, "Rode NT1 (резерв)", MIC, 10.0, false));
+    st.registerEquipment(Equipment(0, "Behringer X32 (резерв)", CONSOLE, 0.0, true));
+    st.registerEquipment(Equipment(0, "Genelec 8030 (резерв)", MONITOR, 0.0, true));
+    st.registerEquipment(Equipment(0, "Yamaha P-45 (резерв)", INSTRUMENT, 10.0, false));
 
     const int r1 = st.registerRoom(StudioRoom(0, "Зал A", 70.0, 60.0));
     const int r2 = st.registerRoom(StudioRoom(0, "Зал B", 50.0, 40.0));

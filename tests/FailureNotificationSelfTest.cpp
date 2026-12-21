@@ -1,4 +1,5 @@
-﻿#include <cassert>
+﻿#include <format>
+#include <cassert>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -128,7 +129,7 @@ struct Env {
         n.params.hours = 2.0;
         n.params.rentedEquipmentIds = std::move(rented);
         n.slotStart = at(day, hour);
-        n.details[DetailKey::kTrackTitle] = "Трек " + std::to_string(day) + "-" + std::to_string(hour);
+        n.details[DetailKey::kTrackTitle] = std::format("Трек {}-{}", std::to_string(day), std::to_string(hour));
         n.details[DetailKey::kGenre] = "рок";
         const int id = checkout.addItem(n, kNow);
         MockPaymentGateway g;

@@ -23,7 +23,7 @@ public:
     }
 
     void remove(int id) {
-        auto it = std::find_if(items_.begin(), items_.end(), [id](const T& x) { return idOf(x) == id; });
+        auto it = std::ranges::find_if(items_, [id](const T& x) { return idOf(x) == id; });
         if (it == items_.end()) throw NotFoundException(entityName_, id);
         items_.erase(it);
     }
@@ -40,11 +40,11 @@ public:
     }
 
     T* find(int id) {
-        auto it = std::find_if(items_.begin(), items_.end(), [id](const T& x) { return idOf(x) == id; });
+        auto it = std::ranges::find_if(items_, [id](const T& x) { return idOf(x) == id; });
         return it == items_.end() ? nullptr : &*it;
     }
     const T* find(int id) const {
-        auto it = std::find_if(items_.begin(), items_.end(), [id](const T& x) { return idOf(x) == id; });
+        auto it = std::ranges::find_if(items_, [id](const T& x) { return idOf(x) == id; });
         return it == items_.end() ? nullptr : &*it;
     }
 
@@ -52,7 +52,7 @@ public:
 
     template <typename Pred>
     const T* findIf(Pred pred) const {
-        auto it = std::find_if(items_.begin(), items_.end(), pred);
+        auto it = std::ranges::find_if(items_, pred);
         return it == items_.end() ? nullptr : &*it;
     }
 

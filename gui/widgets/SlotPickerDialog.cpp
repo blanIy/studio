@@ -126,7 +126,7 @@ void SlotPickerDialog::showDay(const QDate& day) {
     int index = 0;
     for (int m = Studio::kOpenHour * 60; m <= lastStart; m += kStepMinutes, ++index) {
         const DateTime start = Format::fromQDate(day, m);
-        const bool isFree = std::find(free.begin(), free.end(), start) != free.end();
+        const bool isFree = std::ranges::find(free, start) != free.end();
         auto* b = new QPushButton(Format::timeOnly(start), this);
         b->setProperty("tile", QStringLiteral("time"));
         b->setEnabled(isFree);
@@ -174,7 +174,7 @@ void SlotPickerDialog::showNearest() {
             }
         }
     }
-    std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) { return a.start < b.start; });
+    std::ranges::sort(found, [](const Found& a, const Found& b) { return a.start < b.start; });
     if (found.size() > kNearestCount) found.resize(kNearestCount);
 
     if (found.empty()) {

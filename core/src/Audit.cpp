@@ -14,32 +14,34 @@ const AuditCategory kAll[] = {AuditCategory::ACCOUNT,  AuditCategory::PEOPLE,   
 
 std::string toString(AuditCategory c) {
     switch (c) {
-        case AuditCategory::ACCOUNT: return "ACCOUNT";
-        case AuditCategory::PEOPLE: return "PEOPLE";
-        case AuditCategory::EQUIPMENT: return "EQUIPMENT";
-        case AuditCategory::CATALOG: return "CATALOG";
-        case AuditCategory::ORDERS: return "ORDERS";
-        case AuditCategory::PAYMENT: return "PAYMENT";
-        case AuditCategory::SESSIONS: return "SESSIONS";
-        case AuditCategory::PROJECTS: return "PROJECTS";
-        case AuditCategory::FAILURE: return "FAILURE";
-        case AuditCategory::OTHER: return "OTHER";
+        using enum AuditCategory;
+        case ACCOUNT: return "ACCOUNT";
+        case PEOPLE: return "PEOPLE";
+        case EQUIPMENT: return "EQUIPMENT";
+        case CATALOG: return "CATALOG";
+        case ORDERS: return "ORDERS";
+        case PAYMENT: return "PAYMENT";
+        case SESSIONS: return "SESSIONS";
+        case PROJECTS: return "PROJECTS";
+        case FAILURE: return "FAILURE";
+        case OTHER: return "OTHER";
     }
     return "?";
 }
 
 std::string auditCategoryLabel(AuditCategory c) {
     switch (c) {
-        case AuditCategory::ACCOUNT: return "Учётные записи и вход";
-        case AuditCategory::PEOPLE: return "Клиенты и персонал";
-        case AuditCategory::EQUIPMENT: return "Залы и оборудование";
-        case AuditCategory::CATALOG: return "Каталог услуг";
-        case AuditCategory::ORDERS: return "Заказы";
-        case AuditCategory::PAYMENT: return "Оплата и счета";
-        case AuditCategory::SESSIONS: return "Сессии и расписание";
-        case AuditCategory::PROJECTS: return "Проекты и треки";
-        case AuditCategory::FAILURE: return "Поломки оборудования";
-        case AuditCategory::OTHER: return "Прочее";
+        using enum AuditCategory;
+        case ACCOUNT: return "Учётные записи и вход";
+        case PEOPLE: return "Клиенты и персонал";
+        case EQUIPMENT: return "Залы и оборудование";
+        case CATALOG: return "Каталог услуг";
+        case ORDERS: return "Заказы";
+        case PAYMENT: return "Оплата и счета";
+        case SESSIONS: return "Сессии и расписание";
+        case PROJECTS: return "Проекты и треки";
+        case FAILURE: return "Поломки оборудования";
+        case OTHER: return "Прочее";
     }
     return "?";
 }

@@ -35,7 +35,8 @@ void ThemeManager::setMode(ThemeMode m) {
 }
 
 void ThemeManager::toggle() {
-    setMode(mode_ == ThemeMode::Dark ? ThemeMode::Light : ThemeMode::Dark);
+    using enum ThemeMode;
+    setMode(mode_ == Dark ? Light : Dark);
 }
 
 QHash<QString, QColor> ThemeManager::tokensFor(ThemeMode m) const {

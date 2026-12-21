@@ -1,4 +1,5 @@
 ﻿#include "AdminService.h"
+#include <format>
 
 #include "Exceptions.h"
 #include "PasswordHasher.h"
@@ -53,9 +54,8 @@ void AdminService::updateEngineer(int engineerId, const EngineerForm& form) {
     SoundEngineer draft = studio_.engineers().get(engineerId);
     fillEngineer(draft, form);
     studio_.engineerMutable(engineerId) = draft;
-    studio_.audit(AuditCategory::PEOPLE, "Изменены данные звукорежиссёра #" + std::to_string(engineerId) +
-                                             " (ставка " + util::num(form.payRatePerHour) + ", за трек " +
-                                             util::num(form.perTrackPercent) + "%)");
+    studio_.audit(AuditCategory::PEOPLE, std::format("Изменены данные звукорежиссёра #{} (ставка {}, за трек {}%)",
+        std::to_string(engineerId), util::num(form.payRatePerHour), util::num(form.perTrackPercent)));
 }
 
 void AdminService::removeEngineer(int engineerId) {
@@ -98,8 +98,7 @@ void AdminService::updateRoomRates(int roomId, double recordingRate, double rent
     draft.setRecordingRate(recordingRate);
     draft.setRentalRate(rentalRate);
     studio_.roomMutable(roomId) = draft;
-    studio_.audit(AuditCategory::EQUIPMENT, "Изменены цены зала #" + std::to_string(roomId) + ": запись " +
-                                                util::num(recordingRate) + ", аренда " + util::num(rentalRate));
+    studio_.audit(AuditCategory::EQUIPMENT, std::format("Изменены цены зала #{}: запись {}, аренда {}", std::to_string(roomId), util::num(recordingRate), util::num(rentalRate)));
 }
 
 void AdminService::removeRoom(int roomId) {
@@ -175,19 +174,20 @@ void AdminService::resetPassword(int userId, const std::string& newPassword) {
 }
 
 void AdminService::removeUser(int userId) {
+    using enum Role;
     auth_.require(Permission::ManageUsers);
     const User& user = studio_.users().get(userId);
     if (const User* current = auth_.currentUser(); current != nullptr && current->getId() == userId)
         throw ConstraintViolationException("нельзя удалить учётную запись, под которой вы вошли");
-    if (user.getRole() == Role::ADMIN) {
+    if (user.getRole() == ADMIN) {
         std::size_t admins = 0;
         for (const User& u : studio_.users())
-            if (u.getRole() == Role::ADMIN) ++admins;
+            if (u.getRole() == ADMIN) ++admins;
         if (admins <= 1) throw ConstraintViolationException("нельзя удалить последнего администратора");
     }
-    if (user.getRole() == Role::CLIENT)
+    if (user.getRole() == CLIENT)
         throw ConstraintViolationException("учётная запись клиента удаляется вместе с клиентом");
     const std::string login = user.getLogin();
     studio_.usersMutable().remove(userId);
-    studio_.audit(AuditCategory::ACCOUNT, "Удалена учётная запись #" + std::to_string(userId) + " (" + login + ")");
+    studio_.audit(AuditCategory::ACCOUNT, std::format("Удалена учётная запись #{} ({})", std::to_string(userId), login));
 }

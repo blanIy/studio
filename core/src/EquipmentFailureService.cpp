@@ -1,5 +1,6 @@
 ﻿#include "EquipmentFailureService.h"
 
+#include <format>
 #include <algorithm>
 
 #include "Exceptions.h"
@@ -10,7 +11,7 @@ namespace {
 
 bool rents(const Session& s, int equipmentId) {
     const auto& ids = s.rentedEquipmentIds();
-    return std::find(ids.begin(), ids.end(), equipmentId) != ids.end();
+    return std::ranges::find(ids, equipmentId) != ids.end();
 }
 
 }  // namespace
@@ -44,8 +45,7 @@ double EquipmentFailureService::refundShare(const Session& s, double amount, con
     const double value = std::min(share, room);
     if (value <= 0.0) return 0.0;
     item.addRefund(value);
-    studio_.audit(AuditCategory::FAILURE, "Условный возврат " + util::formatMoney(value) + " по позиции #" +
-                                              std::to_string(item.getId()) + ": " + why);
+    studio_.audit(AuditCategory::FAILURE, std::format("Условный возврат {} по позиции #{}: {}", util::formatMoney(value), std::to_string(item.getId()), why));
     return value;
 }
 
@@ -55,12 +55,13 @@ double EquipmentFailureService::roomPriceDifference(const Session& s, int oldRoo
     double oldRate = 0.0;
     double newRate = 0.0;
     switch (s.type()) {
-        case SessionType::RECORDING:
-        case SessionType::REHEARSAL:
+        using enum SessionType;
+        case RECORDING:
+        case REHEARSAL:
             oldRate = a.getRecordingRatePerHour();
             newRate = b.getRecordingRatePerHour();
             break;
-        case SessionType::RENTAL:
+        case RENTAL:
             oldRate = a.getRentalRatePerHour();
             newRate = b.getRentalRatePerHour();
             break;
@@ -86,7 +87,7 @@ std::vector<OfferOption> EquipmentFailureService::findWindows(const Session& s, 
                 if (slot > now) all.push_back({room.getId(), slot});
         }
     }
-    std::sort(all.begin(), all.end(), [](const OfferOption& a, const OfferOption& b) {
+    std::ranges::sort(all, [](const OfferOption& a, const OfferOption& b) {
         if (a.start != b.start) return a.start < b.start;
         return a.roomId < b.roomId;
     });
@@ -109,14 +110,14 @@ FailureReport EquipmentFailureService::handle(int equipmentId, const DateTime& n
         if (s->status() != SessionStatus::CONFIRMED || !(s->start() > now)) continue;
         if ((roomDown && s->roomId() == roomId) || rents(*s, equipmentId)) affected.push_back(s->getId());
     }
-    std::sort(affected.begin(), affected.end(), [this](int a, int b) {
+    std::ranges::sort(affected, [this](int a, int b) {
         const Session& x = *studio_.sessions().get(a);
         const Session& y = *studio_.sessions().get(b);
         return x.start() != y.start() ? x.start() < y.start() : a < b;
     });
     report.sessionsAffected = static_cast<int>(affected.size());
-    studio_.audit(AuditCategory::FAILURE, "Поломка оборудования #" + std::to_string(equipmentId) + " «" + name +
-                                              "». Затронуто будущих сессий: " + std::to_string(affected.size()));
+    studio_.audit(AuditCategory::FAILURE, std::format("Поломка оборудования #{} «{}». Затронуто будущих сессий: {}",
+        std::to_string(equipmentId), name, std::to_string(affected.size())));
 
     if (affected.empty()) {
         FailureAction a;
@@ -143,11 +144,10 @@ FailureReport EquipmentFailureService::handle(int equipmentId, const DateTime& n
         a.roomId = roomId;
         a.text = "Заменено запасным «" + studio_.equipment().get(spare).getModel() + "».";
         report.actions.push_back(a);
-        studio_.audit(AuditCategory::FAILURE, "«" + name + "» заменено запасным #" + std::to_string(spare) +
-                                                  "; сессии клиентов сохранены");
+        studio_.audit(AuditCategory::FAILURE, std::format("«{}» заменено запасным #{}; сессии клиентов сохранены", name, std::to_string(spare)));
         studio_.notifyAdmins(NotificationType::EQUIPMENT_FAILURE, "Поломка: " + name,
-                             "Оборудование заменено запасным «" + studio_.equipment().get(spare).getModel() +
-                                 "». Затронуто сессий: " + std::to_string(affected.size()) + ", клиенты ничего не заметят.");
+                             std::format("Оборудование заменено запасным «{}». Затронуто сессий: {}, клиенты ничего не заметят.",
+                                 studio_.equipment().get(spare).getModel(), std::to_string(affected.size())));
         return report;
     }
 
@@ -171,7 +171,7 @@ FailureReport EquipmentFailureService::handle(int equipmentId, const DateTime& n
                                  text, orderId, sid);
             action.text = text;
             report.actions.push_back(action);
-            summary += "\n- сессия #" + std::to_string(sid) + ": снята арендованная позиция";
+            summary += std::format("\n- сессия #{}: снята арендованная позиция", std::to_string(sid));
             continue;
         }
 
@@ -198,7 +198,7 @@ FailureReport EquipmentFailureService::handle(int equipmentId, const DateTime& n
             studio_.notifySessionChange(s, NotificationType::ROOM_CHANGED, "Замена зала", text, now);
             action.text = text;
             report.actions.push_back(action);
-            summary += "\n- сессия #" + std::to_string(sid) + ": перенесена в зал #" + std::to_string(newRoom);
+            summary += std::format("\n- сессия #{}: перенесена в зал #{}", std::to_string(sid), std::to_string(newRoom));
             continue;
         }
 
@@ -230,13 +230,12 @@ FailureReport EquipmentFailureService::handle(int equipmentId, const DateTime& n
         action.offerId = offerId;
         action.text = text;
         report.actions.push_back(action);
-        summary += "\n- сессия #" + std::to_string(sid) + ": клиенту отправлено предложение";
-        studio_.audit(AuditCategory::FAILURE, "Сессия #" + std::to_string(sid) + ": клиенту #" +
-                                                  std::to_string(s.clientId()) + " отправлено предложение #" +
-                                                  std::to_string(offerId));
+        summary += std::format("\n- сессия #{}: клиенту отправлено предложение", std::to_string(sid));
+        studio_.audit(AuditCategory::FAILURE, std::format("Сессия #{}: клиенту #{} отправлено предложение #{}",
+            std::to_string(sid), std::to_string(s.clientId()), std::to_string(offerId)));
     }
     studio_.notifyAdmins(NotificationType::EQUIPMENT_FAILURE, "Поломка: " + name,
-                         "Запасного оборудования нет. Затронуто сессий: " + std::to_string(affected.size()) + "." + summary);
+                         std::format("Запасного оборудования нет. Затронуто сессий: {}.{}", std::to_string(affected.size()), summary));
     return report;
 }
 
@@ -258,7 +257,7 @@ std::vector<const RescheduleOffer*> EquipmentFailureService::myOffers() const {
     std::vector<const RescheduleOffer*> out;
     for (const auto& o : studio_.offers())
         if (o.data().clientId == u->getLinkedPersonId()) out.push_back(&o);
-    std::sort(out.begin(), out.end(), [](const RescheduleOffer* a, const RescheduleOffer* b) { return a->getId() > b->getId(); });
+    std::ranges::sort(out, [](const RescheduleOffer* a, const RescheduleOffer* b) { return a->getId() > b->getId(); });
     return out;
 }
 
@@ -312,10 +311,10 @@ void EquipmentFailureService::acceptOffer(int offerId, int optionIndex, const Da
     offer.accept(optionIndex);
     if (const OrderItem* found = studio_.orderItemOfSession(s.getId()))
         if (found->status() == OrderItemStatus::AWAITING_CLIENT) studio_.orderItemMutable(found->getId()).resumeAfterOffer();
-    studio_.audit(AuditCategory::FAILURE, "Клиент принял предложение #" + std::to_string(offerId) + ": сессия #" +
-                                              std::to_string(s.getId()) + " перенесена на " + option.start.toString());
+    studio_.audit(AuditCategory::FAILURE, std::format("Клиент принял предложение #{}: сессия #{} перенесена на {}",
+        std::to_string(offerId), std::to_string(s.getId()), option.start.toString()));
     studio_.notifyAdmins(NotificationType::OFFER_ANSWERED, "Клиент выбрал новое время",
-                         "Сессия #" + std::to_string(s.getId()) + " перенесена: " + studio_.describeSession(s) + ".",
+                         std::format("Сессия #{} перенесена: {}.", std::to_string(s.getId()), studio_.describeSession(s)),
                          0, s.getId(), offerId);
     if (s.engineerId() != 0)
         studio_.notifyEngineer(s.engineerId(), NotificationType::SESSION_RESCHEDULED, "Сеанс перенесён",
@@ -329,10 +328,10 @@ void EquipmentFailureService::declineOffer(int offerId, const DateTime& now) {
     Session& s = studio_.sessionMutable(offer.data().sessionId);
     cancelWithRefund(s, "возврат по желанию клиента из-за поломки оборудования", now, "Сеанс отменён по вашему решению.");
     offer.refund();
-    studio_.audit(AuditCategory::FAILURE, "Клиент отказался от переноса по предложению #" + std::to_string(offerId) +
-                                              ": сессия #" + std::to_string(s.getId()) + " отменена, деньги возвращены");
+    studio_.audit(AuditCategory::FAILURE, std::format("Клиент отказался от переноса по предложению #{}: сессия #{} отменена, деньги возвращены",
+        std::to_string(offerId), std::to_string(s.getId())));
     studio_.notifyAdmins(NotificationType::OFFER_ANSWERED, "Клиент вернул деньги",
-                         "Сессия #" + std::to_string(s.getId()) + " отменена по решению клиента.", 0, s.getId(), offerId);
+                         std::format("Сессия #{} отменена по решению клиента.", std::to_string(s.getId())), 0, s.getId(), offerId);
 }
 
 int EquipmentFailureService::processExpiredOffers(const DateTime& now) {
@@ -349,10 +348,9 @@ int EquipmentFailureService::processExpiredOffers(const DateTime& now) {
             cancelWithRefund(s, "клиент не ответил на предложение до начала сеанса", now,
                              "Вы не ответили на предложение до начала сеанса, запись отменена.");
         offer.expire();
-        studio_.audit(AuditCategory::FAILURE, "Предложение #" + std::to_string(id) + " истекло: сессия #" +
-                                                  std::to_string(s.getId()) + " отменена, деньги возвращены");
+        studio_.audit(AuditCategory::FAILURE, std::format("Предложение #{} истекло: сессия #{} отменена, деньги возвращены", std::to_string(id), std::to_string(s.getId())));
         studio_.notifyAdmins(NotificationType::OFFER_ANSWERED, "Предложение истекло",
-                             "Клиент не ответил: сессия #" + std::to_string(s.getId()) + " отменена, возврат выполнен.", 0,
+                             std::format("Клиент не ответил: сессия #{} отменена, возврат выполнен.", std::to_string(s.getId())), 0,
                              s.getId(), id);
         ++closed;
     }

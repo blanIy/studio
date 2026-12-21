@@ -29,7 +29,7 @@ namespace {
         }
         const std::string ext = toLowerAscii(std::string_view(path).substr(dot + 1));
         static constexpr std::array<std::string_view, 4> kAllowed = { "wav", "mp3", "flac", "ogg" };
-        return std::find(kAllowed.begin(), kAllowed.end(), ext) != kAllowed.end();
+        return std::ranges::find(kAllowed, ext) != kAllowed.end();
     }
 
     bool hasParentTraversalSegment(const std::string& path) {
@@ -69,24 +69,27 @@ namespace {
 
 std::string toString(TrackVersion v) {
     switch (v) {
-    case TrackVersion::DEMO: return "DEMO";
-    case TrackVersion::MIX: return "MIX";
-    case TrackVersion::MASTER: return "MASTER";
+        using enum TrackVersion;
+    case DEMO: return "DEMO";
+    case MIX: return "MIX";
+    case MASTER: return "MASTER";
     }
     return "?";
 }
 
 std::string versionLabel(TrackVersion v) {
     switch (v) {
-    case TrackVersion::DEMO: return "демо";
-    case TrackVersion::MIX: return "микс";
-    case TrackVersion::MASTER: return "мастер";
+        using enum TrackVersion;
+    case DEMO: return "демо";
+    case MIX: return "микс";
+    case MASTER: return "мастер";
     }
     return "?";
 }
 
 TrackVersion trackVersionFromString(const std::string& s) {
-    for (auto v : { TrackVersion::DEMO, TrackVersion::MIX, TrackVersion::MASTER }) {
+    using enum TrackVersion;
+    for (auto v : { DEMO, MIX, MASTER }) {
         if (toString(v) == s) return v;
     }
     throw ValidationException("неизвестная версия трека: " + s);

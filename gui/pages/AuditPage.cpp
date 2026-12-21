@@ -17,6 +17,7 @@ constexpr std::size_t kLimit = 500;
 }
 
 AuditPage::AuditPage(AppContext& context, QWidget* parent) : PageBase(parent), context_(context) {
+    using enum AuditCategory;
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(24, 20, 24, 20);
     root->setSpacing(12);
@@ -24,8 +25,8 @@ AuditPage::AuditPage(AppContext& context, QWidget* parent) : PageBase(parent), c
     auto* bar = new QHBoxLayout();
     category_ = new QComboBox(this);
     category_->addItem(Format::ru("Все категории"), -1);
-    for (AuditCategory c : { AuditCategory::ACCOUNT, AuditCategory::PEOPLE, AuditCategory::EQUIPMENT, AuditCategory::CATALOG, AuditCategory::ORDERS,
-                             AuditCategory::PAYMENT, AuditCategory::SESSIONS, AuditCategory::PROJECTS, AuditCategory::FAILURE, AuditCategory::OTHER })
+    for (AuditCategory c : { ACCOUNT, PEOPLE, EQUIPMENT, CATALOG, ORDERS,
+                             PAYMENT, SESSIONS, PROJECTS, FAILURE, OTHER })
         category_->addItem(Format::qs(auditCategoryLabel(c)), static_cast<int>(c));
     text_ = new QLineEdit(this);
     text_->setPlaceholderText(Format::ru("Поиск по тексту"));

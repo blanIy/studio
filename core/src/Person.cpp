@@ -1,5 +1,6 @@
 ﻿#include "Person.h"
 
+#include <format>
 #include <iostream>
 
 #include "Exceptions.h"
@@ -50,8 +51,7 @@ std::ostream& operator<<(std::ostream& os, const Person& p) {
 
 namespace {
 void requireSize(const std::vector<std::string>& f, std::size_t n, const char* what) {
-    if (f.size() != n) throw ValidationException(std::string("запись «") + what + "» должна содержать " +
-                                                 std::to_string(n) + " полей");
+    if (f.size() != n) throw ValidationException(std::format("запись «{}» должна содержать {} полей", what, std::to_string(n)));
 }
 }  
 

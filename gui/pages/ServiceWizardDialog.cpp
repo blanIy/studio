@@ -339,15 +339,16 @@ std::optional<SessionType> ServiceWizardDialog::slotType() const {
 
 bool ServiceWizardDialog::needsSlot() const {
     switch (service_.wizardTemplate()) {
-    case WizardTemplate::SLOT:
+        using enum WizardTemplate;
+    case SLOT:
         return true;
-    case WizardTemplate::PER_TRACK_ORDER:
+    case PER_TRACK_ORDER:
         return formatCombo_ != nullptr && !formatCombo_->currentData().toBool();
-    case WizardTemplate::BRIEF: {
+    case BRIEF: {
         const Tariff* t = currentTariff();
         return t != nullptr && t->slotHours > 0.0;
     }
-    case WizardTemplate::RELEASE:
+    case RELEASE:
         return false;
     }
     return false;
@@ -430,6 +431,7 @@ void ServiceWizardDialog::fillEquipment() {
 }
 
 void ServiceWizardDialog::updateVisibility() {
+    using enum WizardTemplate;
     const bool slot = needsSlot();
     const std::optional<SessionType> type = slotType();
     const bool engineer = slot && type.has_value() && *type != SessionType::RENTAL;
@@ -439,25 +441,25 @@ void ServiceWizardDialog::updateVisibility() {
 
     for (QWidget* w : slotRows_) {
         const bool isEquip = w == equipmentList_;
-        const bool visible = slot && !(isEquip && service_.wizardTemplate() != WizardTemplate::SLOT);
+        const bool visible = slot && !(isEquip && service_.wizardTemplate() != SLOT);
         form_->setRowVisible(w, visible && !(w == roomCombo_ && roomFixed));
     }
     for (QWidget* w : engineerRows_) form_->setRowVisible(w, engineer);
     for (QWidget* w : recordingRows_) form_->setRowVisible(w, slot);
     if (trackTitleRow_ != nullptr) {
-        const bool titled = service_.wizardTemplate() == WizardTemplate::PER_TRACK_ORDER ? true : slot;
+        const bool titled = service_.wizardTemplate() == PER_TRACK_ORDER ? true : slot;
         form_->setRowVisible(trackTitleRow_, titled);
     }
     if (genreRow_ != nullptr) {
-        const bool genre = service_.wizardTemplate() == WizardTemplate::BRIEF || slot;
+        const bool genre = service_.wizardTemplate() == BRIEF || slot;
         form_->setRowVisible(genreRow_, genre);
     }
     const WizardTemplate tpl = service_.wizardTemplate();
     for (QWidget* w : audioRows_) {
-        const bool visible = tpl == WizardTemplate::RELEASE || online || (tpl == WizardTemplate::BRIEF && slot);
+        const bool visible = tpl == RELEASE || online || (tpl == BRIEF && slot);
         form_->setRowVisible(w, visible);
     }
-    if (tpl == WizardTemplate::BRIEF) {
+    if (tpl == BRIEF) {
         for (QWidget* w : { static_cast<QWidget*>(moodEdit_), static_cast<QWidget*>(referencesEdit_), static_cast<QWidget*>(deadlineEdit_), referenceRow_ })
             if (w != nullptr) form_->setRowVisible(w, !slot);
     }

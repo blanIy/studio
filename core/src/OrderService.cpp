@@ -1,5 +1,6 @@
 ﻿#include "OrderService.h"
 
+#include <format>
 #include <algorithm>
 
 #include "Exceptions.h"
@@ -14,7 +15,7 @@ std::vector<const Order*> OrderService::myOrders() const {
     std::vector<const Order*> out;
     for (const auto& o : studio_.orders())
         if (o.getClientId() == u->getLinkedPersonId() && o.getStatus() == OrderStatus::PAID) out.push_back(&o);
-    std::sort(out.begin(), out.end(), [](const Order* a, const Order* b) {
+    std::ranges::sort(out, [](const Order* a, const Order* b) {
         if (a->getCreatedAt() != b->getCreatedAt()) return a->getCreatedAt() > b->getCreatedAt();
         return a->getId() > b->getId();
     });
@@ -28,7 +29,7 @@ std::vector<const OrderItem*> OrderService::queue() const {
         const OrderItemData& d = i.data();
         if (!d.hasSlot && (d.status == OrderItemStatus::PAID || d.status == OrderItemStatus::IN_PROGRESS)) out.push_back(&i);
     }
-    std::sort(out.begin(), out.end(), [](const OrderItem* a, const OrderItem* b) {
+    std::ranges::sort(out, [](const OrderItem* a, const OrderItem* b) {
         if (a->data().createdAt != b->data().createdAt) return a->data().createdAt < b->data().createdAt;
         return a->getId() < b->getId();
     });
@@ -40,7 +41,7 @@ std::vector<const OrderItem*> OrderService::allPaidItems() const {
     std::vector<const OrderItem*> out;
     for (const auto& i : studio_.orderItems())
         if (!i.isUnpaid()) out.push_back(&i);
-    std::sort(out.begin(), out.end(), [](const OrderItem* a, const OrderItem* b) {
+    std::ranges::sort(out, [](const OrderItem* a, const OrderItem* b) {
         if (a->data().createdAt != b->data().createdAt) return a->data().createdAt > b->data().createdAt;
         return a->getId() > b->getId();
     });
@@ -56,10 +57,9 @@ void OrderService::assignExecutor(int itemId, int engineerId) {
         if (svc.requiredSkills().has(s) && !eng.hasSkill(s))
             throw ConstraintViolationException("у звукорежиссёра нет нужного умения: " + skillLabel(s));
     item.assignExecutor(engineerId);
-    studio_.audit(AuditCategory::ORDERS, "Позиция #" + std::to_string(itemId) + " «" + item.data().serviceName +
-                                             "»: назначен исполнитель " + eng.getName());
+    studio_.audit(AuditCategory::ORDERS, std::format("Позиция #{} «{}»: назначен исполнитель {}", std::to_string(itemId), item.data().serviceName, eng.getName()));
     studio_.notifyEngineer(engineerId, NotificationType::TASK_ASSIGNED, "Новое задание",
-                           "«" + item.data().serviceName + "», заказ #" + std::to_string(item.getOrderId()) + ".",
+                           std::format("«{}», заказ #{}.", item.data().serviceName, std::to_string(item.getOrderId())),
                            item.getOrderId());
 }
 
@@ -69,8 +69,7 @@ void OrderService::adminFinish(int itemId, const DateTime& now) {
     if (item.data().hasSlot) throw ConstraintViolationException("запись в расписании завершается по сессии");
     studio_.noteTime(now);
     item.finish(now);
-    studio_.audit(AuditCategory::ORDERS, "Администратор завершил позицию #" + std::to_string(itemId) + " «" +
-                                             item.data().serviceName + "»");
+    studio_.audit(AuditCategory::ORDERS, std::format("Администратор завершил позицию #{} «{}»", std::to_string(itemId), item.data().serviceName));
     studio_.notifyClient(item.getClientId(), NotificationType::ORDER_DONE, "Заказ готов",
                          "Услуга «" + item.data().serviceName + "» выполнена.", item.getOrderId());
 }
@@ -95,7 +94,7 @@ std::vector<const OrderItem*> OrderService::myTasks() const {
     for (const auto& i : studio_.orderItems())
         if (!i.data().hasSlot && i.data().engineerId == engineerId) out.push_back(&i);
     const auto done = [](const OrderItem* i) { return i->status() == OrderItemStatus::DONE; };
-    std::sort(out.begin(), out.end(), [&done](const OrderItem* a, const OrderItem* b) {
+    std::ranges::sort(out, [&done](const OrderItem* a, const OrderItem* b) {
         if (done(a) != done(b)) return !done(a);
         if (a->data().createdAt != b->data().createdAt) return a->data().createdAt < b->data().createdAt;
         return a->getId() < b->getId();
@@ -106,7 +105,7 @@ std::vector<const OrderItem*> OrderService::myTasks() const {
 void OrderService::startWork(int itemId) {
     OrderItem& item = ownTask(itemId);
     item.start();
-    studio_.audit(AuditCategory::ORDERS, "Позиция #" + std::to_string(itemId) + " «" + item.data().serviceName + "» взята в работу");
+    studio_.audit(AuditCategory::ORDERS, std::format("Позиция #{} «{}» взята в работу", std::to_string(itemId), item.data().serviceName));
     studio_.notifyClient(item.getClientId(), NotificationType::ORDER_IN_PROGRESS, "Заказ в работе",
                          "Услуга «" + item.data().serviceName + "» взята в работу.", item.getOrderId());
 }
@@ -115,15 +114,16 @@ void OrderService::finishWork(int itemId, const DateTime& now) {
     OrderItem& item = ownTask(itemId);
     studio_.noteTime(now);
     item.finish(now);
-    studio_.audit(AuditCategory::ORDERS, "Позиция #" + std::to_string(itemId) + " «" + item.data().serviceName + "» выполнена");
+    studio_.audit(AuditCategory::ORDERS, std::format("Позиция #{} «{}» выполнена", std::to_string(itemId), item.data().serviceName));
     studio_.notifyClient(item.getClientId(), NotificationType::ORDER_DONE, "Заказ готов",
                          "Услуга «" + item.data().serviceName + "» выполнена.", item.getOrderId());
 }
 
 std::string OrderService::statusText(const OrderItem& item, const DateTime& now) const {
+    using enum OrderItemStatus;
     const OrderItemData& d = item.data();
-    if (!d.hasSlot || d.sessionId == 0 || d.status == OrderItemStatus::UNPAID) return statusLabel(d.status);
-    if (d.status == OrderItemStatus::REFUNDED || d.status == OrderItemStatus::AWAITING_CLIENT) return statusLabel(d.status);
+    if (!d.hasSlot || d.sessionId == 0 || d.status == UNPAID) return statusLabel(d.status);
+    if (d.status == REFUNDED || d.status == AWAITING_CLIENT) return statusLabel(d.status);
     const Session& s = *studio_.sessions().get(d.sessionId);
     std::string text;
     if (s.status() == SessionStatus::CANCELLED) text = "Отменено";

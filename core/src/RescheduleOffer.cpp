@@ -1,5 +1,6 @@
 ﻿#include "RescheduleOffer.h"
 
+#include <format>
 #include <ostream>
 
 #include "Exceptions.h"
@@ -8,26 +9,29 @@
 
 std::string toString(OfferStatus s) {
     switch (s) {
-        case OfferStatus::OPEN: return "OPEN";
-        case OfferStatus::ACCEPTED: return "ACCEPTED";
-        case OfferStatus::REFUNDED: return "REFUNDED";
-        case OfferStatus::EXPIRED: return "EXPIRED";
+        using enum OfferStatus;
+        case OPEN: return "OPEN";
+        case ACCEPTED: return "ACCEPTED";
+        case REFUNDED: return "REFUNDED";
+        case EXPIRED: return "EXPIRED";
     }
     return "?";
 }
 
 std::string offerStatusLabel(OfferStatus s) {
     switch (s) {
-        case OfferStatus::OPEN: return "Ждёт ответа";
-        case OfferStatus::ACCEPTED: return "Принято новое время";
-        case OfferStatus::REFUNDED: return "Возврат денег";
-        case OfferStatus::EXPIRED: return "Истекло";
+        using enum OfferStatus;
+        case OPEN: return "Ждёт ответа";
+        case ACCEPTED: return "Принято новое время";
+        case REFUNDED: return "Возврат денег";
+        case EXPIRED: return "Истекло";
     }
     return "?";
 }
 
 OfferStatus offerStatusFromString(const std::string& s) {
-    for (auto v : {OfferStatus::OPEN, OfferStatus::ACCEPTED, OfferStatus::REFUNDED, OfferStatus::EXPIRED})
+    using enum OfferStatus;
+    for (auto v : {OPEN, ACCEPTED, REFUNDED, EXPIRED})
         if (toString(v) == s) return v;
     throw ValidationException("неизвестный статус предложения: " + s);
 }
@@ -55,27 +59,30 @@ void RescheduleOffer::setId(int id) {
 }
 
 void RescheduleOffer::accept(int optionIndex) {
-    if (d_.status != OfferStatus::OPEN) throw InvalidStatusTransitionException(offerStatusLabel(d_.status), offerStatusLabel(OfferStatus::ACCEPTED));
+    using enum OfferStatus;
+    if (d_.status != OPEN) throw InvalidStatusTransitionException(offerStatusLabel(d_.status), offerStatusLabel(ACCEPTED));
     if (optionIndex < 0 || optionIndex >= static_cast<int>(d_.options.size())) throw ValidationException("такого варианта времени нет");
-    d_.status = OfferStatus::ACCEPTED;
+    d_.status = ACCEPTED;
     d_.chosenIndex = optionIndex;
 }
 
 void RescheduleOffer::refund() {
-    if (d_.status != OfferStatus::OPEN) throw InvalidStatusTransitionException(offerStatusLabel(d_.status), offerStatusLabel(OfferStatus::REFUNDED));
-    d_.status = OfferStatus::REFUNDED;
+    using enum OfferStatus;
+    if (d_.status != OPEN) throw InvalidStatusTransitionException(offerStatusLabel(d_.status), offerStatusLabel(REFUNDED));
+    d_.status = REFUNDED;
 }
 
 void RescheduleOffer::expire() {
-    if (d_.status != OfferStatus::OPEN) throw InvalidStatusTransitionException(offerStatusLabel(d_.status), offerStatusLabel(OfferStatus::EXPIRED));
-    d_.status = OfferStatus::EXPIRED;
+    using enum OfferStatus;
+    if (d_.status != OPEN) throw InvalidStatusTransitionException(offerStatusLabel(d_.status), offerStatusLabel(EXPIRED));
+    d_.status = EXPIRED;
 }
 
 std::string RescheduleOffer::toRecord() const {
     std::string opts;
     for (const OfferOption& o : d_.options) {
         if (!opts.empty()) opts += ';';
-        opts += std::to_string(o.roomId) + "@" + o.start.toString();
+        opts += std::format("{}@{}", std::to_string(o.roomId), o.start.toString());
     }
     return "OFFER|" + std::to_string(d_.id) + "|" + std::to_string(d_.sessionId) + "|" + std::to_string(d_.itemId) + "|" +
            std::to_string(d_.clientId) + "|" + d_.createdAt.toString() + "|" + toString(d_.status) + "|" + opts + "|" +

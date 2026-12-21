@@ -96,6 +96,7 @@ int TracksPage::selectedId() const {
 }
 
 void TracksPage::upload() {
+    using enum TrackVersion;
     std::vector<std::pair<QString, QVariant>> projects;
     std::vector<const Project*> list;
     if (context_.currentRole() == Role::ENGINEER) list = context_.studio().projectsOfEngineer(context_.currentPersonId());
@@ -107,9 +108,9 @@ void TracksPage::upload() {
     FormDialog dlg(Format::ru("Загрузка трека"), this);
     auto* project = dlg.addCombo(Format::ru("Проект"), projects);
     auto* title = dlg.addText(Format::ru("Название"));
-    auto* version = dlg.addCombo(Format::ru("Версия"), { { Format::qs(versionLabel(TrackVersion::DEMO)), static_cast<int>(TrackVersion::DEMO) },
-                                                          { Format::qs(versionLabel(TrackVersion::MIX)), static_cast<int>(TrackVersion::MIX) },
-                                                          { Format::qs(versionLabel(TrackVersion::MASTER)), static_cast<int>(TrackVersion::MASTER) } });
+    auto* version = dlg.addCombo(Format::ru("Версия"), { { Format::qs(versionLabel(DEMO)), static_cast<int>(DEMO) },
+                                                          { Format::qs(versionLabel(MIX)), static_cast<int>(MIX) },
+                                                          { Format::qs(versionLabel(MASTER)), static_cast<int>(MASTER) } });
     auto* note = dlg.addText(Format::ru("Примечание"));
     auto* fileEdit = dlg.addText(Format::ru("Файл"), QString(), Format::ru("wav, mp3, flac или ogg"));
     fileEdit->setReadOnly(true);

@@ -22,18 +22,19 @@ DayStats dayStats(const std::vector<TimeSpan>& day) {
 }
 
 EngineerBlock checkEngineerDay(const std::vector<TimeSpan>& day, long long start, long long end) {
+    using enum EngineerBlock;
     bool tooClose = false;
     for (const TimeSpan& t : day) {
-        if (t.start < end && start < t.end) return EngineerBlock::BUSY;
+        if (t.start < end && start < t.end) return BUSY;
         const long long gap = (t.end <= start) ? start - t.end : t.start - end;
         if (gap < Studio::kMinBreakMinutes) tooClose = true;
     }
-    if (tooClose) return EngineerBlock::BREAK_TOO_SHORT;
+    if (tooClose) return BREAK_TOO_SHORT;
     const DayStats s = dayStats(day);
     if (s.minutes + (end - start) > std::llround(Studio::kMaxEngineerHoursPerDay * 60.0))
-        return EngineerBlock::DAY_HOURS_LIMIT;
-    if (s.sessions + 1 > Studio::kMaxEngineerSessionsPerDay) return EngineerBlock::DAY_SESSIONS_LIMIT;
-    return EngineerBlock::NONE;
+        return DAY_HOURS_LIMIT;
+    if (s.sessions + 1 > Studio::kMaxEngineerSessionsPerDay) return DAY_SESSIONS_LIMIT;
+    return NONE;
 }
 
 long long presenceIncrease(const std::vector<TimeSpan>& day, long long start, long long end) {

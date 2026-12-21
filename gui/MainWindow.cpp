@@ -229,7 +229,7 @@ void MainWindow::addCatalogGroup() {
     std::vector<const Service*> list;
     for (const auto& s : context_.studio().services())
         if (s->isSellable()) list.push_back(s.get());
-    std::sort(list.begin(), list.end(), [](const Service* a, const Service* b) { return a->getSortOrder() < b->getSortOrder(); });
+    std::ranges::sort(list, [](const Service* a, const Service* b) { return a->getSortOrder() < b->getSortOrder(); });
     for (const Service* s : list)
         addNavItem({ QStringLiteral("catalog:%1").arg(s->getId()), Format::qs(s->getName()), QStringLiteral("music") }, group);
 }
@@ -357,9 +357,10 @@ void MainWindow::rebuildForCurrentUser() {
     const Role role = user->getRole();
     userChip_->setUserInfo(context_.currentUserDisplayName(), Format::roleName(role));
     switch (role) {
-    case Role::CLIENT: buildClientMenu(); break;
-    case Role::ENGINEER: buildEngineerMenu(); break;
-    case Role::ADMIN: buildAdminMenu(); break;
+        using enum Role;
+    case CLIENT: buildClientMenu(); break;
+    case ENGINEER: buildEngineerMenu(); break;
+    case ADMIN: buildAdminMenu(); break;
     }
     updateBell();
     finishMenu(QStringLiteral("home"));

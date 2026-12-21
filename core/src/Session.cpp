@@ -1,5 +1,6 @@
 ﻿#include "Session.h"
 
+#include <format>
 #include <algorithm>
 
 #include <cmath>
@@ -11,35 +12,39 @@
 
 std::string typeLabel(SessionType t) {
     switch (t) {
-    case SessionType::RECORDING: return "Запись";
-    case SessionType::MIXING: return "Сведение";
-    case SessionType::MASTERING: return "Мастеринг";
-    case SessionType::REHEARSAL: return "Репетиция";
-    case SessionType::RENTAL: return "Аренда";
+        using enum SessionType;
+    case RECORDING: return "Запись";
+    case MIXING: return "Сведение";
+    case MASTERING: return "Мастеринг";
+    case REHEARSAL: return "Репетиция";
+    case RENTAL: return "Аренда";
     }
     return "Неизвестно";
 }
 
 std::string toString(SessionType t) {
     switch (t) {
-        case SessionType::RECORDING: return "RECORDING";
-        case SessionType::MIXING: return "MIXING";
-        case SessionType::MASTERING: return "MASTERING";
-        case SessionType::REHEARSAL: return "REHEARSAL";
-        case SessionType::RENTAL: return "RENTAL";
+        using enum SessionType;
+        case RECORDING: return "RECORDING";
+        case MIXING: return "MIXING";
+        case MASTERING: return "MASTERING";
+        case REHEARSAL: return "REHEARSAL";
+        case RENTAL: return "RENTAL";
     }
     return "?";
 }
 
 SessionType sessionTypeFromString(const std::string& s) {
-    for (auto t : {SessionType::RECORDING, SessionType::MIXING, SessionType::MASTERING, SessionType::REHEARSAL,
-                   SessionType::RENTAL})
+    using enum SessionType;
+    for (auto t : {RECORDING, MIXING, MASTERING, REHEARSAL,
+                   RENTAL})
         if (toString(t) == s) return t;
     throw ValidationException("неизвестный тип сессии: " + s);
 }
 
 bool requiresProject(SessionType t) {
-    return t == SessionType::RECORDING || t == SessionType::MIXING || t == SessionType::MASTERING;
+    using enum SessionType;
+    return t == RECORDING || t == MIXING || t == MASTERING;
 }
 
 std::optional<Skill> requiredSkill(SessionType t) {
@@ -55,53 +60,59 @@ std::optional<Skill> requiredSkill(SessionType t) {
 
 std::string toString(AdminAction a) {
     switch (a) {
-        case AdminAction::NONE: return "NONE";
-        case AdminAction::RESCHEDULED: return "RESCHEDULED";
-        case AdminAction::REASSIGNED: return "REASSIGNED";
-        case AdminAction::CANCELLED: return "CANCELLED";
-        case AdminAction::ROOM_CHANGED: return "ROOM_CHANGED";
+        using enum AdminAction;
+        case NONE: return "NONE";
+        case RESCHEDULED: return "RESCHEDULED";
+        case REASSIGNED: return "REASSIGNED";
+        case CANCELLED: return "CANCELLED";
+        case ROOM_CHANGED: return "ROOM_CHANGED";
     }
     return "?";
 }
 
 std::string adminActionLabel(AdminAction a) {
     switch (a) {
-        case AdminAction::NONE: return "";
-        case AdminAction::RESCHEDULED: return "перенесена администратором";
-        case AdminAction::REASSIGNED: return "звукорежиссёр изменён администратором";
-        case AdminAction::CANCELLED: return "отменена администратором";
-        case AdminAction::ROOM_CHANGED: return "зал заменён студией";
+        using enum AdminAction;
+        case NONE: return "";
+        case RESCHEDULED: return "перенесена администратором";
+        case REASSIGNED: return "звукорежиссёр изменён администратором";
+        case CANCELLED: return "отменена администратором";
+        case ROOM_CHANGED: return "зал заменён студией";
     }
     return "?";
 }
 
 AdminAction adminActionFromString(const std::string& s) {
-    for (auto a : {AdminAction::NONE, AdminAction::RESCHEDULED, AdminAction::REASSIGNED, AdminAction::CANCELLED,
-                   AdminAction::ROOM_CHANGED})
+    using enum AdminAction;
+    for (auto a : {NONE, RESCHEDULED, REASSIGNED, CANCELLED,
+                   ROOM_CHANGED})
         if (toString(a) == s) return a;
     throw ValidationException("неизвестное действие администратора: " + s);
 }
 
 std::string toString(SessionStatus s) {
     switch (s) {
-        case SessionStatus::PLANNED: return "PLANNED";
-        case SessionStatus::CONFIRMED: return "CONFIRMED";
-        case SessionStatus::CANCELLED: return "CANCELLED";
+        using enum SessionStatus;
+        case PLANNED: return "PLANNED";
+        case CONFIRMED: return "CONFIRMED";
+        case CANCELLED: return "CANCELLED";
     }
     return "?";
 }
 
 std::string statusLabel(SessionStatus s) {
     switch (s) {
-        case SessionStatus::PLANNED: return "запланирована";
-        case SessionStatus::CONFIRMED: return "подтверждена";
-        case SessionStatus::CANCELLED: return "отменена";
+        using enum SessionStatus;
+        case PLANNED: return "запланирована";
+        case CONFIRMED: return "подтверждена";
+        case CANCELLED: return "отменена";
     }
     return "?";
 }
 
 SessionStatus sessionStatusFromString(const std::string& s) {
-    for (auto t : {SessionStatus::PLANNED, SessionStatus::CONFIRMED, SessionStatus::CANCELLED})
+    using enum SessionStatus;
+    for (auto t : {PLANNED, CONFIRMED, CANCELLED})
         if (toString(t) == s) return t;
     throw ValidationException("неизвестный статус сессии: " + s);
 }
@@ -161,15 +172,17 @@ void Session::removeRentedEquipment(int id) {
 }
 
 void Session::confirm() {
-    if (d_.status != SessionStatus::PLANNED)
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(SessionStatus::CONFIRMED));
-    d_.status = SessionStatus::CONFIRMED;
+    using enum SessionStatus;
+    if (d_.status != PLANNED)
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(CONFIRMED));
+    d_.status = CONFIRMED;
 }
 
 void Session::cancel() {
-    if (d_.status == SessionStatus::CANCELLED)
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(SessionStatus::CANCELLED));
-    d_.status = SessionStatus::CANCELLED;
+    using enum SessionStatus;
+    if (d_.status == CANCELLED)
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(CANCELLED));
+    d_.status = CANCELLED;
 }
 
 bool Session::overlaps(const Session& o) const {
@@ -211,7 +224,7 @@ int requirePositive(int v, const char* what) {
 }
 
 int requireInRange(int v, int maxValue, const char* what) {
-    if (v < 1 || v > maxValue) throw ValidationException(std::string(what) + " должно быть от 1 до " + std::to_string(maxValue));
+    if (v < 1 || v > maxValue) throw ValidationException(std::format("{} должно быть от 1 до {}", std::string(what), std::to_string(maxValue)));
     return v;
 }
 }  // namespace
@@ -245,11 +258,12 @@ double RentalSession::calculateCost(const CostContext& c) const {
 
 std::unique_ptr<Session> makeSession(SessionType type, SessionData data, int param) {
     switch (type) {
-        case SessionType::RECORDING: return std::make_unique<RecordingSession>(std::move(data), param);
-        case SessionType::MIXING: return std::make_unique<MixingSession>(std::move(data), param);
-        case SessionType::MASTERING: return std::make_unique<MasteringSession>(std::move(data), param);
-        case SessionType::REHEARSAL: return std::make_unique<RehearsalSession>(std::move(data), param);
-        case SessionType::RENTAL: return std::make_unique<RentalSession>(std::move(data), param);
+        using enum SessionType;
+        case RECORDING: return std::make_unique<RecordingSession>(std::move(data), param);
+        case MIXING: return std::make_unique<MixingSession>(std::move(data), param);
+        case MASTERING: return std::make_unique<MasteringSession>(std::move(data), param);
+        case REHEARSAL: return std::make_unique<RehearsalSession>(std::move(data), param);
+        case RENTAL: return std::make_unique<RentalSession>(std::move(data), param);
     }
     throw ValidationException("неизвестный тип сессии");
 }

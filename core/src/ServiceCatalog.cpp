@@ -1,5 +1,6 @@
 ﻿#include "ServiceCatalog.h"
 
+#include <format>
 #include <algorithm>
 
 #include "Exceptions.h"
@@ -21,7 +22,7 @@ std::vector<const Service*> ServiceCatalog::activeServices() const {
     std::vector<const Service*> out;
     for (const auto& s : studio_.services())
         if (s->isSellable()) out.push_back(s.get());
-    std::sort(out.begin(), out.end(), [](const Service* a, const Service* b) {
+    std::ranges::sort(out, [](const Service* a, const Service* b) {
         return a->getSortOrder() != b->getSortOrder() ? a->getSortOrder() < b->getSortOrder() : a->getId() < b->getId();
     });
     return out;
@@ -31,7 +32,7 @@ std::vector<const Service*> ServiceCatalog::allServices() const {
     auth_.require(Permission::ManageCatalog);
     std::vector<const Service*> out;
     for (const auto& s : studio_.services()) out.push_back(s.get());
-    std::sort(out.begin(), out.end(), [](const Service* a, const Service* b) {
+    std::ranges::sort(out, [](const Service* a, const Service* b) {
         return a->getSortOrder() != b->getSortOrder() ? a->getSortOrder() < b->getSortOrder() : a->getId() < b->getId();
     });
     return out;
@@ -86,7 +87,7 @@ void ServiceCatalog::updateDetails(int serviceId, const ServiceDetails& d) {
         s.setImageKey(d.imageKey);
         s.setSortOrder(d.sortOrder);
         s.setRequiredSkills(d.requiredSkills);
-        studio_.audit(AuditCategory::CATALOG, "Изменено описание услуги #" + std::to_string(serviceId) + " «" + s.getName() + "»");
+        studio_.audit(AuditCategory::CATALOG, std::format("Изменено описание услуги #{} «{}»", std::to_string(serviceId), s.getName()));
     }
     catch (...) {
         s.setName(oldName);
@@ -103,8 +104,7 @@ void ServiceCatalog::setActive(int serviceId, bool active) {
     auth_.require(Permission::ManageCatalog);
     Service& s = mutableService(serviceId);
     s.setActive(active);
-    studio_.audit(AuditCategory::CATALOG, std::string(active ? "Включена" : "Отключена") + " услуга #" +
-                                              std::to_string(serviceId) + " «" + s.getName() + "»");
+    studio_.audit(AuditCategory::CATALOG, std::format("{} услуга #{} «{}»", std::string(active ? "Включена" : "Отключена"), std::to_string(serviceId), s.getName()));
 }
 
 void ServiceCatalog::removeService(int serviceId) {

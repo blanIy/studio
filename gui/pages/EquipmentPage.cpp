@@ -138,12 +138,13 @@ void EquipmentPage::reportBroken() {
 }
 
 void EquipmentPage::addEquipment() {
+    using enum EquipmentType;
     FormDialog dlg(Format::ru("Новое оборудование"), this);
     auto* model = dlg.addText(Format::ru("Модель"));
-    auto* type = dlg.addCombo(Format::ru("Тип"), { { Format::qs(typeLabel(EquipmentType::MIC)), static_cast<int>(EquipmentType::MIC) },
-                                                    { Format::qs(typeLabel(EquipmentType::CONSOLE)), static_cast<int>(EquipmentType::CONSOLE) },
-                                                    { Format::qs(typeLabel(EquipmentType::INSTRUMENT)), static_cast<int>(EquipmentType::INSTRUMENT) },
-                                                    { Format::qs(typeLabel(EquipmentType::MONITOR)), static_cast<int>(EquipmentType::MONITOR) } });
+    auto* type = dlg.addCombo(Format::ru("Тип"), { { Format::qs(typeLabel(MIC)), static_cast<int>(MIC) },
+                                                    { Format::qs(typeLabel(CONSOLE)), static_cast<int>(CONSOLE) },
+                                                    { Format::qs(typeLabel(INSTRUMENT)), static_cast<int>(INSTRUMENT) },
+                                                    { Format::qs(typeLabel(MONITOR)), static_cast<int>(MONITOR) } });
     auto* fee = dlg.addNumber(Format::ru("Аренда за сеанс"), 0.0, kMaxRate, 0.0, 2, QStringLiteral(" BYN"));
     auto* critical = dlg.addCheck(Format::ru("Критичное"), Format::ru("Без него сеанс невозможен"), false);
     dlg.setApplier([&]() {

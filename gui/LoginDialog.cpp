@@ -24,11 +24,12 @@ namespace {
 
     int roleToId(Role r) {
         switch (r) {
-        case Role::ADMIN:
+            using enum Role;
+        case ADMIN:
             return 0;
-        case Role::ENGINEER:
+        case ENGINEER:
             return 1;
-        case Role::CLIENT:
+        case CLIENT:
             return 2;
         }
         return 2;
@@ -36,13 +37,14 @@ namespace {
 
     Role idToRole(int id) {
         switch (id) {
+            using enum Role;
         case 0:
-            return Role::ADMIN;
+            return ADMIN;
         case 1:
-            return Role::ENGINEER;
+            return ENGINEER;
         case 2:
         default:
-            return Role::CLIENT;
+            return CLIENT;
         }
     }
 

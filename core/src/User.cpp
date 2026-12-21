@@ -12,7 +12,7 @@ namespace {
 
     bool isHexOfLength(const std::string& s, std::size_t len) {
         if (s.size() != len) return false;
-        return std::all_of(s.begin(), s.end(), [](unsigned char c) {
+        return std::ranges::all_of(s, [](unsigned char c) {
             return std::isxdigit(c) != 0;
             });
     }
@@ -21,24 +21,27 @@ namespace {
 
 std::string toString(Role r) {
     switch (r) {
-    case Role::ADMIN: return "ADMIN";
-    case Role::ENGINEER: return "ENGINEER";
-    case Role::CLIENT: return "CLIENT";
+        using enum Role;
+    case ADMIN: return "ADMIN";
+    case ENGINEER: return "ENGINEER";
+    case CLIENT: return "CLIENT";
     }
     return "?";
 }
 
 std::string roleLabel(Role r) {
     switch (r) {
-    case Role::ADMIN: return "Администратор";
-    case Role::ENGINEER: return "Звукорежиссёр";
-    case Role::CLIENT: return "Клиент";
+        using enum Role;
+    case ADMIN: return "Администратор";
+    case ENGINEER: return "Звукорежиссёр";
+    case CLIENT: return "Клиент";
     }
     return "?";
 }
 
 Role roleFromString(const std::string& s) {
-    for (auto r : { Role::ADMIN, Role::ENGINEER, Role::CLIENT }) {
+    using enum Role;
+    for (auto r : { ADMIN, ENGINEER, CLIENT }) {
         if (toString(r) == s) return r;
     }
     throw ValidationException("неизвестная роль пользователя: " + s);

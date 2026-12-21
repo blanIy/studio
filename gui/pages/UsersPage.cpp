@@ -62,19 +62,20 @@ int UsersPage::selectedId() const {
 }
 
 void UsersPage::createAccount() {
+    using enum Role;
     FormDialog dlg(Format::ru("Новая учётная запись"), this);
     auto* login = dlg.addText(Format::ru("Логин"));
     auto* password = new PasswordField(themeManager_, &dlg);
     dlg.addWidget(Format::ru("Пароль"), password);
-    auto* role = dlg.addCombo(Format::ru("Роль"), { { Format::roleName(Role::ENGINEER), static_cast<int>(Role::ENGINEER) },
-                                                    { Format::roleName(Role::ADMIN), static_cast<int>(Role::ADMIN) } });
+    auto* role = dlg.addCombo(Format::ru("Роль"), { { Format::roleName(ENGINEER), static_cast<int>(ENGINEER) },
+                                                    { Format::roleName(ADMIN), static_cast<int>(ADMIN) } });
     std::vector<std::pair<QString, QVariant>> engineers;
     for (const SoundEngineer& e : context_.studio().engineers()) engineers.emplace_back(Format::qs(e.getName()), e.getId());
     auto* person = dlg.addCombo(Format::ru("Звукорежиссёр"), engineers);
     dlg.addNote(Format::ru("Для администратора звукорежиссёр не выбирается. Учётные записи клиентов создаются при их регистрации."));
     dlg.setApplier([&]() {
         const auto r = static_cast<Role>(role->currentData().toInt());
-        const int personId = r == Role::ENGINEER ? person->currentData().toInt() : 0;
+        const int personId = r == ENGINEER ? person->currentData().toInt() : 0;
         context_.auth().createStaffAccount(Format::std8(login->text()), Format::std8(password->text()), r, personId);
     });
     if (dlg.exec() == QDialog::Accepted) emit dataChanged();

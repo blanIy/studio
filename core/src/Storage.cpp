@@ -1,5 +1,6 @@
 ﻿#include "Storage.h"
 
+#include <format>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
@@ -122,7 +123,7 @@ void Storage::load(Studio& studio, const std::string& path) {
             throw;
         }
         catch (const StudioException& e) {
-            throw DataCorruptionException("строка " + std::to_string(lineNo) + ": " + e.what());
+            throw DataCorruptionException(std::format("строка {}: {}", std::to_string(lineNo), e.what()));
         }
     }
     if (in.bad()) throw FileException("ошибка чтения файла: " + path);

@@ -74,13 +74,14 @@ struct Fixture {
 };
 
 void testSkillSet() {
-    SkillSet s{Skill::RECORDING, Skill::BEATS};
-    assert(s.has(Skill::RECORDING) && s.has(Skill::BEATS));
-    assert(!s.has(Skill::MIXING) && !s.has(Skill::LYRICS));
+    using enum Skill;
+    SkillSet s{RECORDING, BEATS};
+    assert(s.has(RECORDING) && s.has(BEATS));
+    assert(!s.has(MIXING) && !s.has(LYRICS));
     assert(s.bits() == 9U);
     assert(SkillSet::fromBits(9U) == s);
     assert(s.label() == "запись, биты");
-    s.remove(Skill::RECORDING);
+    s.remove(RECORDING);
     assert(s.bits() == 8U);
     assert(SkillSet().empty() && SkillSet().label() == "нет");
     expectThrows<ValidationException>([] { SkillSet::fromBits(16U); });
@@ -117,9 +118,10 @@ void testRoomRates() {
 }
 
 void testNonFiniteSessionHours() {
+    using enum SessionType;
     const DateTime start(2026, 12, 11, 14, 0);
-    for (SessionType type : {SessionType::RECORDING, SessionType::MIXING, SessionType::MASTERING,
-                             SessionType::REHEARSAL, SessionType::RENTAL}) {
+    for (SessionType type : {RECORDING, MIXING, MASTERING,
+                             REHEARSAL, RENTAL}) {
         for (double hours : {std::numeric_limits<double>::quiet_NaN(),
                              std::numeric_limits<double>::infinity(),
                              -std::numeric_limits<double>::infinity()}) {
@@ -132,7 +134,7 @@ void testNonFiniteSessionHours() {
             assert(session->end().toMinutes() - start.toMinutes() == std::llround(hours * 60.0));
         }
     }
-    const auto valid = makeSession(SessionType::RENTAL, baseData(1, 0, 1, 0, start, 1.0), 1);
+    const auto valid = makeSession(RENTAL, baseData(1, 0, 1, 0, start, 1.0), 1);
     auto fields = util::splitRecord(valid->toRecord());
     fields.erase(fields.begin());
     for (const char* hours : {"nan", "inf", "-inf"}) {
@@ -218,16 +220,17 @@ void testRentalRequestAssignments() {
 }
 
 void testPermissions() {
-    assert(can(Role::CLIENT, Permission::PurchaseServices) && can(Role::CLIENT, Permission::ViewOwnOrders));
-    assert(can(Role::CLIENT, Permission::UploadOrderFiles) && can(Role::CLIENT, Permission::ViewNotifications));
-    assert(!can(Role::CLIENT, Permission::ManageCatalog) && !can(Role::CLIENT, Permission::ViewPayroll));
-    assert(!can(Role::CLIENT, Permission::WorkOnOrders) && !can(Role::CLIENT, Permission::ViewOwnPayroll));
-    assert(can(Role::ENGINEER, Permission::WorkOnOrders) && can(Role::ENGINEER, Permission::ViewOwnPayroll));
-    assert(can(Role::ENGINEER, Permission::ViewNotifications));
-    assert(!can(Role::ENGINEER, Permission::ManageOrders) && !can(Role::ENGINEER, Permission::PurchaseServices));
-    assert(!can(Role::ENGINEER, Permission::ViewPayroll) && !can(Role::ENGINEER, Permission::ManageCatalog));
-    for (auto p : {Permission::PurchaseServices, Permission::ManageCatalog, Permission::ManageOrders,
-                   Permission::ViewPayroll, Permission::ViewNotifications, Permission::WorkOnOrders})
+    using enum Permission;
+    assert(can(Role::CLIENT, PurchaseServices) && can(Role::CLIENT, ViewOwnOrders));
+    assert(can(Role::CLIENT, UploadOrderFiles) && can(Role::CLIENT, ViewNotifications));
+    assert(!can(Role::CLIENT, ManageCatalog) && !can(Role::CLIENT, ViewPayroll));
+    assert(!can(Role::CLIENT, WorkOnOrders) && !can(Role::CLIENT, ViewOwnPayroll));
+    assert(can(Role::ENGINEER, WorkOnOrders) && can(Role::ENGINEER, ViewOwnPayroll));
+    assert(can(Role::ENGINEER, ViewNotifications));
+    assert(!can(Role::ENGINEER, ManageOrders) && !can(Role::ENGINEER, PurchaseServices));
+    assert(!can(Role::ENGINEER, ViewPayroll) && !can(Role::ENGINEER, ManageCatalog));
+    for (auto p : {PurchaseServices, ManageCatalog, ManageOrders,
+                   ViewPayroll, ViewNotifications, WorkOnOrders})
         assert(can(Role::ADMIN, p) && !permissionLabel(p).empty());
 }
 

@@ -1,5 +1,6 @@
 ﻿#include "Studio.h"
 
+#include <format>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -84,8 +85,7 @@ void Studio::validateTrackRules(const Track& t) const {
             util::toLowerUtf8(existing.getTitle()) == lowerTitle;
         });
     if (dup) {
-        throw ConstraintViolationException("в проекте #" + std::to_string(t.getProjectId()) +
-            " уже есть трек «" + t.getTitle() + "» версии " + versionLabel(t.getVersion()));
+        throw ConstraintViolationException(std::format("в проекте #{} уже есть трек «{}» версии {}", std::to_string(t.getProjectId()), t.getTitle(), versionLabel(t.getVersion())));
     }
 }
 
@@ -94,7 +94,7 @@ int Studio::registerClient(Client c) {
     const int id = c.getId();
     const std::string name = c.getName();
     clients_.add(std::move(c));
-    logEvent(AuditCategory::PEOPLE, "Зарегистрирован клиент #" + std::to_string(id) + " " + name);
+    logEvent(AuditCategory::PEOPLE, std::format("Зарегистрирован клиент #{} {}", std::to_string(id), name));
     return id;
 }
 
@@ -103,7 +103,7 @@ int Studio::registerEngineer(SoundEngineer e) {
     const int id = e.getId();
     const std::string name = e.getName();
     engineers_.add(std::move(e));
-    logEvent(AuditCategory::PEOPLE, "Принят звукорежиссёр #" + std::to_string(id) + " " + name);
+    logEvent(AuditCategory::PEOPLE, std::format("Принят звукорежиссёр #{} {}", std::to_string(id), name));
     return id;
 }
 
@@ -112,7 +112,7 @@ int Studio::registerProducer(Producer p) {
     const int id = p.getId();
     const std::string name = p.getName();
     producers_.add(std::move(p));
-    logEvent(AuditCategory::PEOPLE, "Добавлен продюсер #" + std::to_string(id) + " " + name);
+    logEvent(AuditCategory::PEOPLE, std::format("Добавлен продюсер #{} {}", std::to_string(id), name));
     return id;
 }
 
@@ -121,7 +121,7 @@ int Studio::registerEquipment(Equipment e) {
     const int id = e.getId();
     const std::string model = e.getModel();
     equipment_.add(std::move(e));
-    logEvent(AuditCategory::EQUIPMENT, "Добавлено оборудование #" + std::to_string(id) + " " + model);
+    logEvent(AuditCategory::EQUIPMENT, std::format("Добавлено оборудование #{} {}", std::to_string(id), model));
     return id;
 }
 
@@ -130,7 +130,7 @@ int Studio::registerRoom(StudioRoom r) {
     const int id = r.getId();
     const std::string name = r.getName();
     rooms_.add(std::move(r));
-    logEvent(AuditCategory::EQUIPMENT, "Добавлен зал #" + std::to_string(id) + " " + name);
+    logEvent(AuditCategory::EQUIPMENT, std::format("Добавлен зал #{} {}", std::to_string(id), name));
     return id;
 }
 
@@ -140,7 +140,7 @@ int Studio::createProject(Project p) {
     const int id = p.getId();
     const std::string title = p.getTitle();
     projects_.add(std::move(p));
-    logEvent(AuditCategory::PROJECTS, "Создан проект #" + std::to_string(id) + " «" + title + "»");
+    logEvent(AuditCategory::PROJECTS, std::format("Создан проект #{} «{}»", std::to_string(id), title));
     return id;
 }
 
@@ -151,7 +151,7 @@ int Studio::registerUser(User u) {
     const std::string login = u.getLogin();
     const std::string roleName = roleLabel(u.getRole());
     users_.add(std::move(u));
-    logEvent(AuditCategory::ACCOUNT, "Создана учётная запись #" + std::to_string(id) + " (" + login + ", " + roleName + ")");
+    logEvent(AuditCategory::ACCOUNT, std::format("Создана учётная запись #{} ({}, {})", std::to_string(id), login, roleName));
     return id;
 }
 
@@ -162,26 +162,26 @@ int Studio::addTrack(Track t) {
     const std::string title = t.getTitle();
     const int projectId = t.getProjectId();
     tracks_.add(std::move(t));
-    logEvent(AuditCategory::PROJECTS, "Добавлен трек #" + std::to_string(id) + " «" + title + "» в проект #" + std::to_string(projectId));
+    logEvent(AuditCategory::PROJECTS, std::format("Добавлен трек #{} «{}» в проект #{}", std::to_string(id), title, std::to_string(projectId)));
     return id;
 }
 
 void Studio::setClientDiscount(int clientId, double percent) {
     clients_.get(clientId).setDiscountPercent(percent);
-    logEvent(AuditCategory::PEOPLE, "Клиенту #" + std::to_string(clientId) + " установлена скидка " + util::num(percent) + "%");
+    logEvent(AuditCategory::PEOPLE, std::format("Клиенту #{} установлена скидка {}%", std::to_string(clientId), util::num(percent)));
 }
 
 void Studio::removeClient(int id) {
     clients_.get(id);
     if (projects_.findIf([id](const Project& p) { return p.getClientId() == id; }) ||
         sessions_.findIf([id](const std::unique_ptr<Session>& s) { return s->clientId() == id; }))
-        throw ConstraintViolationException("клиент #" + std::to_string(id) + " связан с проектами или сессиями");
+        throw ConstraintViolationException(std::format("клиент #{} связан с проектами или сессиями", std::to_string(id)));
     if (requests_.findIf([id](const BookingRequest& r) { return r.getClientId() == id; }))
-        throw ConstraintViolationException("клиент #" + std::to_string(id) + " связан с заявками на бронирование");
+        throw ConstraintViolationException(std::format("клиент #{} связан с заявками на бронирование", std::to_string(id)));
     if (users_.findIf([id](const User& u) { return u.getRole() == Role::CLIENT && u.getLinkedPersonId() == id; }))
-        throw ConstraintViolationException("клиент #" + std::to_string(id) + " связан с учётной записью");
+        throw ConstraintViolationException(std::format("клиент #{} связан с учётной записью", std::to_string(id)));
     if (orders_.findIf([id](const Order& o) { return o.getClientId() == id; }))
-        throw ConstraintViolationException("клиент #" + std::to_string(id) + " связан с заказами");
+        throw ConstraintViolationException(std::format("клиент #{} связан с заказами", std::to_string(id)));
     clients_ -= id;
     logEvent(AuditCategory::PEOPLE, "Удалён клиент #" + std::to_string(id));
 }
@@ -189,14 +189,14 @@ void Studio::removeClient(int id) {
 void Studio::removeEngineer(int id) {
     engineers_.get(id);
     if (sessions_.findIf([id](const std::unique_ptr<Session>& s) { return s->engineerId() == id; }))
-        throw ConstraintViolationException("звукорежиссёр #" + std::to_string(id) + " назначен на сессии");
+        throw ConstraintViolationException(std::format("звукорежиссёр #{} назначен на сессии", std::to_string(id)));
     if (requests_.findIf([id](const BookingRequest& r) { return r.getPreferredEngineerId() == id; }))
-        throw ConstraintViolationException("звукорежиссёр #" + std::to_string(id) + " указан в заявках на бронирование");
+        throw ConstraintViolationException(std::format("звукорежиссёр #{} указан в заявках на бронирование", std::to_string(id)));
     if (users_.findIf([id](const User& u) { return u.getRole() == Role::ENGINEER && u.getLinkedPersonId() == id; }))
-        throw ConstraintViolationException("звукорежиссёр #" + std::to_string(id) + " связан с учётной записью");
+        throw ConstraintViolationException(std::format("звукорежиссёр #{} связан с учётной записью", std::to_string(id)));
     if (orderItems_.findIf([id](const OrderItem& i) {
             return i.data().engineerId == id || i.data().requestedEngineerId == id; }))
-        throw ConstraintViolationException("звукорежиссёр #" + std::to_string(id) + " указан в заказах");
+        throw ConstraintViolationException(std::format("звукорежиссёр #{} указан в заказах", std::to_string(id)));
     engineers_ -= id;
     logEvent(AuditCategory::PEOPLE, "Удалён звукорежиссёр #" + std::to_string(id));
 }
@@ -204,7 +204,7 @@ void Studio::removeEngineer(int id) {
 void Studio::removeProducer(int id) {
     producers_.get(id);
     if (sessions_.findIf([id](const std::unique_ptr<Session>& s) { return s->producerId() == id; }))
-        throw ConstraintViolationException("продюсер #" + std::to_string(id) + " назначен на сессии");
+        throw ConstraintViolationException(std::format("продюсер #{} назначен на сессии", std::to_string(id)));
     producers_ -= id;
     logEvent(AuditCategory::PEOPLE, "Удалён продюсер #" + std::to_string(id));
 }
@@ -212,19 +212,19 @@ void Studio::removeProducer(int id) {
 void Studio::removeRoom(int id) {
     const StudioRoom& room = rooms_.get(id);
     if (sessions_.findIf([id](const std::unique_ptr<Session>& s) { return s->roomId() == id; }))
-        throw ConstraintViolationException("зал #" + std::to_string(id) + " используется в сессиях");
+        throw ConstraintViolationException(std::format("зал #{} используется в сессиях", std::to_string(id)));
     if (requests_.findIf([id](const BookingRequest& r) { return r.getPreferredRoomId() == id; }))
-        throw ConstraintViolationException("зал #" + std::to_string(id) + " указан в заявках на бронирование");
+        throw ConstraintViolationException(std::format("зал #{} указан в заявках на бронирование", std::to_string(id)));
     if (services_.findIf([id](const std::unique_ptr<Service>& s) {
             const auto& list = s->tariffs();
-            return std::any_of(list.begin(), list.end(), [id](const Tariff& t) { return t.slotRoomId == id; });
+            return std::ranges::any_of(list, [id](const Tariff& t) { return t.slotRoomId == id; });
         }))
-        throw ConstraintViolationException("зал #" + std::to_string(id) + " указан в тарифах услуг");
+        throw ConstraintViolationException(std::format("зал #{} указан в тарифах услуг", std::to_string(id)));
     if (!room.equipmentIds().empty())
         throw ConstraintViolationException("сначала снимите оборудование из зала #" + std::to_string(id));
     const std::string name = room.getName();
     rooms_ -= id;
-    logEvent(AuditCategory::EQUIPMENT, "Удалён зал #" + std::to_string(id) + " " + name);
+    logEvent(AuditCategory::EQUIPMENT, std::format("Удалён зал #{} {}", std::to_string(id), name));
 }
 
 int Studio::roomOfEquipment(int equipmentId) const {
@@ -234,7 +234,7 @@ int Studio::roomOfEquipment(int equipmentId) const {
 
 void Studio::removeEquipment(int id) {
     equipment_.get(id);
-    if (roomOfEquipment(id) != 0) throw ConstraintViolationException("сначала снимите оборудование #" + std::to_string(id) + " из зала");
+    if (roomOfEquipment(id) != 0) throw ConstraintViolationException(std::format("сначала снимите оборудование #{} из зала", std::to_string(id)));
     equipment_ -= id;
     logEvent(AuditCategory::EQUIPMENT, "Удалено оборудование #" + std::to_string(id));
 }
@@ -242,13 +242,13 @@ void Studio::removeEquipment(int id) {
 void Studio::removeProject(int id) {
     projects_.get(id);
     if (sessions_.findIf([id](const std::unique_ptr<Session>& s) { return s->projectId() == id; }))
-        throw ConstraintViolationException("проект #" + std::to_string(id) + " используется в сессиях");
+        throw ConstraintViolationException(std::format("проект #{} используется в сессиях", std::to_string(id)));
     if (requests_.findIf([id](const BookingRequest& r) { return r.getProjectId() == id; }))
-        throw ConstraintViolationException("проект #" + std::to_string(id) + " используется в заявках на бронирование");
+        throw ConstraintViolationException(std::format("проект #{} используется в заявках на бронирование", std::to_string(id)));
     if (tracks_.findIf([id](const Track& t) { return t.getProjectId() == id; }))
-        throw ConstraintViolationException("у проекта #" + std::to_string(id) + " есть загруженные треки");
+        throw ConstraintViolationException(std::format("у проекта #{} есть загруженные треки", std::to_string(id)));
     if (orderItems_.findIf([id](const OrderItem& i) { return i.data().projectId == id; }))
-        throw ConstraintViolationException("проект #" + std::to_string(id) + " используется в заказах");
+        throw ConstraintViolationException(std::format("проект #{} используется в заказах", std::to_string(id)));
     projects_ -= id;
     logEvent(AuditCategory::PROJECTS, "Удалён проект #" + std::to_string(id));
 }
@@ -267,21 +267,21 @@ int Studio::addService(std::unique_ptr<Service> s) {
     const int id = s->getId();
     const std::string name = s->getName();
     services_.add(std::move(s));
-    logEvent(AuditCategory::CATALOG, "Добавлена услуга #" + std::to_string(id) + " «" + name + "»");
+    logEvent(AuditCategory::CATALOG, std::format("Добавлена услуга #{} «{}»", std::to_string(id), name));
     return id;
 }
 
 void Studio::removeService(int id) {
     services_.get(id);
     if (serviceHasOrders(id))
-        throw ConstraintViolationException("по услуге #" + std::to_string(id) + " есть заказы: её можно только отключить");
+        throw ConstraintViolationException(std::format("по услуге #{} есть заказы: её можно только отключить", std::to_string(id)));
     services_ -= id;
     logEvent(AuditCategory::CATALOG, "Удалена услуга #" + std::to_string(id));
 }
 
 bool Studio::serviceNameTaken(const std::string& name, int exceptId) const {
     const std::string lower = util::toLowerUtf8(util::trim(name));
-    return std::any_of(services_.begin(), services_.end(), [&exceptId, &lower](const std::unique_ptr<Service>& s) {
+    return std::ranges::any_of(services_, [&exceptId, &lower](const std::unique_ptr<Service>& s) {
         return s->getId() != exceptId && util::toLowerUtf8(s->getName()) == lower;
     });
 }
@@ -331,7 +331,7 @@ int Studio::addOrder(Order o) {
 void Studio::removeOrder(int id) {
     orders_.get(id);
     if (orderItems_.findIf([id](const OrderItem& i) { return i.getOrderId() == id; }))
-        throw ConstraintViolationException("в заказе #" + std::to_string(id) + " есть позиции");
+        throw ConstraintViolationException(std::format("в заказе #{} есть позиции", std::to_string(id)));
     orders_ -= id;
 }
 
@@ -406,7 +406,7 @@ void Studio::discardRequest(int requestId) {
         const int sessionId = req.getSessionId();
         sessions_.get(sessionId);
         if (invoices_.findIf([sessionId](const Invoice& inv) { return inv.getSessionId() == sessionId; }))
-            throw ConstraintViolationException("по сессии #" + std::to_string(sessionId) + " уже выставлен счёт");
+            throw ConstraintViolationException(std::format("по сессии #{} уже выставлен счёт", std::to_string(sessionId)));
         sessions_ -= sessionId;
     }
     requests_ -= requestId;
@@ -490,30 +490,30 @@ void Studio::installEquipment(int roomId, int equipmentId) {
     StudioRoom& room = rooms_.get(roomId);
     const Equipment& eq = equipment_.get(equipmentId);
     if (const int other = roomOfEquipment(equipmentId); other != 0)
-        throw ConstraintViolationException("оборудование #" + std::to_string(equipmentId) + " уже установлено в зале #" + std::to_string(other));
+        throw ConstraintViolationException(std::format("оборудование #{} уже установлено в зале #{}", std::to_string(equipmentId), std::to_string(other)));
     room += eq;
-    logEvent(AuditCategory::EQUIPMENT, "Оборудование #" + std::to_string(equipmentId) + " установлено в зал #" + std::to_string(roomId));
+    logEvent(AuditCategory::EQUIPMENT, std::format("Оборудование #{} установлено в зал #{}", std::to_string(equipmentId), std::to_string(roomId)));
 }
 
 void Studio::uninstallEquipment(int roomId, int equipmentId) {
     StudioRoom& room = rooms_.get(roomId);
     room -= equipment_.get(equipmentId);
-    logEvent(AuditCategory::EQUIPMENT, "Оборудование #" + std::to_string(equipmentId) + " снято из зала #" + std::to_string(roomId));
+    logEvent(AuditCategory::EQUIPMENT, std::format("Оборудование #{} снято из зала #{}", std::to_string(equipmentId), std::to_string(roomId)));
 }
 
 void Studio::reportBroken(int equipmentId) {
     equipment_.get(equipmentId).markForRepair();
-    logEvent(AuditCategory::EQUIPMENT, "Оборудование #" + std::to_string(equipmentId) + " отправлено в ремонт");
+    logEvent(AuditCategory::EQUIPMENT, std::format("Оборудование #{} отправлено в ремонт", std::to_string(equipmentId)));
 }
 
 void Studio::repairEquipment(int equipmentId) {
     equipment_.get(equipmentId).markRepaired();
-    logEvent(AuditCategory::EQUIPMENT, "Оборудование #" + std::to_string(equipmentId) + " исправно");
+    logEvent(AuditCategory::EQUIPMENT, std::format("Оборудование #{} исправно", std::to_string(equipmentId)));
 }
 
 void Studio::advanceProject(int projectId, ProjectStatus next) {
     projects_.get(projectId).updateStatus(next);
-    logEvent(AuditCategory::PROJECTS, "Проект #" + std::to_string(projectId) + " переведён на этап «" + statusLabel(next) + "»");
+    logEvent(AuditCategory::PROJECTS, std::format("Проект #{} переведён на этап «{}»", std::to_string(projectId), statusLabel(next)));
 }
 
 void Studio::validateSessionRefs(const Session& s) const {
@@ -523,13 +523,13 @@ void Studio::validateSessionRefs(const Session& s) const {
     if (s.projectId() != 0) {
         const Project& pr = projects_.get(s.projectId());
         if (pr.getClientId() != client.getId())
-            throw ConstraintViolationException("проект #" + std::to_string(pr.getId()) + " принадлежит другому клиенту");
+            throw ConstraintViolationException(std::format("проект #{} принадлежит другому клиенту", std::to_string(pr.getId())));
     }
     if (s.producerId() != 0) producers_.get(s.producerId());
     for (int eqId : s.rentedEquipmentIds()) {
         equipment_.get(eqId);
         if (!room.hasEquipment(eqId))
-            throw ConstraintViolationException("арендуемое оборудование #" + std::to_string(eqId) + " не установлено в зале");
+            throw ConstraintViolationException(std::format("арендуемое оборудование #{} не установлено в зале", std::to_string(eqId)));
     }
 }
 
@@ -538,7 +538,7 @@ void Studio::validateRequestRefs(const BookingRequest& r) const {
     if (r.getProjectId() != 0) {
         const Project& pr = projects_.get(r.getProjectId());
         if (pr.getClientId() != client.getId()) {
-            throw ConstraintViolationException("проект #" + std::to_string(pr.getId()) + " принадлежит другому клиенту");
+            throw ConstraintViolationException(std::format("проект #{} принадлежит другому клиенту", std::to_string(pr.getId())));
         }
     }
     if (r.getPreferredRoomId() != 0) {
@@ -563,12 +563,12 @@ void Studio::checkWorkingHours(const Session& s) const {
 void Studio::checkAvailability(const Session& s) const {
     for (const auto& other : sessions_) {
         if (other->getId() == s.getId() || other->status() != SessionStatus::CONFIRMED || !s.overlaps(*other)) continue;
-        const std::string where = " (сессия #" + std::to_string(other->getId()) + ", " + other->start().toString() + ")";
-        if (other->roomId() == s.roomId()) throw ScheduleConflictException("зал #" + std::to_string(s.roomId()) + " занят" + where);
-        if (s.engineerId() != 0 && other->engineerId() == s.engineerId()) throw ScheduleConflictException("звукорежиссёр #" + std::to_string(s.engineerId()) + " занят" + where);
-        if (other->clientId() == s.clientId()) throw ScheduleConflictException("клиент #" + std::to_string(s.clientId()) + " уже участвует в другой сессии" + where);
+        const std::string where = std::format(" (сессия #{}, {})", std::to_string(other->getId()), other->start().toString());
+        if (other->roomId() == s.roomId()) throw ScheduleConflictException(std::format("зал #{} занят{}", std::to_string(s.roomId()), where));
+        if (s.engineerId() != 0 && other->engineerId() == s.engineerId()) throw ScheduleConflictException(std::format("звукорежиссёр #{} занят{}", std::to_string(s.engineerId()), where));
+        if (other->clientId() == s.clientId()) throw ScheduleConflictException(std::format("клиент #{} уже участвует в другой сессии{}", std::to_string(s.clientId()), where));
         if (s.producerId() != 0 && other->producerId() == s.producerId())
-            throw ScheduleConflictException("продюсер #" + std::to_string(s.producerId()) + " занят" + where);
+            throw ScheduleConflictException(std::format("продюсер #{} занят{}", std::to_string(s.producerId()), where));
     }
 }
 
@@ -602,12 +602,13 @@ bool Studio::roomHasBrokenCriticalEquipment(int roomId) const {
 
 std::string engineerBlockLabel(EngineerBlock b) {
     switch (b) {
-    case EngineerBlock::NONE: return "";
-    case EngineerBlock::NO_SKILL: return "у звукорежиссёра нет нужного умения";
-    case EngineerBlock::BUSY: return "звукорежиссёр занят в это время";
-    case EngineerBlock::BREAK_TOO_SHORT: return "между сессиями звукорежиссёра должен быть перерыв не меньше 30 минут";
-    case EngineerBlock::DAY_HOURS_LIMIT: return "за день звукорежиссёр работает не более 8 часов";
-    case EngineerBlock::DAY_SESSIONS_LIMIT: return "за день звукорежиссёр ведёт не более 5 сессий";
+        using enum EngineerBlock;
+    case NONE: return "";
+    case NO_SKILL: return "у звукорежиссёра нет нужного умения";
+    case BUSY: return "звукорежиссёр занят в это время";
+    case BREAK_TOO_SHORT: return "между сессиями звукорежиссёра должен быть перерыв не меньше 30 минут";
+    case DAY_HOURS_LIMIT: return "за день звукорежиссёр работает не более 8 часов";
+    case DAY_SESSIONS_LIMIT: return "за день звукорежиссёр ведёт не более 5 сессий";
     }
     return "?";
 }
@@ -647,7 +648,7 @@ void Studio::checkEngineerRules(const Session& s) const {
     const EngineerBlock block =
         engineerBlock(s.engineerId(), requiredSkill(s.type()), s.start(), s.durationHours(), s.getId());
     if (block == EngineerBlock::NONE) return;
-    const std::string msg = "звукорежиссёр #" + std::to_string(s.engineerId()) + ": " + engineerBlockLabel(block);
+    const std::string msg = std::format("звукорежиссёр #{}: {}", std::to_string(s.engineerId()), engineerBlockLabel(block));
     if (block == EngineerBlock::BUSY) throw ScheduleConflictException(msg);
     throw ConstraintViolationException(msg);
 }
@@ -685,7 +686,7 @@ int Studio::planSession(SessionType type, SessionData data, int param) {
     const int id = session->getId();
     const std::string label = session->typeName();
     sessions_.add(std::move(session));
-    logEvent(AuditCategory::SESSIONS, "Запланирована сессия #" + std::to_string(id) + " (" + label + ")");
+    logEvent(AuditCategory::SESSIONS, std::format("Запланирована сессия #{} ({})", std::to_string(id), label));
     return id;
 }
 
@@ -699,11 +700,11 @@ void Studio::confirmSession(int sessionId) {
     for (int eqId : room.equipmentIds()) {
         const Equipment& eq = equipment_.get(eqId);
         if (!eq.isWorking() && eq.isCritical())
-            throw EquipmentUnavailableException("критичное оборудование #" + std::to_string(eqId) + " (" + eq.getModel() + ") неисправно");
+            throw EquipmentUnavailableException(std::format("критичное оборудование #{} ({}) неисправно", std::to_string(eqId), eq.getModel()));
     }
     for (int eqId : s.rentedEquipmentIds()) {
         const Equipment& eq = equipment_.get(eqId);
-        if (!eq.isWorking()) throw EquipmentUnavailableException("арендуемое оборудование #" + std::to_string(eqId) + " (" + eq.getModel() + ") неисправно");
+        if (!eq.isWorking()) throw EquipmentUnavailableException(std::format("арендуемое оборудование #{} ({}) неисправно", std::to_string(eqId), eq.getModel()));
     }
     s.confirm();
     logEvent(AuditCategory::SESSIONS, "Подтверждена сессия #" + std::to_string(sessionId));
@@ -719,10 +720,10 @@ void Studio::removePlannedSession(int sessionId) {
         throw InvalidStatusTransitionException(statusLabel(s.status()), "удаление запланированной сессии");
     }
     if (invoices_.findIf([sessionId](const Invoice& inv) { return inv.getSessionId() == sessionId; })) {
-        throw ConstraintViolationException("по сессии #" + std::to_string(sessionId) + " уже выставлен счёт");
+        throw ConstraintViolationException(std::format("по сессии #{} уже выставлен счёт", std::to_string(sessionId)));
     }
     if (requests_.findIf([sessionId](const BookingRequest& r) { return r.getSessionId() == sessionId; })) {
-        throw ConstraintViolationException("сессия #" + std::to_string(sessionId) + " связана с заявкой на бронирование");
+        throw ConstraintViolationException(std::format("сессия #{} связана с заявкой на бронирование", std::to_string(sessionId)));
     }
     sessions_ -= sessionId;
     logEvent(AuditCategory::SESSIONS, "Удалена незавершённая запланированная сессия #" + std::to_string(sessionId));
@@ -754,7 +755,7 @@ double Studio::estimateCost(SessionType type, int typeParam, double hours, int r
     for (int eqId : rentedEquipmentIds) {
         equipment_.get(eqId);
         if (!room.hasEquipment(eqId)) {
-            throw ConstraintViolationException("арендуемое оборудование #" + std::to_string(eqId) + " не установлено в зале");
+            throw ConstraintViolationException(std::format("арендуемое оборудование #{} не установлено в зале", std::to_string(eqId)));
         }
     }
 
@@ -779,12 +780,12 @@ int Studio::issueInvoice(int sessionId) {
     if (s.status() != SessionStatus::CONFIRMED)
         throw ConstraintViolationException("счёт выставляется только для подтверждённой сессии");
     if (invoices_.findIf([sessionId](const Invoice& i) { return i.getSessionId() == sessionId; }))
-        throw ConstraintViolationException("для сессии #" + std::to_string(sessionId) + " счёт уже выставлен");
+        throw ConstraintViolationException(std::format("для сессии #{} счёт уже выставлен", std::to_string(sessionId)));
     Invoice inv(invoices_.nextId(), sessionId, s.clientId(), calculateSessionCost(sessionId));
     const int id = inv.getId();
     const double amount = inv.getAmount();
     invoices_.add(std::move(inv));
-    logEvent(AuditCategory::PAYMENT, "Выставлен счёт #" + std::to_string(id) + " на " + util::formatMoney(amount));
+    logEvent(AuditCategory::PAYMENT, std::format("Выставлен счёт #{} на {}", std::to_string(id), util::formatMoney(amount)));
     return id;
 }
 
@@ -833,7 +834,7 @@ std::vector<DateTime> Studio::freeSlotsAnyEngineer(int roomId, const DateTime& d
         const long long s = dayStart + m;
         if (const long long e = s + dur; isRoomOrClientBusy(roomId, opt.clientId, s, e, opt.ignoreSessionId)) continue;
         const DateTime start = DateTime::fromMinutes(s);
-        const bool anyone = std::any_of(engineers_.begin(), engineers_.end(), [&opt, &start, &hours, this](const SoundEngineer& eng) {
+        const bool anyone = std::ranges::any_of(engineers_, [&opt, &start, &hours, this](const SoundEngineer& eng) {
             return canTakeSession(eng.getId(), opt.skill, start, hours, opt.ignoreSessionId);
         });
         if (anyone) result.push_back(start);
@@ -871,7 +872,7 @@ std::vector<int> Studio::moveSession(int sessionId, int roomId, const DateTime& 
         checkWorkingHours(s);
         if (s.status() == SessionStatus::CONFIRMED) {
             if (roomHasBrokenCriticalEquipment(roomId))
-                throw EquipmentUnavailableException("в зале #" + std::to_string(roomId) + " неисправно критичное оборудование");
+                throw EquipmentUnavailableException(std::format("в зале #{} неисправно критичное оборудование", std::to_string(roomId)));
             checkAvailability(s);
             checkEngineerRules(s);
         }
@@ -929,8 +930,8 @@ void Studio::rescheduleSession(int sessionId, const DateTime& newStart, const st
     noteTime(now);
     const DateTime oldStart = s.start();
     moveSession(sessionId, s.roomId(), newStart, AdminAction::RESCHEDULED, reason);
-    logEvent(AuditCategory::SESSIONS, "Сессия #" + std::to_string(sessionId) + " перенесена с " + oldStart.toString() +
-                                          " на " + newStart.toString() + ". Причина: " + util::trim(reason));
+    logEvent(AuditCategory::SESSIONS, std::format("Сессия #{} перенесена с {} на {}. Причина: {}",
+        std::to_string(sessionId), oldStart.toString(), newStart.toString(), util::trim(reason)));
     notifySessionChange(s, NotificationType::SESSION_RESCHEDULED, "Сеанс перенесён",
                         "Сеанс перенесён с " + oldStart.toString() + " на " + newStart.toString() +
                             ". Причина: " + util::trim(reason), now);
@@ -945,8 +946,7 @@ void Studio::reassignSession(int sessionId, int newEngineerId, const std::string
     if (util::trim(reason).empty()) throw ValidationException("необходимо указать причину замены");
     const SoundEngineer& eng = engineers_.get(newEngineerId);
     if (const auto skill = requiredSkill(s.type()); skill && !eng.hasSkill(*skill))
-        throw ConstraintViolationException("звукорежиссёр #" + std::to_string(newEngineerId) + ": " +
-                                           engineerBlockLabel(EngineerBlock::NO_SKILL));
+        throw ConstraintViolationException(std::format("звукорежиссёр #{}: {}", std::to_string(newEngineerId), engineerBlockLabel(EngineerBlock::NO_SKILL)));
     noteTime(now);
     const int oldEngineer = s.engineerId();
     s.setEngineerId(newEngineerId);
@@ -961,8 +961,8 @@ void Studio::reassignSession(int sessionId, int newEngineerId, const std::string
         s.setEngineerId(oldEngineer);
         throw;
     }
-    logEvent(AuditCategory::SESSIONS, "В сессии #" + std::to_string(sessionId) + " звукорежиссёр заменён на #" +
-                                          std::to_string(newEngineerId) + ". Причина: " + util::trim(reason));
+    logEvent(AuditCategory::SESSIONS, std::format("В сессии #{} звукорежиссёр заменён на #{}. Причина: {}",
+        std::to_string(sessionId), std::to_string(newEngineerId), util::trim(reason)));
     const OrderItem* item = orderItemOfSession(sessionId);
     const int orderId = item ? item->getOrderId() : 0;
     notifyClient(s.clientId(), NotificationType::SESSION_REASSIGNED, "Изменён звукорежиссёр",
@@ -981,8 +981,7 @@ void Studio::cancelSessionByAdmin(int sessionId, const std::string& reason, cons
     noteTime(now);
     s.cancel();
     s.markAdminAction(AdminAction::CANCELLED, reason);
-    logEvent(AuditCategory::SESSIONS, "Администратор отменил сессию #" + std::to_string(sessionId) +
-                                          ". Причина: " + util::trim(reason));
+    logEvent(AuditCategory::SESSIONS, std::format("Администратор отменил сессию #{}. Причина: {}", std::to_string(sessionId), util::trim(reason)));
     for (const auto& o : offers_) {
         if (o.data().sessionId == sessionId && o.isOpen()) offers_.get(o.getId()).refund();
     }
@@ -1031,14 +1030,13 @@ int Studio::submitRequest(RequestData data, const DateTime& now) {
         }
     }
     if (pendingCount >= kMaxPendingRequestsPerClient) {
-        throw ConstraintViolationException("у клиента не может быть более " + std::to_string(kMaxPendingRequestsPerClient) +
-            " ожидающих заявок одновременно");
+        throw ConstraintViolationException(std::format("у клиента не может быть более {} ожидающих заявок одновременно", std::to_string(kMaxPendingRequestsPerClient)));
     }
 
     const int id = req.getId();
     const int clientId = req.getClientId();
     requests_.add(std::move(req));
-    logEvent(AuditCategory::SESSIONS, "Подана заявка #" + std::to_string(id) + " от клиента #" + std::to_string(clientId));
+    logEvent(AuditCategory::SESSIONS, std::format("Подана заявка #{} от клиента #{}", std::to_string(id), std::to_string(clientId)));
     return id;
 }
 
@@ -1068,7 +1066,7 @@ int Studio::approveRequest(int requestId, const ApprovalData& a, const DateTime&
     }
 
     req.approve(sessionId, now);
-    logEvent(AuditCategory::SESSIONS, "Одобрена заявка #" + std::to_string(requestId) + " -> создана сессия #" + std::to_string(sessionId));
+    logEvent(AuditCategory::SESSIONS, std::format("Одобрена заявка #{} -> создана сессия #{}", std::to_string(requestId), std::to_string(sessionId)));
     return sessionId;
 }
 
@@ -1353,7 +1351,7 @@ void Studio::restore(StudioRoom r) {
     for (int eqId : r.equipmentIds()) equipment_.get(eqId);
     for (int eqId : r.equipmentIds()) {
         if (const int other = roomOfEquipment(eqId); other != 0)
-            throw ConstraintViolationException("оборудование #" + std::to_string(eqId) + " уже установлено в зале #" + std::to_string(other));
+            throw ConstraintViolationException(std::format("оборудование #{} уже установлено в зале #{}", std::to_string(eqId), std::to_string(other)));
     }
     rooms_.add(std::move(r));
 }
@@ -1372,7 +1370,7 @@ void Studio::restore(Invoice i) {
     const Session& s = *sessions_.get(i.getSessionId());
     clients_.get(i.getClientId());
     if (s.clientId() != i.getClientId())
-        throw ConstraintViolationException("счёт #" + std::to_string(i.getId()) + " относится к сессии другого клиента");
+        throw ConstraintViolationException(std::format("счёт #{} относится к сессии другого клиента", std::to_string(i.getId())));
     invoices_.add(std::move(i));
 }
 
@@ -1406,7 +1404,7 @@ void Studio::restore(Notification n) {
     const NotificationData& d = n.data();
     if (const User* u = users_.findIf([&d](const User& x) { return x.getId() == d.userId; });
         u == nullptr)
-        throw ConstraintViolationException("адресат уведомления #" + std::to_string(d.userId) + " не найден");
+        throw ConstraintViolationException(std::format("адресат уведомления #{} не найден", std::to_string(d.userId)));
     if (d.sessionId != 0) sessions_.get(d.sessionId);
     notifications_.add(std::move(n));
 }
@@ -1452,7 +1450,7 @@ void Studio::restore(BookingRequest r) {
     if (r.getStatus() == RequestStatus::APPROVED) {
         const Session& s = *sessions_.get(r.getSessionId());
         if (s.clientId() != r.getClientId())
-            throw ConstraintViolationException("заявка #" + std::to_string(r.getId()) + " связана с сессией другого клиента");
+            throw ConstraintViolationException(std::format("заявка #{} связана с сессией другого клиента", std::to_string(r.getId())));
     }
     requests_.add(std::move(r));
 }

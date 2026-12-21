@@ -249,7 +249,7 @@ void DashboardPage::refresh() {
     if (role == Role::ADMIN) {
         for (const auto& s : st.sessions())
             if (s->status() != SessionStatus::CANCELLED && s->start() > nowDt) upcoming.push_back(s.get());
-        std::sort(upcoming.begin(), upcoming.end(), [](const Session* a, const Session* b) { return a->start() < b->start(); });
+        std::ranges::sort(upcoming, [](const Session* a, const Session* b) { return a->start() < b->start(); });
 
         const StudioStats stats = st.statistics();
         double monthRevenue = 0.0;

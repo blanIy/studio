@@ -13,7 +13,7 @@ constexpr char kPairSeparator = '\x1E';
 constexpr char kKeyValueSeparator = '\x1F';
 
 bool hasForbiddenControl(const std::string& s, bool allowNewline) {
-    return std::any_of(s.begin(), s.end(), [&allowNewline](unsigned char c) {
+    return std::ranges::any_of(s, [&allowNewline](unsigned char c) {
         if (c == '\n' || c == '\t' || c == '\r') return !allowNewline;
         return c < 0x20;
     });
@@ -30,7 +30,7 @@ std::string lowerExtension(const std::string& path) {
 }
 
 bool isOneOf(const std::string& v, std::initializer_list<const char*> list) {
-    return std::any_of(list.begin(), list.end(), [&v](const char* x) { return v == x; });
+    return std::ranges::any_of(list, [&v](const char* x) { return v == x; });
 }
 
 std::vector<std::string> splitBy(const std::string& s, char sep) {
@@ -102,31 +102,34 @@ std::vector<OrderFile> decodeFiles(const std::string& s) {
 
 std::string toString(OrderItemStatus s) {
     switch (s) {
-        case OrderItemStatus::UNPAID: return "UNPAID";
-        case OrderItemStatus::PAID: return "PAID";
-        case OrderItemStatus::IN_PROGRESS: return "IN_PROGRESS";
-        case OrderItemStatus::DONE: return "DONE";
-        case OrderItemStatus::AWAITING_CLIENT: return "AWAITING_CLIENT";
-        case OrderItemStatus::REFUNDED: return "REFUNDED";
+        using enum OrderItemStatus;
+        case UNPAID: return "UNPAID";
+        case PAID: return "PAID";
+        case IN_PROGRESS: return "IN_PROGRESS";
+        case DONE: return "DONE";
+        case AWAITING_CLIENT: return "AWAITING_CLIENT";
+        case REFUNDED: return "REFUNDED";
     }
     return "?";
 }
 
 std::string statusLabel(OrderItemStatus s) {
     switch (s) {
-        case OrderItemStatus::UNPAID: return "Не оплачено";
-        case OrderItemStatus::PAID: return "Оплачено";
-        case OrderItemStatus::IN_PROGRESS: return "В работе";
-        case OrderItemStatus::DONE: return "Выполнено";
-        case OrderItemStatus::AWAITING_CLIENT: return "Ждёт решения клиента";
-        case OrderItemStatus::REFUNDED: return "Возврат";
+        using enum OrderItemStatus;
+        case UNPAID: return "Не оплачено";
+        case PAID: return "Оплачено";
+        case IN_PROGRESS: return "В работе";
+        case DONE: return "Выполнено";
+        case AWAITING_CLIENT: return "Ждёт решения клиента";
+        case REFUNDED: return "Возврат";
     }
     return "?";
 }
 
 OrderItemStatus orderItemStatusFromString(const std::string& s) {
-    for (auto v : {OrderItemStatus::UNPAID, OrderItemStatus::PAID, OrderItemStatus::IN_PROGRESS, OrderItemStatus::DONE,
-                   OrderItemStatus::AWAITING_CLIENT, OrderItemStatus::REFUNDED})
+    using enum OrderItemStatus;
+    for (auto v : {UNPAID, PAID, IN_PROGRESS, DONE,
+                   AWAITING_CLIENT, REFUNDED})
         if (toString(v) == s) return v;
     throw ValidationException("неизвестный статус позиции заказа: " + s);
 }
@@ -163,7 +166,7 @@ void OrderItem::validateDetails(const std::map<std::string, std::string>& detail
     if (details.size() > kMaxDetails) throw ValidationException("слишком много полей в описании заказа");
     for (const auto& [k, v] : details) {
         if (k.empty() || k.size() > 40 ||
-            !std::all_of(k.begin(), k.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; }))
+            !std::ranges::all_of(k, [](unsigned char c) { return std::isalnum(c) || c == '_'; }))
             throw ValidationException("ключ описания заказа указан неверно");
         if (util::utf8Length(v) > kMaxDetailLength)
             throw ValidationException("поле «" + k + "» не должно быть длиннее 1000 символов");
@@ -223,8 +226,9 @@ void OrderItem::setPrice(double price) {
 
 void OrderItem::applyPayment(int orderId, double price, int engineerId, int sessionId, int projectId,
                              std::vector<OrderFile> storedFiles) {
-    if (d_.status != OrderItemStatus::UNPAID)
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(OrderItemStatus::PAID));
+                                 using enum OrderItemStatus;
+    if (d_.status != UNPAID)
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(PAID));
     OrderItemData next = d_;
     next.orderId = orderId;
     next.price = price;
@@ -232,7 +236,7 @@ void OrderItem::applyPayment(int orderId, double price, int engineerId, int sess
     next.sessionId = sessionId;
     next.projectId = projectId;
     next.files = std::move(storedFiles);
-    next.status = OrderItemStatus::PAID;
+    next.status = PAID;
     OrderItem check(std::move(next));  // проверка инвариантов до изменения состояния
     d_ = check.d_;
 }
@@ -246,10 +250,11 @@ void OrderItem::assignExecutor(int engineerId) {
 }
 
 void OrderItem::start() {
-    if (d_.status != OrderItemStatus::PAID)
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(OrderItemStatus::IN_PROGRESS));
+    using enum OrderItemStatus;
+    if (d_.status != PAID)
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(IN_PROGRESS));
     if (d_.engineerId == 0) throw ConstraintViolationException("сначала нужно назначить исполнителя");
-    d_.status = OrderItemStatus::IN_PROGRESS;
+    d_.status = IN_PROGRESS;
 }
 
 void OrderItem::addRefund(double amount) {
@@ -259,28 +264,32 @@ void OrderItem::addRefund(double amount) {
 }
 
 void OrderItem::markAwaitingClient() {
-    if (d_.status != OrderItemStatus::PAID)
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(OrderItemStatus::AWAITING_CLIENT));
-    d_.status = OrderItemStatus::AWAITING_CLIENT;
+    using enum OrderItemStatus;
+    if (d_.status != PAID)
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(AWAITING_CLIENT));
+    d_.status = AWAITING_CLIENT;
 }
 
 void OrderItem::resumeAfterOffer() {
-    if (d_.status != OrderItemStatus::AWAITING_CLIENT)
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(OrderItemStatus::PAID));
-    d_.status = OrderItemStatus::PAID;
+    using enum OrderItemStatus;
+    if (d_.status != AWAITING_CLIENT)
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(PAID));
+    d_.status = PAID;
 }
 
 void OrderItem::refundFully() {
-    if (d_.status != OrderItemStatus::PAID && d_.status != OrderItemStatus::AWAITING_CLIENT)
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(OrderItemStatus::REFUNDED));
+    using enum OrderItemStatus;
+    if (d_.status != PAID && d_.status != AWAITING_CLIENT)
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(REFUNDED));
     d_.refundedAmount = d_.price;
-    d_.status = OrderItemStatus::REFUNDED;
+    d_.status = REFUNDED;
 }
 
 void OrderItem::finish(const DateTime& at) {
-    if (d_.status != OrderItemStatus::PAID && d_.status != OrderItemStatus::IN_PROGRESS)
-        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(OrderItemStatus::DONE));
-    d_.status = OrderItemStatus::DONE;
+    using enum OrderItemStatus;
+    if (d_.status != PAID && d_.status != IN_PROGRESS)
+        throw InvalidStatusTransitionException(statusLabel(d_.status), statusLabel(DONE));
+    d_.status = DONE;
     d_.completedAt = at;
 }
 

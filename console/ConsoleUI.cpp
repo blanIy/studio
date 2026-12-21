@@ -183,41 +183,41 @@ void ConsoleUI::mainMenu() {
     std::vector<std::function<void()>> actions;
 
     if (can(role, Permission::ManageClients)) {
-        labels.push_back("Клиенты");
-        actions.push_back([this] { clientsMenu(); });
+        labels.emplace_back("Клиенты");
+        actions.emplace_back([this] { clientsMenu(); });
     }
     if (can(role, Permission::ManageStaff)) {
-        labels.push_back("Персонал (звукорежиссёры, продюсеры)");
-        actions.push_back([this] { staffMenu(); });
+        labels.emplace_back("Персонал (звукорежиссёры, продюсеры)");
+        actions.emplace_back([this] { staffMenu(); });
     }
     if (can(role, Permission::ManageRooms) || can(role, Permission::ManageEquipment) || can(role, Permission::ReportEquipmentState)) {
-        labels.push_back("Залы и оборудование");
-        actions.push_back([this] { roomsMenu(); });
+        labels.emplace_back("Залы и оборудование");
+        actions.emplace_back([this] { roomsMenu(); });
     }
     if (can(role, Permission::ManageProjects) || can(role, Permission::ViewOwnProjects)) {
-        labels.push_back("Проекты");
-        actions.push_back([this] { projectsMenu(); });
+        labels.emplace_back("Проекты");
+        actions.emplace_back([this] { projectsMenu(); });
     }
     if (can(role, Permission::ViewAllSchedule) || can(role, Permission::ViewOwnSchedule) ||
         can(role, Permission::PlanSessions) || can(role, Permission::ConfirmSessions)) {
-        labels.push_back("Сессии записи");
-        actions.push_back([this] { sessionsMenu(); });
+        labels.emplace_back("Сессии записи");
+        actions.emplace_back([this] { sessionsMenu(); });
     }
     if (can(role, Permission::ManageInvoices)) {
-        labels.push_back("Счета и оплата");
-        actions.push_back([this] { invoicesMenu(); });
+        labels.emplace_back("Счета и оплата");
+        actions.emplace_back([this] { invoicesMenu(); });
     }
     if (can(role, Permission::ViewReports)) {
-        labels.push_back("Отчёты и статистика");
-        actions.push_back([this] { reportsMenu(); });
+        labels.emplace_back("Отчёты и статистика");
+        actions.emplace_back([this] { reportsMenu(); });
     }
     if (can(role, Permission::ManageUsers)) {
-        labels.push_back("Учётные записи");
-        actions.push_back([this] { usersMenu(); });
-        labels.push_back("Файлы (сохранить/загрузить)");
-        actions.push_back([this] { fileMenu(); });
-        labels.push_back("Заполнить демо-данными");
-        actions.push_back([this] {
+        labels.emplace_back("Учётные записи");
+        actions.emplace_back([this] { usersMenu(); });
+        labels.emplace_back("Файлы (сохранить/загрузить)");
+        actions.emplace_back([this] { fileMenu(); });
+        labels.emplace_back("Заполнить демо-данными");
+        actions.emplace_back([this] {
             guarded([this] {
                 auth_.require(Permission::ManageUsers);
                 seedDemoData(studio_);
@@ -226,8 +226,8 @@ void ConsoleUI::mainMenu() {
             });
     }
 
-    labels.push_back("Сменить пароль");
-    actions.push_back([this] { accountMenu(); });
+    labels.emplace_back("Сменить пароль");
+    actions.emplace_back([this] { accountMenu(); });
 
     const std::string title = "ГЛАВНОЕ МЕНЮ [" + user->getLogin() + " | " + roleLabel(role) + "]";
     const int c = choose(title, labels, "Выйти из аккаунта");
@@ -254,11 +254,12 @@ void ConsoleUI::usersMenu() {
                 studio_.users().print(std::cout);
                 break;
             case 2: {
+                using enum Role;
                 const int r = util::readInt(std::cin, "Роль (1-Администратор, 2-Звукорежиссёр)");
                 if (r != 1 && r != 2) throw ValidationException("роль должна быть 1 или 2");
-                const Role role = (r == 1) ? Role::ADMIN : Role::ENGINEER;
+                const Role role = (r == 1) ? ADMIN : ENGINEER;
                 int linkedId = 0;
-                if (role == Role::ENGINEER) {
+                if (role == ENGINEER) {
                     linkedId = util::readInt(std::cin, "ID существующего звукорежиссёра");
                 }
                 const std::string login = util::readLine(std::cin, "Логин");
@@ -362,23 +363,23 @@ void ConsoleUI::roomsMenu() {
         std::vector<int> codes;
 
         if (can(role, Permission::ManageRooms)) {
-            items.push_back("Список залов"); codes.push_back(1);
-            items.push_back("Добавить зал"); codes.push_back(2);
+            items.emplace_back("Список залов"); codes.push_back(1);
+            items.emplace_back("Добавить зал"); codes.push_back(2);
         }
         if (can(role, Permission::ManageEquipment) || can(role, Permission::ReportEquipmentState)) {
-            items.push_back("Список оборудования"); codes.push_back(3);
+            items.emplace_back("Список оборудования"); codes.push_back(3);
         }
         if (can(role, Permission::ManageEquipment)) {
-            items.push_back("Добавить оборудование"); codes.push_back(4);
-            items.push_back("Установить оборудование в зал"); codes.push_back(5);
-            items.push_back("Снять оборудование из зала"); codes.push_back(6);
+            items.emplace_back("Добавить оборудование"); codes.push_back(4);
+            items.emplace_back("Установить оборудование в зал"); codes.push_back(5);
+            items.emplace_back("Снять оборудование из зала"); codes.push_back(6);
         }
         if (can(role, Permission::ReportEquipmentState)) {
-            items.push_back("Отметить неисправным"); codes.push_back(7);
-            items.push_back("Отметить исправным"); codes.push_back(8);
+            items.emplace_back("Отметить неисправным"); codes.push_back(7);
+            items.emplace_back("Отметить исправным"); codes.push_back(8);
         }
         if (can(role, Permission::ManageEquipment)) {
-            items.push_back("Удалить оборудование"); codes.push_back(9);
+            items.emplace_back("Удалить оборудование"); codes.push_back(9);
         }
 
         const int c = choose("ЗАЛЫ И ОБОРУДОВАНИЕ", items);
@@ -390,50 +391,51 @@ void ConsoleUI::roomsMenu() {
         const int code = codes[static_cast<std::size_t>(c - 1)];
         guarded([&code, this] {
             switch (code) {
+                using enum Permission;
             case 1:
-                auth_.require(Permission::ManageRooms);
+                auth_.require(ManageRooms);
                 studio_.rooms().print(std::cout);
                 break;
             case 2: {
-                auth_.require(Permission::ManageRooms);
+                auth_.require(ManageRooms);
                 StudioRoom r;
                 std::cin >> r;
                 std::cout << "Добавлен зал с ID " << studio_.registerRoom(std::move(r)) << ".\n";
                 break;
             }
             case 3:
-                auth_.require(Permission::ReportEquipmentState);
+                auth_.require(ReportEquipmentState);
                 studio_.equipment().print(std::cout);
                 break;
             case 4: {
-                auth_.require(Permission::ManageEquipment);
+                auth_.require(ManageEquipment);
                 Equipment e;
                 std::cin >> e;
                 std::cout << "Добавлено оборудование с ID " << studio_.registerEquipment(std::move(e)) << ".\n";
                 break;
             }
             case 5: {
-                auth_.require(Permission::ManageEquipment);
+                auth_.require(ManageEquipment);
                 const int room = util::readInt(std::cin, "ID зала");
                 studio_.installEquipment(room, util::readInt(std::cin, "ID оборудования"));
                 break;
             }
             case 6: {
-                auth_.require(Permission::ManageEquipment);
+                auth_.require(ManageEquipment);
                 const int room = util::readInt(std::cin, "ID зала");
                 studio_.uninstallEquipment(room, util::readInt(std::cin, "ID оборудования"));
                 break;
             }
             case 7:
-                auth_.require(Permission::ReportEquipmentState);
+                auth_.require(ReportEquipmentState);
                 studio_.reportBroken(util::readInt(std::cin, "ID оборудования"));
                 break;
             case 8:
-                auth_.require(Permission::ReportEquipmentState);
+                auth_.require(ReportEquipmentState);
                 studio_.repairEquipment(util::readInt(std::cin, "ID оборудования"));
                 break;
             case 9:
-                auth_.require(Permission::ManageEquipment);
+                auth_.require(ManageEquipment);
                 studio_.removeEquipment(util::readInt(std::cin, "ID оборудования"));
                 break;
             }
@@ -451,19 +453,19 @@ void ConsoleUI::projectsMenu() {
         std::vector<int> codes;
 
         if (role == Role::CLIENT) {
-            items.push_back("Мои проекты"); codes.push_back(10);
+            items.emplace_back("Мои проекты"); codes.push_back(10);
         }
         else {
-            items.push_back("Список"); codes.push_back(1);
+            items.emplace_back("Список"); codes.push_back(1);
         }
         if (role == Role::ADMIN) {
-            items.push_back("Создать проект"); codes.push_back(2);
+            items.emplace_back("Создать проект"); codes.push_back(2);
         }
         if (can(role, Permission::ManageProjects)) {
-            items.push_back("Перевести на следующий этап"); codes.push_back(3);
+            items.emplace_back("Перевести на следующий этап"); codes.push_back(3);
         }
         if (role == Role::ADMIN) {
-            items.push_back("Удалить"); codes.push_back(4);
+            items.emplace_back("Удалить"); codes.push_back(4);
         }
 
         const int c = choose("ПРОЕКТЫ", items);
@@ -547,19 +549,19 @@ void ConsoleUI::sessionsMenu() {
         std::vector<int> codes;
 
         if (can(role, Permission::ViewAllSchedule)) {
-            items.push_back("Список (все по времени)"); codes.push_back(1);
+            items.emplace_back("Список (все по времени)"); codes.push_back(1);
         }
         if (can(role, Permission::ViewOwnSchedule)) {
-            items.push_back("Мои сессии"); codes.push_back(7);
+            items.emplace_back("Мои сессии"); codes.push_back(7);
         }
         if (can(role, Permission::PlanSessions)) {
-            items.push_back("Запланировать сессию"); codes.push_back(2);
+            items.emplace_back("Запланировать сессию"); codes.push_back(2);
         }
         if (can(role, Permission::ConfirmSessions)) {
-            items.push_back("Подтвердить сессию"); codes.push_back(3);
-            items.push_back("Отменить сессию"); codes.push_back(4);
-            items.push_back("Рассчитать стоимость"); codes.push_back(5);
-            items.push_back("Найти свободное окно"); codes.push_back(6);
+            items.emplace_back("Подтвердить сессию"); codes.push_back(3);
+            items.emplace_back("Отменить сессию"); codes.push_back(4);
+            items.emplace_back("Рассчитать стоимость"); codes.push_back(5);
+            items.emplace_back("Найти свободное окно"); codes.push_back(6);
         }
 
         const int c = choose("СЕССИИ", items);
@@ -581,9 +583,10 @@ void ConsoleUI::sessionsMenu() {
                 const int pid = user->getLinkedPersonId();
                 bool any = false;
                 for (const Session* s : studio_.sessionsSortedByStart()) {
-                    const bool mine = (role == Role::CLIENT && s->clientId() == pid) ||
-                        (role == Role::ENGINEER && s->engineerId() == pid) ||
-                        (role == Role::ADMIN);
+                    using enum Role;
+                    const bool mine = (role == CLIENT && s->clientId() == pid) ||
+                        (role == ENGINEER && s->engineerId() == pid) ||
+                        (role == ADMIN);
                     if (mine) {
                         std::cout << *s << '\n';
                         any = true;

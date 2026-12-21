@@ -12,10 +12,11 @@ unsigned bitOf(Skill s) {
 
 std::string skillLabel(Skill s) {
     switch (s) {
-    case Skill::RECORDING: return "запись";
-    case Skill::MIXING: return "сведение и мастеринг";
-    case Skill::LYRICS: return "тексты";
-    case Skill::BEATS: return "биты";
+        using enum Skill;
+    case RECORDING: return "запись";
+    case MIXING: return "сведение и мастеринг";
+    case LYRICS: return "тексты";
+    case BEATS: return "биты";
     }
     return "неизвестное умение";
 }

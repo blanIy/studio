@@ -1,5 +1,6 @@
 ﻿#include "NotificationService.h"
 
+#include <format>
 #include <algorithm>
 
 #include "Exceptions.h"
@@ -17,7 +18,7 @@ std::vector<const Notification*> NotificationService::mine() const {
     std::vector<const Notification*> out;
     for (const auto& n : studio_.notifications())
         if (n.getUserId() == userId) out.push_back(&n);
-    std::sort(out.begin(), out.end(), [](const Notification* a, const Notification* b) {
+    std::ranges::sort(out, [](const Notification* a, const Notification* b) {
         if (a->data().createdAt != b->data().createdAt) return a->data().createdAt > b->data().createdAt;
         return a->getId() > b->getId();
     });
@@ -66,7 +67,7 @@ int NotificationService::generateReminders(const DateTime& now) {
         d.title = "Напоминание о сеансе";
         d.text = "Скоро: " + studio_.describeSession(*s) + ".";
         d.sessionId = s->getId();
-        d.key = "reminder:" + std::to_string(s->getId()) + ":" + std::to_string(start);
+        d.key = std::format("reminder:{}:{}", std::to_string(s->getId()), std::to_string(start));
         const OrderItem* item = studio_.orderItemOfSession(s->getId());
         d.orderId = item ? item->getOrderId() : 0;
         created += static_cast<int>(studio_.notifyUser(userId, std::move(d)).size());

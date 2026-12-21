@@ -316,12 +316,13 @@ void placeAllOrders(const SeedContext& c, const std::filesystem::path& mediaDir,
 void advanceDemoProjects(Studio& st) {
     int step = 0;
     for (const auto& p : st.projects()) {
+        using enum ProjectStatus;
         if (p.getTitle() == "Первый альбом" || p.getTitle() == "Сингл «Лето»") continue;
-        const ProjectStatus target = (step % 3 == 0) ? ProjectStatus::MIXING : ProjectStatus::RECORDING;
+        const ProjectStatus target = (step % 3 == 0) ? MIXING : RECORDING;
         ++step;
         try {
-            if (p.getStatus() < ProjectStatus::RECORDING) st.advanceProject(p.getId(), ProjectStatus::RECORDING);
-            if (target == ProjectStatus::MIXING && p.getStatus() < ProjectStatus::MIXING) st.advanceProject(p.getId(), ProjectStatus::MIXING);
+            if (p.getStatus() < RECORDING) st.advanceProject(p.getId(), RECORDING);
+            if (target == MIXING && p.getStatus() < MIXING) st.advanceProject(p.getId(), MIXING);
         }
         catch (const StudioException&) {
             // проект уже на нужном или более позднем этапе

@@ -7,26 +7,29 @@
 
 std::string toString(EquipmentType t) {
     switch (t) {
-        case EquipmentType::MIC: return "MIC";
-        case EquipmentType::CONSOLE: return "CONSOLE";
-        case EquipmentType::INSTRUMENT: return "INSTRUMENT";
-        case EquipmentType::MONITOR: return "MONITOR";
+        using enum EquipmentType;
+        case MIC: return "MIC";
+        case CONSOLE: return "CONSOLE";
+        case INSTRUMENT: return "INSTRUMENT";
+        case MONITOR: return "MONITOR";
     }
     return "?";
 }
 
 std::string typeLabel(EquipmentType t) {
     switch (t) {
-        case EquipmentType::MIC: return "микрофон";
-        case EquipmentType::CONSOLE: return "микшерный пульт";
-        case EquipmentType::INSTRUMENT: return "инструмент";
-        case EquipmentType::MONITOR: return "мониторы";
+        using enum EquipmentType;
+        case MIC: return "микрофон";
+        case CONSOLE: return "микшерный пульт";
+        case INSTRUMENT: return "инструмент";
+        case MONITOR: return "мониторы";
     }
     return "?";
 }
 
 EquipmentType equipmentTypeFromString(const std::string& s) {
-    for (auto t : {EquipmentType::MIC, EquipmentType::CONSOLE, EquipmentType::INSTRUMENT, EquipmentType::MONITOR})
+    using enum EquipmentType;
+    for (auto t : {MIC, CONSOLE, INSTRUMENT, MONITOR})
         if (toString(t) == s) return t;
     throw ValidationException("неизвестный тип оборудования: " + s);
 }

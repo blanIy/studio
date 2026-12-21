@@ -1,5 +1,6 @@
 ﻿#include "StudioRoom.h"
 
+#include <format>
 #include <iostream>
 
 #include "Exceptions.h"
@@ -30,13 +31,13 @@ void StudioRoom::setRentalRate(double rate) {
 
 StudioRoom& StudioRoom::operator+=(const Equipment& eq) {
     if (!equipmentIds_.insert(eq.getId()).second)
-        throw ConstraintViolationException("оборудование #" + std::to_string(eq.getId()) + " уже установлено в зале");
+        throw ConstraintViolationException(std::format("оборудование #{} уже установлено в зале", std::to_string(eq.getId())));
     return *this;
 }
 
 StudioRoom& StudioRoom::operator-=(const Equipment& eq) {
     if (equipmentIds_.erase(eq.getId()) == 0)
-        throw ConstraintViolationException("оборудование #" + std::to_string(eq.getId()) + " не установлено в зале");
+        throw ConstraintViolationException(std::format("оборудование #{} не установлено в зале", std::to_string(eq.getId())));
     return *this;
 }
 

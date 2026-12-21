@@ -25,9 +25,10 @@ enum Kind { HourlyRecording, HourlyRental, PerTrack, FixedBrief, FixedRelease };
 
 QString modelText(const Service& s) {
     switch (s.model()) {
-    case ServiceModel::HOURLY: return Format::ru("Почасовая");
-    case ServiceModel::PER_TRACK: return Format::ru("За трек");
-    case ServiceModel::FIXED: return Format::ru("Фиксированная цена");
+        using enum ServiceModel;
+    case HOURLY: return Format::ru("Почасовая");
+    case PER_TRACK: return Format::ru("За трек");
+    case FIXED: return Format::ru("Фиксированная цена");
     }
     return QString();
 }

@@ -1,5 +1,6 @@
 ﻿#include "Service.h"
 
+#include <format>
 #include <algorithm>
 #include <cctype>
 #include <ostream>
@@ -12,52 +13,57 @@ namespace {
 void requireText(const std::string& text, std::size_t maxLength, const char* what, bool allowEmpty) {
     if (!allowEmpty && text.empty()) throw ValidationException(std::string(what) + " не может быть пустым");
     if (util::utf8Length(text) > maxLength)
-        throw ValidationException(std::string(what) + " не должно быть длиннее " + std::to_string(maxLength) + " символов");
+        throw ValidationException(std::format("{} не должно быть длиннее {} символов", std::string(what), std::to_string(maxLength)));
 }
 
 bool validImageKey(const std::string& key) {
-    return std::all_of(key.begin(), key.end(), [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '-'; });
+    return std::ranges::all_of(key, [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '-'; });
 }
 
 }  // namespace
 
 std::string toString(WizardTemplate t) {
     switch (t) {
-        case WizardTemplate::SLOT: return "SLOT";
-        case WizardTemplate::PER_TRACK_ORDER: return "PER_TRACK_ORDER";
-        case WizardTemplate::BRIEF: return "BRIEF";
-        case WizardTemplate::RELEASE: return "RELEASE";
+        using enum WizardTemplate;
+        case SLOT: return "SLOT";
+        case PER_TRACK_ORDER: return "PER_TRACK_ORDER";
+        case BRIEF: return "BRIEF";
+        case RELEASE: return "RELEASE";
     }
     return "?";
 }
 
 std::string wizardLabel(WizardTemplate t) {
     switch (t) {
-        case WizardTemplate::SLOT: return "Выбор времени";
-        case WizardTemplate::PER_TRACK_ORDER: return "Заказ за трек";
-        case WizardTemplate::BRIEF: return "Бриф";
-        case WizardTemplate::RELEASE: return "Релиз";
+        using enum WizardTemplate;
+        case SLOT: return "Выбор времени";
+        case PER_TRACK_ORDER: return "Заказ за трек";
+        case BRIEF: return "Бриф";
+        case RELEASE: return "Релиз";
     }
     return "?";
 }
 
 WizardTemplate wizardTemplateFromString(const std::string& s) {
-    for (auto t : {WizardTemplate::SLOT, WizardTemplate::PER_TRACK_ORDER, WizardTemplate::BRIEF, WizardTemplate::RELEASE})
+    using enum WizardTemplate;
+    for (auto t : {SLOT, PER_TRACK_ORDER, BRIEF, RELEASE})
         if (toString(t) == s) return t;
     throw ValidationException("неизвестный шаблон мастера: " + s);
 }
 
 std::string toString(ServiceModel m) {
     switch (m) {
-        case ServiceModel::HOURLY: return "HOURLY";
-        case ServiceModel::PER_TRACK: return "PER_TRACK";
-        case ServiceModel::FIXED: return "FIXED";
+        using enum ServiceModel;
+        case HOURLY: return "HOURLY";
+        case PER_TRACK: return "PER_TRACK";
+        case FIXED: return "FIXED";
     }
     return "?";
 }
 
 ServiceModel serviceModelFromString(const std::string& s) {
-    for (auto m : {ServiceModel::HOURLY, ServiceModel::PER_TRACK, ServiceModel::FIXED})
+    using enum ServiceModel;
+    for (auto m : {HOURLY, PER_TRACK, FIXED})
         if (toString(m) == s) return m;
     throw ValidationException("неизвестная модель услуги: " + s);
 }
@@ -119,9 +125,11 @@ Service::Service(int id, std::string name, std::string shortDescription, std::st
 }
 
 void Service::requireModelTemplate(ServiceModel m, WizardTemplate t) {
-    const bool ok = (m == ServiceModel::HOURLY && t == WizardTemplate::SLOT) ||
-                    (m == ServiceModel::PER_TRACK && t == WizardTemplate::PER_TRACK_ORDER) ||
-                    (m == ServiceModel::FIXED && (t == WizardTemplate::BRIEF || t == WizardTemplate::RELEASE));
+    using enum ServiceModel;
+    using enum WizardTemplate;
+    const bool ok = (m == HOURLY && t == SLOT) ||
+                    (m == PER_TRACK && t == PER_TRACK_ORDER) ||
+                    (m == FIXED && (t == BRIEF || t == RELEASE));
     if (!ok) throw ValidationException("шаблон мастера «" + wizardLabel(t) + "» не подходит модели расчёта услуги");
 }
 
@@ -170,7 +178,7 @@ bool Service::isComplete() const {
 }
 
 const Tariff& Service::tariff(int tariffId) const {
-    const auto it = std::find_if(tariffs_.begin(), tariffs_.end(), [&tariffId](const Tariff& t) { return t.id == tariffId; });
+    const auto it = std::ranges::find_if(tariffs_, [&tariffId](const Tariff& t) { return t.id == tariffId; });
     if (it == tariffs_.end()) throw NotFoundException("Тариф", tariffId);
     return *it;
 }
@@ -194,7 +202,7 @@ int Service::addTariff(Tariff t) {
 }
 
 void Service::updateTariff(const Tariff& updated) {
-    auto it = std::find_if(tariffs_.begin(), tariffs_.end(), [&updated](const Tariff& t) { return t.id == updated.id; });
+    auto it = std::ranges::find_if(tariffs_, [&updated](const Tariff& t) { return t.id == updated.id; });
     if (it == tariffs_.end()) throw NotFoundException("Тариф", updated.id);
     Tariff copy = updated;
     copy.name = util::trim(copy.name);
@@ -225,7 +233,7 @@ void Service::restoreTariff(Tariff t) {
 }
 
 void Service::removeTariff(int tariffId) {
-    const auto it = std::find_if(tariffs_.begin(), tariffs_.end(), [&tariffId](const Tariff& t) { return t.id == tariffId; });
+    const auto it = std::ranges::find_if(tariffs_, [&tariffId](const Tariff& t) { return t.id == tariffId; });
     if (it == tariffs_.end()) throw NotFoundException("Тариф", tariffId);
     if (active_ && tariffs_.size() == 1)
         throw ConstraintViolationException("нельзя удалить последний тариф активной услуги: сначала отключите услугу");
@@ -265,13 +273,14 @@ std::unique_ptr<Service> serviceFromFields(const std::vector<std::string>& f) {
     if (f[5] != "0" && f[5] != "1") throw ValidationException("флаг активности должен быть 0 или 1");
     std::unique_ptr<Service> s;
     switch (serviceModelFromString(f[9])) {
-        case ServiceModel::HOURLY:
+        using enum ServiceModel;
+        case HOURLY:
             s = std::make_unique<HourlyService>(id, f[1], f[2], f[3], f[4], hourlyModeFromString(f[10]), skills, order);
             break;
-        case ServiceModel::PER_TRACK:
+        case PER_TRACK:
             s = std::make_unique<PerTrackService>(id, f[1], f[2], f[3], f[4], skills, order);
             break;
-        case ServiceModel::FIXED:
+        case FIXED:
             s = std::make_unique<FixedTariffService>(id, f[1], f[2], f[3], f[4], tpl, skills, order);
             break;
     }

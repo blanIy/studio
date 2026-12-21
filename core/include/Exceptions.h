@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <format>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -17,14 +18,14 @@ public:
 class NotFoundException : public StudioException {
 public:
     NotFoundException(const std::string& entity, int id)
-        : StudioException(entity + " с id=" + std::to_string(id) + " не найден(а)") {
+        : StudioException(std::format("{} с id={} не найден(а)", entity, std::to_string(id))) {
     }
 };
 
 class DuplicateIdException : public StudioException {
 public:
     DuplicateIdException(const std::string& entity, int id)
-        : StudioException(entity + " с id=" + std::to_string(id) + " уже существует") {
+        : StudioException(std::format("{} с id={} уже существует", entity, std::to_string(id))) {
     }
 };
 
@@ -70,8 +71,7 @@ public:
 class AccountLockedException : public StudioException {
 public:
     explicit AccountLockedException(long long minutesLeft)
-        : StudioException("Учётная запись временно заблокирована. Повторите попытку через " +
-            std::to_string(minutesLeft) + " мин.") {
+        : StudioException(std::format("Учётная запись временно заблокирована. Повторите попытку через {} мин.", std::to_string(minutesLeft))) {
     }
 };
 

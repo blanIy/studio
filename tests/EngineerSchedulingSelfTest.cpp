@@ -1,4 +1,5 @@
-﻿#include <algorithm>
+﻿#include <format>
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <iostream>
@@ -38,7 +39,7 @@ DateTime at(int hour, int minute = 0) {
 }
 
 bool contains(const std::vector<DateTime>& v, const DateTime& d) {
-    return std::find(v.begin(), v.end(), d) != v.end();
+    return std::ranges::find(v, d) != v.end();
 }
 
 struct World {
@@ -48,7 +49,7 @@ struct World {
     int addEngineer(const std::string& name, SkillSet skills) {
         ++phoneCounter;
         return studio.registerEngineer(SoundEngineer(0, name, "+3752900000" + std::to_string(10 + phoneCounter),
-                                                     "e" + std::to_string(phoneCounter) + "@t.by", skills, 25.0, 3));
+                                                     std::format("e{}@t.by", std::to_string(phoneCounter)), skills, 25.0, 3));
     }
 
     int addRoom() {
@@ -58,7 +59,7 @@ struct World {
     int addClient() {
         ++phoneCounter;
         return studio.registerClient(Client(0, "Клиент " + std::to_string(phoneCounter), "+3752900001" + std::to_string(10 + phoneCounter),
-                                            "c" + std::to_string(phoneCounter) + "@t.by", "Группа", 0.0));
+                                            std::format("c{}@t.by", std::to_string(phoneCounter)), "Группа", 0.0));
     }
 
     // Подтверждённая запись: отдельные зал и клиент, чтобы единственным ограничением был инженер.
@@ -211,59 +212,60 @@ void testFreeSlots() {
 }
 
 void testPickEngineer() {
+    using enum Skill;
     {  // пустой день: у всех максимальный штраф и нулевая загрузка -> меньший id
         World w;
-        w.addEngineer("И1", SkillSet{Skill::RECORDING});
-        w.addEngineer("И2", SkillSet{Skill::RECORDING});
-        assert(w.studio.pickEngineer(Skill::RECORDING, at(12), 1.0) == std::optional<int>(1));
+        w.addEngineer("И1", SkillSet{RECORDING});
+        w.addEngineer("И2", SkillSet{RECORDING});
+        assert(w.studio.pickEngineer(RECORDING, at(12), 1.0) == std::optional<int>(1));
     }
     {  // уже в студии в этот день предпочтительнее инженера без сеансов
         World w;
-        w.addEngineer("И1", SkillSet{Skill::RECORDING});
-        const int e2 = w.addEngineer("И2", SkillSet{Skill::RECORDING});
-        w.addEngineer("И3", SkillSet{Skill::RECORDING});
+        w.addEngineer("И1", SkillSet{RECORDING});
+        const int e2 = w.addEngineer("И2", SkillSet{RECORDING});
+        w.addEngineer("И3", SkillSet{RECORDING});
         w.book(e2, at(10), 1.0);
-        assert(w.studio.pickEngineer(Skill::RECORDING, at(11, 30), 1.0) == std::optional<int>(e2));
+        assert(w.studio.pickEngineer(RECORDING, at(11, 30), 1.0) == std::optional<int>(e2));
     }
     {  // меньший прирост присутствия важнее меньшей загрузки
         World w;
-        const int e1 = w.addEngineer("И1", SkillSet{Skill::RECORDING});
-        const int e2 = w.addEngineer("И2", SkillSet{Skill::RECORDING});
+        const int e1 = w.addEngineer("И1", SkillSet{RECORDING});
+        const int e2 = w.addEngineer("И2", SkillSet{RECORDING});
         w.book(e1, at(10), 1.0);   // новая 12:00-13:00: прирост 1 ч
         w.book(e2, at(9), 1.0);
         w.book(e2, at(14), 1.0);   // новая внутри присутствия: прирост 0, загрузка 2 ч
-        assert(w.studio.pickEngineer(Skill::RECORDING, at(12), 1.0) == std::optional<int>(e2));
+        assert(w.studio.pickEngineer(RECORDING, at(12), 1.0) == std::optional<int>(e2));
     }
     {  // при равном приросте — меньшая загрузка, затем меньший id
         World w;
-        const int e1 = w.addEngineer("И1", SkillSet{Skill::RECORDING});
-        const int e2 = w.addEngineer("И2", SkillSet{Skill::RECORDING});
+        const int e1 = w.addEngineer("И1", SkillSet{RECORDING});
+        const int e2 = w.addEngineer("И2", SkillSet{RECORDING});
         w.book(e1, at(8), 1.0);
         w.book(e1, at(10), 1.0);
         w.book(e1, at(13, 30), 1.0);  // загрузка 3 ч, прирост 0
         w.book(e2, at(9), 1.0);
         w.book(e2, at(14), 1.0);      // загрузка 2 ч, прирост 0
-        assert(w.studio.pickEngineer(Skill::RECORDING, at(12), 1.0) == std::optional<int>(e2));
+        assert(w.studio.pickEngineer(RECORDING, at(12), 1.0) == std::optional<int>(e2));
         World w2;
-        const int a = w2.addEngineer("И1", SkillSet{Skill::RECORDING});
-        const int b = w2.addEngineer("И2", SkillSet{Skill::RECORDING});
+        const int a = w2.addEngineer("И1", SkillSet{RECORDING});
+        const int b = w2.addEngineer("И2", SkillSet{RECORDING});
         w2.book(a, at(9), 1.0);
         w2.book(a, at(14), 1.0);
         w2.book(b, at(9), 1.0);
         w2.book(b, at(14), 1.0);
-        assert(w2.studio.pickEngineer(Skill::RECORDING, at(12), 1.0) == std::optional<int>(a));
+        assert(w2.studio.pickEngineer(RECORDING, at(12), 1.0) == std::optional<int>(a));
     }
     {  // жёсткие ограничения: умение, занятость, лимиты
         World w;
-        const int mix = w.addEngineer("Сведение", SkillSet{Skill::MIXING});
-        const int e2 = w.addEngineer("И2", SkillSet{Skill::RECORDING});
-        assert(w.studio.pickEngineer(Skill::RECORDING, at(12), 1.0) == std::optional<int>(e2));
-        assert(w.studio.pickEngineer(Skill::MIXING, at(12), 1.0) == std::optional<int>(mix));
-        assert(!w.studio.pickEngineer(Skill::LYRICS, at(12), 1.0).has_value());
+        const int mix = w.addEngineer("Сведение", SkillSet{MIXING});
+        const int e2 = w.addEngineer("И2", SkillSet{RECORDING});
+        assert(w.studio.pickEngineer(RECORDING, at(12), 1.0) == std::optional<int>(e2));
+        assert(w.studio.pickEngineer(MIXING, at(12), 1.0) == std::optional<int>(mix));
+        assert(!w.studio.pickEngineer(LYRICS, at(12), 1.0).has_value());
         const int s = w.book(e2, at(12), 1.0);
-        assert(!w.studio.pickEngineer(Skill::RECORDING, at(12, 30), 1.0).has_value());  // занят
-        assert(!w.studio.pickEngineer(Skill::RECORDING, at(13, 20), 1.0).has_value());  // перерыв
-        assert(w.studio.pickEngineer(Skill::RECORDING, at(12, 30), 1.0, s) == std::optional<int>(e2));
+        assert(!w.studio.pickEngineer(RECORDING, at(12, 30), 1.0).has_value());  // занят
+        assert(!w.studio.pickEngineer(RECORDING, at(13, 20), 1.0).has_value());  // перерыв
+        assert(w.studio.pickEngineer(RECORDING, at(12, 30), 1.0, s) == std::optional<int>(e2));
     }
 }
 
