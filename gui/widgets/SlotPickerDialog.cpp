@@ -169,7 +169,7 @@ void SlotPickerDialog::showNearest() {
         for (int d = 0; d < kNearestScanDays && perRoom < kNearestCount; ++d) {
             const auto daySlots = slotsFor(roomId, today_.addDays(d));
             if (!daySlots.empty()) {
-                found.push_back({ daySlots.front(), roomId });
+                found.emplace_back(daySlots.front(), roomId);
                 ++perRoom;
             }
         }

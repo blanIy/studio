@@ -93,8 +93,7 @@ void MonthGrid::setSelected(const QDate& day) {
 
 void MonthGrid::shiftMonth(int delta) {
     const QDate target = month_.addMonths(delta);
-    const QDate first(today_.year(), today_.month(), 1);
-    if (target < first || target > first.addMonths(kMaxMonthsAhead)) return;
+    if (const QDate first(today_.year(), today_.month(), 1); target < first || target > first.addMonths(kMaxMonthsAhead)) return;
     month_ = target;
     rebuild();
 }

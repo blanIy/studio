@@ -165,8 +165,7 @@ void AdminService::cancelSession(int sessionId, const std::string& reason, const
 void AdminService::resetPassword(int userId, const std::string& newPassword) {
     auth_.require(Permission::ManageUsers);
     User& user = studio_.usersMutable().get(userId);
-    auto violations = PasswordPolicy::validatePassword(user.getLogin(), newPassword, newPassword);
-    if (!violations.empty()) throw WeakPasswordException(std::move(violations));
+    if (auto violations = PasswordPolicy::validatePassword(user.getLogin(), newPassword, newPassword); !violations.empty()) throw WeakPasswordException(std::move(violations));
     const std::string salt = PasswordHasher::generateSalt();
     user.setCredentials(salt, PasswordHasher::hash(newPassword, salt));
     user.resetFailures();

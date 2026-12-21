@@ -131,12 +131,12 @@ void StaffPage::editClient() {
     if (id == 0) return ui::info(this, Format::ru("Клиенты"), Format::ru("Выберите клиента в таблице."));
     const Client& c = context_.studio().clients().get(id);
     FormDialog dlg(Format::ru("Клиент: %1").arg(Format::qs(c.getName())), this);
-    auto* name = dlg.addText(Format::ru("Имя"), Format::qs(c.getName()));
-    auto* phone = dlg.addText(Format::ru("Телефон"), Format::qs(c.getPhone()));
-    auto* email = dlg.addText(Format::ru("Почта"), Format::qs(c.getEmail()));
-    auto* band = dlg.addText(Format::ru("Группа"), Format::qs(c.getBandName()));
-    auto* discount = dlg.addNumber(Format::ru("Скидка"), 0.0, 50.0, c.getDiscountPercent(), 1, QStringLiteral(" %"));
-    dlg.setApplier([&]() {
+    const auto* name = dlg.addText(Format::ru("Имя"), Format::qs(c.getName()));
+    const auto* phone = dlg.addText(Format::ru("Телефон"), Format::qs(c.getPhone()));
+    const auto* email = dlg.addText(Format::ru("Почта"), Format::qs(c.getEmail()));
+    const auto* band = dlg.addText(Format::ru("Группа"), Format::qs(c.getBandName()));
+    const auto* discount = dlg.addNumber(Format::ru("Скидка"), 0.0, 50.0, c.getDiscountPercent(), 1, QStringLiteral(" %"));
+    dlg.setApplier([this, &id, &name, &phone, &email, &band, &discount]() {
         context_.admin().updateClient(id, Format::std8(name->text()), Format::std8(phone->text()), Format::std8(email->text()),
                                       Format::std8(band->text()), discount->value());
     });
@@ -147,7 +147,7 @@ void StaffPage::removeClient() {
     const int id = selectedId(clients_);
     if (id == 0) return;
     if (!ui::confirm(this, Format::ru("Удаление клиента"), Format::ru("Удалить выбранного клиента вместе с учётной записью?"))) return;
-    run([&]() { context_.admin().removeClient(id); });
+    run([this, &id]() { context_.admin().removeClient(id); });
 }
 
 void StaffPage::editEngineer(bool createNew) {
@@ -159,9 +159,9 @@ void StaffPage::editEngineer(bool createNew) {
         f = EngineerForm{ e.getName(), e.getPhone(), e.getEmail(), e.getSkills(), e.getPayRatePerHour(), e.getPerTrackPercent(), e.getExperienceYears() };
     }
     FormDialog dlg(createNew ? Format::ru("Новый звукорежиссёр") : Format::ru("Звукорежиссёр"), this);
-    auto* name = dlg.addText(Format::ru("Имя"), Format::qs(f.name));
-    auto* phone = dlg.addText(Format::ru("Телефон"), Format::qs(f.phone), QStringLiteral("+375291234567"));
-    auto* email = dlg.addText(Format::ru("Почта"), Format::qs(f.email));
+    const auto* name = dlg.addText(Format::ru("Имя"), Format::qs(f.name));
+    const auto* phone = dlg.addText(Format::ru("Телефон"), Format::qs(f.phone), QStringLiteral("+375291234567"));
+    const auto* email = dlg.addText(Format::ru("Почта"), Format::qs(f.email));
     std::vector<std::pair<Skill, QCheckBox*>> boxes;
     auto* skillsBox = new QWidget(&dlg);
     auto* sl = new QVBoxLayout(skillsBox);
@@ -173,10 +173,10 @@ void StaffPage::editEngineer(bool createNew) {
         boxes.emplace_back(s, b);
     }
     dlg.addWidget(Format::ru("Умения"), skillsBox);
-    auto* rate = dlg.addNumber(Format::ru("Ставка в час"), 0.0, kMaxPay, f.payRatePerHour, 2, QStringLiteral(" BYN"));
-    auto* percent = dlg.addNumber(Format::ru("Процент за трек"), 0.0, 100.0, f.perTrackPercent, 1, QStringLiteral(" %"));
-    auto* exp = dlg.addInt(Format::ru("Опыт, лет"), 0, 60, f.experienceYears);
-    dlg.setApplier([&]() {
+    const auto* rate = dlg.addNumber(Format::ru("Ставка в час"), 0.0, kMaxPay, f.payRatePerHour, 2, QStringLiteral(" BYN"));
+    const auto* percent = dlg.addNumber(Format::ru("Процент за трек"), 0.0, 100.0, f.perTrackPercent, 1, QStringLiteral(" %"));
+    const auto* exp = dlg.addInt(Format::ru("Опыт, лет"), 0, 60, f.experienceYears);
+    dlg.setApplier([this, &name, &phone, &email, &boxes, &rate, &percent, &exp, &createNew, &id]() {
         EngineerForm out;
         out.name = Format::std8(name->text());
         out.phone = Format::std8(phone->text());
@@ -196,7 +196,7 @@ void StaffPage::removeEngineer() {
     const int id = selectedId(engineers_);
     if (id == 0) return;
     if (!ui::confirm(this, Format::ru("Удаление"), Format::ru("Удалить выбранного звукорежиссёра?"))) return;
-    run([&]() { context_.admin().removeEngineer(id); });
+    run([this, &id]() { context_.admin().removeEngineer(id); });
 }
 
 void StaffPage::editProducer(bool createNew) {
@@ -216,12 +216,12 @@ void StaffPage::editProducer(bool createNew) {
         rate = p.getHourlyRate();
     }
     FormDialog dlg(createNew ? Format::ru("Новый продюсер") : Format::ru("Продюсер"), this);
-    auto* name = dlg.addText(Format::ru("Имя"), n);
-    auto* phone = dlg.addText(Format::ru("Телефон"), ph, QStringLiteral("+375291234567"));
-    auto* email = dlg.addText(Format::ru("Почта"), em);
-    auto* g = dlg.addText(Format::ru("Жанр"), genre);
-    auto* r = dlg.addNumber(Format::ru("Ставка в час"), 0.0, kMaxPay, rate, 2, QStringLiteral(" BYN"));
-    dlg.setApplier([&]() {
+    const auto* name = dlg.addText(Format::ru("Имя"), n);
+    const auto* phone = dlg.addText(Format::ru("Телефон"), ph, QStringLiteral("+375291234567"));
+    const auto* email = dlg.addText(Format::ru("Почта"), em);
+    const auto* g = dlg.addText(Format::ru("Жанр"), genre);
+    const auto* r = dlg.addNumber(Format::ru("Ставка в час"), 0.0, kMaxPay, rate, 2, QStringLiteral(" BYN"));
+    dlg.setApplier([this, &createNew, &name, &phone, &email, &g, &r, &id]() {
         if (createNew) context_.admin().addProducer(Format::std8(name->text()), Format::std8(phone->text()), Format::std8(email->text()), Format::std8(g->text()), r->value());
         else context_.admin().updateProducer(id, Format::std8(name->text()), Format::std8(phone->text()), Format::std8(email->text()), Format::std8(g->text()), r->value());
     });
@@ -232,5 +232,5 @@ void StaffPage::removeProducer() {
     const int id = selectedId(producers_);
     if (id == 0) return;
     if (!ui::confirm(this, Format::ru("Удаление"), Format::ru("Удалить выбранного продюсера?"))) return;
-    run([&]() { context_.admin().removeProducer(id); });
+    run([this, &id]() { context_.admin().removeProducer(id); });
 }

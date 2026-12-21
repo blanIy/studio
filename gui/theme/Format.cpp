@@ -114,10 +114,8 @@ QString itemDetails(const Studio& st, const OrderItem& item) {
         parts << ru("треков: %1").arg(d.params.tracksCount);
         parts << (d.params.online ? ru("онлайн") : ru("в студии"));
     }
-    const std::string title = item.detail(DetailKey::kTrackTitle);
-    if (!title.empty()) parts << ru("«%1»").arg(qs(title));
-    const std::string release = item.detail(DetailKey::kReleaseTitle);
-    if (!release.empty()) parts << ru("релиз «%1»").arg(qs(release));
+    if (const std::string title = item.detail(DetailKey::kTrackTitle); !title.empty()) parts << ru("«%1»").arg(qs(title));
+    if (const std::string release = item.detail(DetailKey::kReleaseTitle); !release.empty()) parts << ru("релиз «%1»").arg(qs(release));
     if (!d.files.empty()) parts << ru("файлов: %1").arg(d.files.size());
     return parts.join(ru(" · "));
 }

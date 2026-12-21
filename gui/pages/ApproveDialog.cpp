@@ -274,7 +274,7 @@ void ApproveDialog::onApproveClicked() {
     approval.start = AppContext::toCoreDateTime(startEdit_->dateTime());
     approval.hours = hoursSpin_->value();
 
-    for (QCheckBox* cb : equipCheckboxes_) {
+    for (const QCheckBox* cb : equipCheckboxes_) {
         if (cb->isChecked()) {
             approval.rentedEquipmentIds.push_back(cb->property("eqId").toInt());
         }

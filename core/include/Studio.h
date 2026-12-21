@@ -314,17 +314,17 @@ private:
     std::vector<TimeSpan> engineerDaySpans(int engineerId, const DateTime& day, int ignoreSessionId) const;
     double refundSessionItem(const Session& s, const DateTime& now);
 
-    Repository<Client> clients_;
-    Repository<SoundEngineer> engineers_;
-    Repository<Producer> producers_;
-    Repository<Equipment> equipment_;
-    Repository<StudioRoom> rooms_;
-    Repository<Project> projects_;
-    Repository<std::unique_ptr<Session>> sessions_;
-    Repository<Invoice> invoices_;
-    Repository<User> users_;
-    Repository<Track> tracks_;
-    Repository<BookingRequest> requests_;
+    Repository<Client> clients_{"Клиент"};
+    Repository<SoundEngineer> engineers_{"Звукорежиссёр"};
+    Repository<Producer> producers_{"Продюсер"};
+    Repository<Equipment> equipment_{"Оборудование"};
+    Repository<StudioRoom> rooms_{"Зал"};
+    Repository<Project> projects_{"Проект"};
+    Repository<std::unique_ptr<Session>> sessions_{"Сессия"};
+    Repository<Invoice> invoices_{"Счёт"};
+    Repository<User> users_{"Пользователь"};
+    Repository<Track> tracks_{"Трек"};
+    Repository<BookingRequest> requests_{"Заявка"};
     Repository<std::unique_ptr<Service>> services_;
     Repository<Order> orders_;
     Repository<AuditEntry> audit_;

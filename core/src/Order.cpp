@@ -25,7 +25,7 @@ std::string lowerExtension(const std::string& path) {
     const auto dot = name.find_last_of('.');
     if (dot == std::string::npos || dot + 1 >= name.size()) return "";
     std::string ext = name.substr(dot + 1);
-    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return ext;
 }
 

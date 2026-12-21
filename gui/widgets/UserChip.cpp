@@ -26,10 +26,10 @@ UserChip::UserChip(const QString& displayName,
     setCursor(Qt::PointingHandCursor);
 
     menu_ = new QMenu(this);
-    auto* profileAct = menu_->addAction(QString::fromUtf8("Профиль"));
-    auto* aboutAct = menu_->addAction(QString::fromUtf8("О программе"));
+    const auto* profileAct = menu_->addAction(QString::fromUtf8("Профиль"));
+    const auto* aboutAct = menu_->addAction(QString::fromUtf8("О программе"));
     menu_->addSeparator();
-    auto* logoutAct = menu_->addAction(QString::fromUtf8("Выйти"));
+    const auto* logoutAct = menu_->addAction(QString::fromUtf8("Выйти"));
 
     connect(profileAct, &QAction::triggered, this, &UserChip::profileRequested);
     connect(aboutAct, &QAction::triggered, this, &UserChip::aboutRequested);
@@ -53,8 +53,7 @@ QString UserChip::makeInitials(const QString& source) {
         return QStringLiteral("U");
     }
 
-    const QStringList parts = trimmed.split(QLatin1Char(' '), Qt::SkipEmptyParts);
-    if (parts.size() >= 2) {
+    if (const QStringList parts = trimmed.split(QLatin1Char(' '), Qt::SkipEmptyParts); parts.size() >= 2) {
         const QString first = parts.at(0).left(1).toUpper();
         const QString second = parts.at(1).left(1).toUpper();
         return first + second;

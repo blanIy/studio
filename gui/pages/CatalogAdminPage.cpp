@@ -108,20 +108,20 @@ int CatalogAdminPage::selectedId() const {
 
 void CatalogAdminPage::createService() {
     FormDialog dlg(Format::ru("Новая услуга"), this);
-    auto* kind = dlg.addCombo(Format::ru("Модель расчёта"), { { Format::ru("Почасовая: запись (зал + продюсер)"), HourlyRecording },
+    const auto* kind = dlg.addCombo(Format::ru("Модель расчёта"), { { Format::ru("Почасовая: запись (зал + продюсер)"), HourlyRecording },
                                                                { Format::ru("Почасовая: аренда зала"), HourlyRental },
                                                                { Format::ru("За трек (с онлайн-вариантом)"), PerTrack },
                                                                { Format::ru("Фиксированная цена: бриф"), FixedBrief },
                                                                { Format::ru("Фиксированная цена: релиз"), FixedRelease } });
-    auto* name = dlg.addText(Format::ru("Название"));
-    auto* shortText = dlg.addText(Format::ru("Кратко"));
-    auto* fullText = dlg.addMemo(Format::ru("Описание"));
-    auto* key = dlg.addText(Format::ru("Ключ картинки"), QString(), QStringLiteral("latin_name"));
-    auto* order = dlg.addInt(Format::ru("Порядок"), 0, 999, static_cast<int>(context_.catalog().allServices().size()) + 1);
+    const auto* name = dlg.addText(Format::ru("Название"));
+    const auto* shortText = dlg.addText(Format::ru("Кратко"));
+    const auto* fullText = dlg.addMemo(Format::ru("Описание"));
+    const auto* key = dlg.addText(Format::ru("Ключ картинки"), QString(), QStringLiteral("latin_name"));
+    const auto* order = dlg.addInt(Format::ru("Порядок"), 0, 999, static_cast<int>(context_.catalog().allServices().size()) + 1);
     SkillBoxes skills = makeSkillBoxes(&dlg, SkillSet{});
     dlg.addWidget(Format::ru("Нужные умения"), skills.widget);
     dlg.addNote(Format::ru("Картинка услуги ищется в images/services/<ключ>.jpg. Услуга со ставкой за час берёт цену из зала, остальные — из тарифов."));
-    dlg.setApplier([&]() {
+    dlg.setApplier([this, &name, &shortText, &fullText, &key, &order, &skills, &kind]() {
         ServiceDetails d;
         d.name = Format::std8(name->text());
         d.shortDescription = Format::std8(shortText->text());
@@ -145,14 +145,14 @@ void CatalogAdminPage::editService() {
     if (id == 0) return ui::info(this, Format::ru("Каталог"), Format::ru("Выберите услугу в таблице."));
     const Service& s = context_.catalog().service(id);
     FormDialog dlg(Format::ru("Услуга: %1").arg(Format::qs(s.getName())), this);
-    auto* name = dlg.addText(Format::ru("Название"), Format::qs(s.getName()));
-    auto* shortText = dlg.addText(Format::ru("Кратко"), Format::qs(s.getShortDescription()));
-    auto* fullText = dlg.addMemo(Format::ru("Описание"), Format::qs(s.getFullDescription()));
-    auto* key = dlg.addText(Format::ru("Ключ картинки"), Format::qs(s.getImageKey()));
-    auto* order = dlg.addInt(Format::ru("Порядок"), 0, 999, s.getSortOrder());
+    const auto* name = dlg.addText(Format::ru("Название"), Format::qs(s.getName()));
+    const auto* shortText = dlg.addText(Format::ru("Кратко"), Format::qs(s.getShortDescription()));
+    const auto* fullText = dlg.addMemo(Format::ru("Описание"), Format::qs(s.getFullDescription()));
+    const auto* key = dlg.addText(Format::ru("Ключ картинки"), Format::qs(s.getImageKey()));
+    const auto* order = dlg.addInt(Format::ru("Порядок"), 0, 999, s.getSortOrder());
     SkillBoxes skills = makeSkillBoxes(&dlg, s.requiredSkills());
     dlg.addWidget(Format::ru("Нужные умения"), skills.widget);
-    dlg.setApplier([&]() {
+    dlg.setApplier([this, &name, &shortText, &fullText, &key, &order, &skills, &id]() {
         ServiceDetails d;
         d.name = Format::std8(name->text());
         d.shortDescription = Format::std8(shortText->text());
@@ -169,14 +169,14 @@ void CatalogAdminPage::toggleActive() {
     const int id = selectedId();
     if (id == 0) return;
     const bool active = context_.catalog().service(id).isActive();
-    if (ui::guarded(this, [&]() { context_.catalog().setActive(id, !active); })) emit dataChanged();
+    if (ui::guarded(this, [this, &id, &active]() { context_.catalog().setActive(id, !active); })) emit dataChanged();
 }
 
 void CatalogAdminPage::removeService() {
     const int id = selectedId();
     if (id == 0) return;
     if (!ui::confirm(this, Format::ru("Удаление"), Format::ru("Удалить услугу? Если по ней есть заказы, лучше скрыть её из каталога."))) return;
-    if (ui::guarded(this, [&]() { context_.catalog().removeService(id); })) emit dataChanged();
+    if (ui::guarded(this, [this, &id]() { context_.catalog().removeService(id); })) emit dataChanged();
 }
 
 void CatalogAdminPage::editTariffs() {
@@ -222,14 +222,14 @@ void CatalogAdminPage::editTariffs() {
         Tariff t;
         if (tariffId != 0) t = context_.catalog().service(serviceId).tariff(tariffId);
         FormDialog f(tariffId == 0 ? Format::ru("Новый тариф") : Format::ru("Тариф"), &dlg);
-        auto* name = f.addText(Format::ru("Название"), Format::qs(t.name));
-        auto* price = f.addNumber(Format::ru("Цена"), 0.0, 100000.0, t.price, 2, QStringLiteral(" BYN"));
-        auto* note = f.addText(Format::ru("Примечание"), Format::qs(t.note));
-        auto* hours = f.addNumber(Format::ru("Слот в зале"), 0.0, 12.0, t.slotHours, 1, Format::ru(" ч (0 — без слота)"));
+        const auto* name = f.addText(Format::ru("Название"), Format::qs(t.name));
+        const auto* price = f.addNumber(Format::ru("Цена"), 0.0, 100000.0, t.price, 2, QStringLiteral(" BYN"));
+        const auto* note = f.addText(Format::ru("Примечание"), Format::qs(t.note));
+        const auto* hours = f.addNumber(Format::ru("Слот в зале"), 0.0, 12.0, t.slotHours, 1, Format::ru(" ч (0 — без слота)"));
         std::vector<std::pair<QString, QVariant>> rooms{ { Format::ru("Зал выбирает клиент"), 0 } };
         for (const StudioRoom& r : context_.studio().rooms()) rooms.emplace_back(Format::qs(r.getName()), r.getId());
-        auto* room = f.addCombo(Format::ru("Зал слота"), rooms, t.slotRoomId);
-        f.setApplier([&]() {
+        const auto* room = f.addCombo(Format::ru("Зал слота"), rooms, t.slotRoomId);
+        f.setApplier([this, &t, &name, &price, &note, &hours, &room, &tariffId, &serviceId]() {
             Tariff out = t;
             out.name = Format::std8(name->text());
             out.price = price->value();
@@ -244,12 +244,12 @@ void CatalogAdminPage::editTariffs() {
             emit dataChanged();
         }
     };
-    connect(add, &QPushButton::clicked, &dlg, [&]() { form(0); });
-    connect(edit, &QPushButton::clicked, &dlg, [&]() { if (const int id = selectedTariff(); id != 0) form(id); });
-    connect(del, &QPushButton::clicked, &dlg, [&]() {
+    connect(add, &QPushButton::clicked, &dlg, [&form]() { form(0); });
+    connect(edit, &QPushButton::clicked, &dlg, [&selectedTariff, &form]() { if (const int id = selectedTariff(); id != 0) form(id); });
+    connect(del, &QPushButton::clicked, &dlg, [this, &selectedTariff, &dlg, &serviceId, &reload]() {
         const int id = selectedTariff();
         if (id == 0) return;
-        if (ui::guarded(&dlg, [&]() { context_.catalog().removeTariff(serviceId, id); })) {
+        if (ui::guarded(&dlg, [this, &serviceId, &id]() { context_.catalog().removeTariff(serviceId, id); })) {
             reload();
             emit dataChanged();
         }

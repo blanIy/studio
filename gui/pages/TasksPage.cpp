@@ -28,12 +28,12 @@ TasksPage::TasksPage(AppContext& context, ThemeManager& themeManager, QWidget* p
     connect(start, &QPushButton::clicked, this, [this]() {
         const int id = selectedId();
         if (id == 0) return ui::info(this, Format::ru("Задания"), Format::ru("Выберите задание в таблице."));
-        if (ui::guarded(this, [&]() { context_.orders().startWork(id); })) emit dataChanged();
+        if (ui::guarded(this, [this, &id]() { context_.orders().startWork(id); })) emit dataChanged();
     });
     connect(done, &QPushButton::clicked, this, [this]() {
         const int id = selectedId();
         if (id == 0) return ui::info(this, Format::ru("Задания"), Format::ru("Выберите задание в таблице."));
-        if (ui::guarded(this, [&]() { context_.orders().finishWork(id, context_.now()); })) emit dataChanged();
+        if (ui::guarded(this, [this, &id]() { context_.orders().finishWork(id, context_.now()); })) emit dataChanged();
     });
 }
 

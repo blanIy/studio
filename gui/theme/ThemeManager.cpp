@@ -16,8 +16,7 @@ ThemeManager::ThemeManager(QApplication& app, QObject* parent)
 }
 
 QColor ThemeManager::color(const QString& token) const {
-    const auto it = currentTokens_.constFind(token);
-    if (it != currentTokens_.constEnd()) {
+    if (const auto it = currentTokens_.constFind(token); it != currentTokens_.constEnd()) {
         return it.value();
     }
     qWarning("Unknown theme token requested: %s", qPrintable(token));
@@ -149,8 +148,7 @@ void ThemeManager::savePreference() const {
 ThemeMode ThemeManager::loadPreference() {
     const QString iniPath = QCoreApplication::applicationDirPath() + QStringLiteral("/studio_gui.ini");
     QSettings settings(iniPath, QSettings::IniFormat);
-    const QString val = settings.value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString().trimmed().toLower();
-    if (val == QStringLiteral("light")) {
+    if (const QString val = settings.value(QStringLiteral("ui/theme"), QStringLiteral("dark")).toString().trimmed().toLower(); val == QStringLiteral("light")) {
         return ThemeMode::Light;
     }
     return ThemeMode::Dark;

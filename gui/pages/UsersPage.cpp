@@ -64,16 +64,16 @@ int UsersPage::selectedId() const {
 void UsersPage::createAccount() {
     using enum Role;
     FormDialog dlg(Format::ru("Новая учётная запись"), this);
-    auto* login = dlg.addText(Format::ru("Логин"));
+    const auto* login = dlg.addText(Format::ru("Логин"));
     auto* password = new PasswordField(themeManager_, &dlg);
     dlg.addWidget(Format::ru("Пароль"), password);
-    auto* role = dlg.addCombo(Format::ru("Роль"), { { Format::roleName(ENGINEER), static_cast<int>(ENGINEER) },
+    const auto* role = dlg.addCombo(Format::ru("Роль"), { { Format::roleName(ENGINEER), static_cast<int>(ENGINEER) },
                                                     { Format::roleName(ADMIN), static_cast<int>(ADMIN) } });
     std::vector<std::pair<QString, QVariant>> engineers;
     for (const SoundEngineer& e : context_.studio().engineers()) engineers.emplace_back(Format::qs(e.getName()), e.getId());
-    auto* person = dlg.addCombo(Format::ru("Звукорежиссёр"), engineers);
+    const auto* person = dlg.addCombo(Format::ru("Звукорежиссёр"), engineers);
     dlg.addNote(Format::ru("Для администратора звукорежиссёр не выбирается. Учётные записи клиентов создаются при их регистрации."));
-    dlg.setApplier([&]() {
+    dlg.setApplier([this, &role, &person, &login, &password]() {
         const auto r = static_cast<Role>(role->currentData().toInt());
         const int personId = r == ENGINEER ? person->currentData().toInt() : 0;
         context_.auth().createStaffAccount(Format::std8(login->text()), Format::std8(password->text()), r, personId);
@@ -88,7 +88,7 @@ void UsersPage::resetPassword() {
     FormDialog dlg(Format::ru("Новый пароль"), this);
     auto* password = new PasswordField(themeManager_, &dlg);
     dlg.addWidget(Format::ru("Пароль"), password);
-    dlg.setApplier([&]() { context_.admin().resetPassword(id, Format::std8(password->text())); });
+    dlg.setApplier([this, &id, &password]() { context_.admin().resetPassword(id, Format::std8(password->text())); });
     if (dlg.exec() == QDialog::Accepted) emit dataChanged();
     password->clear();
 }
@@ -97,7 +97,7 @@ void UsersPage::removeAccount() {
     const int id = selectedId();
     if (id == 0) return;
     if (!ui::confirm(this, Format::ru("Удаление"), Format::ru("Удалить выбранную учётную запись?"))) return;
-    if (ui::guarded(this, [&]() { context_.admin().removeUser(id); })) emit dataChanged();
+    if (ui::guarded(this, [this, &id]() { context_.admin().removeUser(id); })) emit dataChanged();
 }
 
 void UsersPage::loadDemoData() {
@@ -105,7 +105,7 @@ void UsersPage::loadDemoData() {
                      Format::ru("Добавить в базу 10 клиентов, 4 звукорежиссёров, 3 продюсеров, зал C, оборудование и около 40 заказов?\n"
                                 "Существующие данные не удаляются. Пароль всех новых учётных записей: Studio#2026."))) return;
     ExtendedSeedResult res;
-    if (!ui::guarded(this, [&]() { res = context_.seedExtendedDemo(); })) return;
+    if (!ui::guarded(this, [this, &res]() { res = context_.seedExtendedDemo(); })) return;
     if (!res.added) return ui::info(this, Format::ru("Демо-данные"), Format::ru("Расширенные демо-данные уже были загружены."));
     ui::info(this, Format::ru("Демо-данные"),
              Format::ru("Добавлено: клиентов %1, звукорежиссёров %2, продюсеров %3, заказов %4. Пропущено позиций: %5.")

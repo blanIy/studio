@@ -29,7 +29,7 @@ RevenueReport ReportService::revenue(const DateTime& from, const DateTime& to) c
     RevenueReport rep;
     rep.from = from.dayStart();
     rep.to = to.dayStart();
-    std::map<std::string, RevenueLine> byService;
+    std::map<std::string, RevenueLine, std::less<>> byService;
     const auto days = static_cast<int>((r.to - r.from) / (24 * 60));
     for (int i = 0; i < days; ++i) {
         DayRevenue d;

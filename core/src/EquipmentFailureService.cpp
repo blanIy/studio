@@ -84,7 +84,7 @@ std::vector<OfferOption> EquipmentFailureService::findWindows(const Session& s, 
         for (const auto& room : studio_.rooms()) {
             if (room.getId() == brokenRoomId || !studio_.roomIsUsable(room.getId())) continue;
             for (const DateTime& slot : studio_.freeSlots(room.getId(), s.engineerId(), day, s.durationHours(), opt))
-                if (slot > now) all.push_back({room.getId(), slot});
+                if (slot > now) all.emplace_back(room.getId(), slot);
         }
     }
     std::ranges::sort(all, [](const OfferOption& a, const OfferOption& b) {
@@ -298,7 +298,7 @@ void EquipmentFailureService::acceptOffer(int offerId, int optionIndex, const Da
     RescheduleOffer& offer = studio_.offerMutable(offerId);
     if (optionIndex < 0 || optionIndex >= static_cast<int>(offer.data().options.size()))
         throw ValidationException("такого варианта времени нет");
-    Session& s = studio_.sessionMutable(offer.data().sessionId);
+    const Session& s = studio_.sessionMutable(offer.data().sessionId);
     if (!(s.start() > now)) throw ConstraintViolationException("время сеанса уже прошло");
     const OfferOption option = offer.data().options[static_cast<std::size_t>(optionIndex)];
     const int oldRoom = s.roomId();

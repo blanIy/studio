@@ -22,7 +22,7 @@ NotificationsPage::NotificationsPage(AppContext& context, QWidget* parent) : Pag
     auto* readAll = ui::button(Format::ru("Прочитать все"), "secondary", this);
     root->addWidget(new PageHeader(Format::ru("Уведомления"), Format::ru("Напоминания, статусы заказов и предложения студии"), readAll, this));
     connect(readAll, &QPushButton::clicked, this, [this]() {
-        if (ui::guarded(this, [&]() { context_.notifications().markAllRead(); })) emit dataChanged();
+        if (ui::guarded(this, [this]() { context_.notifications().markAllRead(); })) emit dataChanged();
     });
 
     auto* content = new QWidget();
@@ -66,7 +66,7 @@ void NotificationsPage::refresh() {
                     const int offerId = o->getId();
                     const int idx = index++;
                     connect(b, &QPushButton::clicked, this, [this, offerId, idx]() {
-                        if (ui::guarded(this, [&]() { context_.failures().acceptOffer(offerId, idx, context_.now()); })) emit dataChanged();
+                        if (ui::guarded(this, [this, &offerId, &idx]() { context_.failures().acceptOffer(offerId, idx, context_.now()); })) emit dataChanged();
                     });
                     actions->addWidget(b);
                 }
@@ -74,7 +74,7 @@ void NotificationsPage::refresh() {
                 const int offerId = o->getId();
                 connect(refund, &QPushButton::clicked, this, [this, offerId]() {
                     if (!ui::confirm(this, Format::ru("Возврат"), Format::ru("Сеанс будет отменён, деньги вернутся на карту. Продолжить?"))) return;
-                    if (ui::guarded(this, [&]() { context_.failures().declineOffer(offerId, context_.now()); })) emit dataChanged();
+                    if (ui::guarded(this, [this, &offerId]() { context_.failures().declineOffer(offerId, context_.now()); })) emit dataChanged();
                 });
                 actions->addWidget(refund);
             }
@@ -84,7 +84,7 @@ void NotificationsPage::refresh() {
             auto* mark = ui::button(Format::ru("Прочитано"), "ghost", card);
             const int id = d.id;
             connect(mark, &QPushButton::clicked, this, [this, id]() {
-                if (ui::guarded(this, [&]() { context_.notifications().markRead(id); })) emit dataChanged();
+                if (ui::guarded(this, [this, &id]() { context_.notifications().markRead(id); })) emit dataChanged();
             });
             actions->addWidget(mark);
         }

@@ -57,8 +57,7 @@ User::User(int id, std::string login, std::string salt, std::string passwordHash
     failedAttempts_(failedAttempts),
     lockedUntilMinutes_(lockedUntilMinutes) {
     setId(id);
-    const auto loginErrors = PasswordPolicy::validateLogin(login_);
-    if (!loginErrors.empty()) {
+    if (const auto loginErrors = PasswordPolicy::validateLogin(login_); !loginErrors.empty()) {
         throw ValidationException(loginErrors.front());
     }
     if (!isHexOfLength(salt_, 32)) {

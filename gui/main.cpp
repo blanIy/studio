@@ -30,14 +30,13 @@ namespace {
             return true;
         }
         catch (const FileException& e) {
-            const auto res = QMessageBox::critical(
+            if (const auto res = QMessageBox::critical(
                 nullptr,
                 QString::fromUtf8("Ошибка чтения файла данных"),
                 QString::fromUtf8("%1\n\nСоздать новую базу (старый файл будет сохранён как резервная копия)?")
                 .arg(QString::fromUtf8(e.what())),
                 QMessageBox::Yes | QMessageBox::No,
-                QMessageBox::No);
-            if (res != QMessageBox::Yes) {
+                QMessageBox::No); res != QMessageBox::Yes) {
                 return false;
             }
             try {
@@ -58,14 +57,13 @@ namespace {
             }
         }
         catch (const DataCorruptionException& e) {
-            const auto res = QMessageBox::critical(
+            if (const auto res = QMessageBox::critical(
                 nullptr,
                 QString::fromUtf8("Повреждённый файл данных"),
                 QString::fromUtf8("%1\n\nСоздать новую базу (старый файл будет сохранён как резервная копия)?")
                 .arg(QString::fromUtf8(e.what())),
                 QMessageBox::Yes | QMessageBox::No,
-                QMessageBox::No);
-            if (res != QMessageBox::Yes) {
+                QMessageBox::No); res != QMessageBox::Yes) {
                 return false;
             }
             try {
@@ -131,15 +129,14 @@ int main(int argc, char* argv[]) {
             QMessageBox::Yes | QMessageBox::No,
             QMessageBox::Yes);
         if (answer == QMessageBox::Yes) {
-            const auto demo = QMessageBox::question(
+            if (const auto demo = QMessageBox::question(
                 &mainWindow,
                 QString::fromUtf8("Демонстрационные данные"),
                 QString::fromUtf8("Загрузить демонстрационные данные: залы, клиентов, звукорежиссёров, каталог из 7 услуг, около 40 заказов и тестовые учётные записи "
                                   "(пароль для всех: %1)?\n\nБез них каталог будет пустым, и его придётся заполнить вручную.")
                     .arg(QString::fromUtf8(kDemoAccountSecret)),
                 QMessageBox::Yes | QMessageBox::No,
-                QMessageBox::Yes);
-            if (demo == QMessageBox::Yes) {
+                QMessageBox::Yes); demo == QMessageBox::Yes) {
                 try {
                     context.seedDemo();
                     context.save();

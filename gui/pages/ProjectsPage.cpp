@@ -76,10 +76,10 @@ void ProjectsPage::createProject() {
     std::vector<std::pair<QString, QVariant>> clients;
     for (const Client& c : context_.studio().clients()) clients.emplace_back(Format::qs(c.getName()), c.getId());
     FormDialog dlg(Format::ru("Новый проект"), this);
-    auto* client = dlg.addCombo(Format::ru("Клиент"), clients);
-    auto* title = dlg.addText(Format::ru("Название"));
-    auto* genre = dlg.addText(Format::ru("Жанр"));
-    dlg.setApplier([&]() { context_.admin().createProject(client->currentData().toInt(), Format::std8(title->text()), Format::std8(genre->text())); });
+    const auto* client = dlg.addCombo(Format::ru("Клиент"), clients);
+    const auto* title = dlg.addText(Format::ru("Название"));
+    const auto* genre = dlg.addText(Format::ru("Жанр"));
+    dlg.setApplier([this, &client, &title, &genre]() { context_.admin().createProject(client->currentData().toInt(), Format::std8(title->text()), Format::std8(genre->text())); });
     if (dlg.exec() == QDialog::Accepted) emit dataChanged();
 }
 
@@ -89,12 +89,12 @@ void ProjectsPage::advance() {
     const ProjectStatus current = context_.studio().projects().get(id).getStatus();
     if (current == ProjectStatus::MASTERED) return ui::info(this, Format::ru("Проекты"), Format::ru("Проект уже на финальном этапе."));
     const auto next = static_cast<ProjectStatus>(static_cast<int>(current) + 1);
-    if (ui::guarded(this, [&]() { context_.admin().advanceProject(id, next); })) emit dataChanged();
+    if (ui::guarded(this, [this, &id, &next]() { context_.admin().advanceProject(id, next); })) emit dataChanged();
 }
 
 void ProjectsPage::removeProject() {
     const int id = selectedId();
     if (id == 0) return;
     if (!ui::confirm(this, Format::ru("Удаление"), Format::ru("Удалить проект? Это возможно только без треков."))) return;
-    if (ui::guarded(this, [&]() { context_.admin().removeProject(id); })) emit dataChanged();
+    if (ui::guarded(this, [this, &id]() { context_.admin().removeProject(id); })) emit dataChanged();
 }

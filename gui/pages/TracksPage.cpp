@@ -106,24 +106,24 @@ void TracksPage::upload() {
     if (projects.empty()) return ui::info(this, Format::ru("Загрузка"), Format::ru("Нет доступных проектов."));
 
     FormDialog dlg(Format::ru("Загрузка трека"), this);
-    auto* project = dlg.addCombo(Format::ru("Проект"), projects);
+    const auto* project = dlg.addCombo(Format::ru("Проект"), projects);
     auto* title = dlg.addText(Format::ru("Название"));
-    auto* version = dlg.addCombo(Format::ru("Версия"), { { Format::qs(versionLabel(DEMO)), static_cast<int>(DEMO) },
+    const auto* version = dlg.addCombo(Format::ru("Версия"), { { Format::qs(versionLabel(DEMO)), static_cast<int>(DEMO) },
                                                           { Format::qs(versionLabel(MIX)), static_cast<int>(MIX) },
                                                           { Format::qs(versionLabel(MASTER)), static_cast<int>(MASTER) } });
-    auto* note = dlg.addText(Format::ru("Примечание"));
+    const auto* note = dlg.addText(Format::ru("Примечание"));
     auto* fileEdit = dlg.addText(Format::ru("Файл"), QString(), Format::ru("wav, mp3, flac или ogg"));
     fileEdit->setReadOnly(true);
     auto* pick = ui::button(Format::ru("Выбрать файл…"), "secondary", &dlg);
     dlg.addWidget(QString(), pick);
-    connect(pick, &QPushButton::clicked, &dlg, [&]() {
+    connect(pick, &QPushButton::clicked, &dlg, [&dlg, &fileEdit, &title]() {
         const QString f = QFileDialog::getOpenFileName(&dlg, Format::ru("Аудиофайл"), QString(), Format::ru("Аудио (*.wav *.mp3 *.flac *.ogg)"));
         if (!f.isEmpty()) {
             fileEdit->setText(f);
             if (title->text().isEmpty()) title->setText(QFileInfo(f).completeBaseName());
         }
     });
-    dlg.setApplier([&]() {
+    dlg.setApplier([this, &fileEdit, &project, &title, &version, &note]() {
         context_.tracks().importTrack(std::filesystem::path(fileEdit->text().toStdWString()), project->currentData().toInt(), Format::std8(title->text()),
                                       static_cast<TrackVersion>(version->currentData().toInt()), Format::std8(note->text()), context_.now());
     });
@@ -134,7 +134,7 @@ void TracksPage::removeTrack() {
     const int id = selectedId();
     if (id == 0) return;
     if (!ui::confirm(this, Format::ru("Удаление"), Format::ru("Удалить выбранную версию трека вместе с файлом?"))) return;
-    if (ui::guarded(this, [&]() { context_.tracks().deleteTrack(id); })) emit dataChanged();
+    if (ui::guarded(this, [this, &id]() { context_.tracks().deleteTrack(id); })) emit dataChanged();
 }
 
 void TracksPage::togglePlay() {

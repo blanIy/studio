@@ -616,6 +616,6 @@ void ServiceWizardDialog::onSubmit() {
         return;
     }
     const NewOrderItem item = buildItem();
-    const bool ok = ui::guarded(this, [&]() { context_.checkout().addItem(item, context_.now()); });
+    const bool ok = ui::guarded(this, [this, &item]() { context_.checkout().addItem(item, context_.now()); });
     if (ok) accept();
 }

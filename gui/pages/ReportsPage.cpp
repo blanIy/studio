@@ -132,7 +132,7 @@ void ReportsPage::refresh() {
 
 void ReportsPage::fillRevenue(const DateTime& from, const DateTime& to) {
     RevenueReport r;
-    if (!ui::guarded(this, [&]() { r = context_.reports().revenue(from, to); })) return;
+    if (!ui::guarded(this, [this, &r, &from, &to]() { r = context_.reports().revenue(from, to); })) return;
     revenueSummary_->setText(Format::ru("Чистая выручка: %1 · заказов: %2 · средний чек: %3\nВыручка %4, возвраты %5")
                                  .arg(Format::money(r.net)).arg(r.orders).arg(Format::money(r.averageCheck), Format::money(r.gross), Format::money(r.refunds)));
     std::vector<std::pair<QString, double>> data;
@@ -151,7 +151,7 @@ void ReportsPage::fillRevenue(const DateTime& from, const DateTime& to) {
 }
 
 void ReportsPage::fillPayroll(const DateTime& from, const DateTime& to) {
-    if (!ui::guarded(this, [&]() { sheet_ = context_.reports().payrollSheet(from, to, context_.now()); })) return;
+    if (!ui::guarded(this, [this, &from, &to]() { sheet_ = context_.reports().payrollSheet(from, to, context_.now()); })) return;
     payrollTotal_->setText(Format::ru("Оплата труда за период: %1").arg(Format::money(sheet_.total)));
     payroll_->setRowCount(static_cast<int>(sheet_.reports.size()));
     int row = 0;
@@ -168,14 +168,14 @@ void ReportsPage::fillPayroll(const DateTime& from, const DateTime& to) {
 
 void ReportsPage::fillResult(const DateTime& from, const DateTime& to) {
     StudioResult r;
-    if (!ui::guarded(this, [&]() { r = context_.reports().studioResult(from, to, context_.now()); })) return;
+    if (!ui::guarded(this, [this, &r, &from, &to]() { r = context_.reports().studioResult(from, to, context_.now()); })) return;
     resultLabel_->setText(Format::ru("Выручка (чистая): %1\nОплата труда: %2\nРезультат студии: %3")
                               .arg(Format::money(r.revenue), Format::money(r.payroll), Format::money(r.result)));
 }
 
 void ReportsPage::fillEfficiency(const DateTime& from, const DateTime& to) {
     EfficiencyReport e;
-    if (!ui::guarded(this, [&]() { e = context_.reports().efficiency(from, to); })) return;
+    if (!ui::guarded(this, [this, &e, &from, &to]() { e = context_.reports().efficiency(from, to); })) return;
     efficiencySummary_->setText(Format::ru("Сеансов в расчёте: %1. Умный подбор экономит вызовов звукорежиссёра: %2; "
                                            "простое распределение по номеру — это точка сравнения.")
                                     .arg(e.sessionsConsidered).arg(e.engineerDaysSaved));
@@ -209,7 +209,7 @@ void ReportsPage::fillEfficiency(const DateTime& from, const DateTime& to) {
 
 void ReportsPage::fillFailures(const DateTime& from, const DateTime& to) {
     std::vector<const AuditEntry*> log;
-    if (!ui::guarded(this, [&]() { log = context_.reports().failureLog(from, to); })) return;
+    if (!ui::guarded(this, [this, &log, &from, &to]() { log = context_.reports().failureLog(from, to); })) return;
     failures_->setRowCount(static_cast<int>(log.size()));
     int row = 0;
     for (const AuditEntry* e : log) {

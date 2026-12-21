@@ -29,11 +29,7 @@ namespace {
 
 }
 
-Studio::Studio()
-    : clients_("Клиент"), engineers_("Звукорежиссёр"), producers_("Продюсер"), equipment_("Оборудование"),
-    rooms_("Зал"), projects_("Проект"), sessions_("Сессия"), invoices_("Счёт"),
-    users_("Пользователь"), tracks_("Трек"), requests_("Заявка") {
-}
+Studio::Studio() = default;
 
 void Studio::logEvent(AuditCategory category, const std::string& msg) {
     activity_.push_back(msg);
@@ -923,7 +919,7 @@ double Studio::refundSessionItem(const Session& s, const DateTime& now) {
 }
 
 void Studio::rescheduleSession(int sessionId, const DateTime& newStart, const std::string& reason, const DateTime& now) {
-    Session& s = *sessions_.get(sessionId);
+    const Session& s = *sessions_.get(sessionId);
     if (s.status() == SessionStatus::CANCELLED)
         throw InvalidStatusTransitionException(statusLabel(s.status()), "перенос сессии");
     if (util::trim(reason).empty()) throw ValidationException("необходимо указать причину переноса");

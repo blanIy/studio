@@ -66,10 +66,9 @@ std::vector<std::string> PasswordPolicy::validateLogin(const std::string& login)
     if (!login.empty() && std::isdigit(static_cast<unsigned char>(login.front()))) {
         errors.emplace_back("логин не должен начинаться с цифры");
     }
-    const bool validChars = std::ranges::all_of(login, [](unsigned char c) {
+    if (const bool validChars = std::ranges::all_of(login, [](unsigned char c) {
         return std::isalnum(c) || c == '_';
-        });
-    if (!validChars) {
+        }); !validChars) {
         errors.emplace_back("логин может содержать только латинские буквы, цифры и знак '_' (или быть адресом email)");
     }
     return errors;

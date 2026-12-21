@@ -43,7 +43,7 @@ PayrollPage::PayrollPage(AppContext& context, QWidget* parent) : PageBase(parent
 void PayrollPage::refresh() {
     if (!context_.loggedIn() || context_.currentRole() != Role::ENGINEER) return;
     PayrollReport report;
-    if (!ui::guarded(this, [&]() {
+    if (!ui::guarded(this, [this, &report]() {
             report = context_.reports().myPayroll(Format::fromQDate(from_->date()), Format::fromQDate(to_->date()), context_.now());
         }))
         return;

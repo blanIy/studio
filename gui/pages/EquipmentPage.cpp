@@ -129,7 +129,7 @@ void EquipmentPage::reportBroken() {
     if (const Equipment& eq = context_.studio().equipment().get(id);
         !ui::confirm(this, Format::ru("Поломка"), Format::ru("Сообщить, что «%1» вышло из строя?").arg(Format::qs(eq.getModel())))) return;
     FailureReport report;
-    if (!ui::guarded(this, [&]() { report = context_.failures().reportBroken(id, context_.now()); })) return;
+    if (!ui::guarded(this, [this, &report, &id]() { report = context_.failures().reportBroken(id, context_.now()); })) return;
     emit dataChanged();
     QStringList lines;
     lines << Format::ru("Затронуто сеансов: %1").arg(report.sessionsAffected);
@@ -140,14 +140,14 @@ void EquipmentPage::reportBroken() {
 void EquipmentPage::addEquipment() {
     using enum EquipmentType;
     FormDialog dlg(Format::ru("Новое оборудование"), this);
-    auto* model = dlg.addText(Format::ru("Модель"));
-    auto* type = dlg.addCombo(Format::ru("Тип"), { { Format::qs(typeLabel(MIC)), static_cast<int>(MIC) },
+    const auto* model = dlg.addText(Format::ru("Модель"));
+    const auto* type = dlg.addCombo(Format::ru("Тип"), { { Format::qs(typeLabel(MIC)), static_cast<int>(MIC) },
                                                     { Format::qs(typeLabel(CONSOLE)), static_cast<int>(CONSOLE) },
                                                     { Format::qs(typeLabel(INSTRUMENT)), static_cast<int>(INSTRUMENT) },
                                                     { Format::qs(typeLabel(MONITOR)), static_cast<int>(MONITOR) } });
-    auto* fee = dlg.addNumber(Format::ru("Аренда за сеанс"), 0.0, kMaxRate, 0.0, 2, QStringLiteral(" BYN"));
-    auto* critical = dlg.addCheck(Format::ru("Критичное"), Format::ru("Без него сеанс невозможен"), false);
-    dlg.setApplier([&]() {
+    const auto* fee = dlg.addNumber(Format::ru("Аренда за сеанс"), 0.0, kMaxRate, 0.0, 2, QStringLiteral(" BYN"));
+    const auto* critical = dlg.addCheck(Format::ru("Критичное"), Format::ru("Без него сеанс невозможен"), false);
+    dlg.setApplier([this, &model, &type, &fee, &critical]() {
         context_.admin().addEquipment(Format::std8(model->text()), static_cast<EquipmentType>(type->currentData().toInt()), fee->value(), critical->isChecked());
     });
     if (dlg.exec() == QDialog::Accepted) emit dataChanged();
@@ -159,8 +159,8 @@ void EquipmentPage::install() {
     std::vector<std::pair<QString, QVariant>> rooms;
     for (const StudioRoom& r : context_.studio().rooms()) rooms.emplace_back(Format::qs(r.getName()), r.getId());
     FormDialog dlg(Format::ru("Установить в зал"), this);
-    auto* room = dlg.addCombo(Format::ru("Зал"), rooms);
-    dlg.setApplier([&]() { context_.admin().installEquipment(room->currentData().toInt(), id); });
+    const auto* room = dlg.addCombo(Format::ru("Зал"), rooms);
+    dlg.setApplier([this, &room, &id]() { context_.admin().installEquipment(room->currentData().toInt(), id); });
     if (dlg.exec() == QDialog::Accepted) emit dataChanged();
 }
 
@@ -169,28 +169,28 @@ void EquipmentPage::uninstall() {
     if (id == 0) return;
     const int roomId = context_.studio().roomOfEquipment(id);
     if (roomId == 0) return ui::info(this, Format::ru("Оборудование"), Format::ru("Оборудование уже на складе."));
-    run([&]() { context_.admin().uninstallEquipment(roomId, id); });
+    run([this, &roomId, &id]() { context_.admin().uninstallEquipment(roomId, id); });
 }
 
 void EquipmentPage::repair() {
     const int id = selectedId(equipment_);
     if (id == 0) return;
-    run([&]() { context_.admin().repairEquipment(id); });
+    run([this, &id]() { context_.admin().repairEquipment(id); });
 }
 
 void EquipmentPage::removeEquipment() {
     const int id = selectedId(equipment_);
     if (id == 0) return;
     if (!ui::confirm(this, Format::ru("Удаление"), Format::ru("Удалить выбранное оборудование?"))) return;
-    run([&]() { context_.admin().removeEquipment(id); });
+    run([this, &id]() { context_.admin().removeEquipment(id); });
 }
 
 void EquipmentPage::addRoom() {
     FormDialog dlg(Format::ru("Новый зал"), this);
-    auto* name = dlg.addText(Format::ru("Название"));
-    auto* rec = dlg.addNumber(Format::ru("Запись, в час"), 0.0, kMaxRate, 60.0, 2, QStringLiteral(" BYN"));
-    auto* rent = dlg.addNumber(Format::ru("Аренда, в час"), 0.0, kMaxRate, 45.0, 2, QStringLiteral(" BYN"));
-    dlg.setApplier([&]() { context_.admin().addRoom(Format::std8(name->text()), rec->value(), rent->value()); });
+    const auto* name = dlg.addText(Format::ru("Название"));
+    const auto* rec = dlg.addNumber(Format::ru("Запись, в час"), 0.0, kMaxRate, 60.0, 2, QStringLiteral(" BYN"));
+    const auto* rent = dlg.addNumber(Format::ru("Аренда, в час"), 0.0, kMaxRate, 45.0, 2, QStringLiteral(" BYN"));
+    dlg.setApplier([this, &name, &rec, &rent]() { context_.admin().addRoom(Format::std8(name->text()), rec->value(), rent->value()); });
     if (dlg.exec() == QDialog::Accepted) emit dataChanged();
 }
 
@@ -199,9 +199,9 @@ void EquipmentPage::editRoomRates() {
     if (id == 0) return ui::info(this, Format::ru("Залы"), Format::ru("Выберите зал в таблице."));
     const StudioRoom& r = context_.studio().rooms().get(id);
     FormDialog dlg(Format::ru("Цены: %1").arg(Format::qs(r.getName())), this);
-    auto* rec = dlg.addNumber(Format::ru("Запись, в час"), 0.0, kMaxRate, r.getRecordingRatePerHour(), 2, QStringLiteral(" BYN"));
-    auto* rent = dlg.addNumber(Format::ru("Аренда, в час"), 0.0, kMaxRate, r.getRentalRatePerHour(), 2, QStringLiteral(" BYN"));
-    dlg.setApplier([&]() { context_.admin().updateRoomRates(id, rec->value(), rent->value()); });
+    const auto* rec = dlg.addNumber(Format::ru("Запись, в час"), 0.0, kMaxRate, r.getRecordingRatePerHour(), 2, QStringLiteral(" BYN"));
+    const auto* rent = dlg.addNumber(Format::ru("Аренда, в час"), 0.0, kMaxRate, r.getRentalRatePerHour(), 2, QStringLiteral(" BYN"));
+    dlg.setApplier([this, &id, &rec, &rent]() { context_.admin().updateRoomRates(id, rec->value(), rent->value()); });
     if (dlg.exec() == QDialog::Accepted) emit dataChanged();
 }
 
@@ -209,5 +209,5 @@ void EquipmentPage::removeRoom() {
     const int id = selectedId(rooms_);
     if (id == 0) return;
     if (!ui::confirm(this, Format::ru("Удаление"), Format::ru("Удалить выбранный зал?"))) return;
-    run([&]() { context_.admin().removeRoom(id); });
+    run([this, &id]() { context_.admin().removeRoom(id); });
 }

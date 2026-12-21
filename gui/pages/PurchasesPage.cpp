@@ -89,7 +89,7 @@ std::vector<int> PurchasesPage::selectedIds() const {
 void PurchasesPage::updateTotals() {
     const auto ids = selectedIds();
     double total = 0.0;
-    ui::guarded(this, [&]() { total = context_.checkout().unpaidTotal(ids); });
+    ui::guarded(this, [this, &total, &ids]() { total = context_.checkout().unpaidTotal(ids); });
     const int clientId = context_.currentPersonId();
     const Client* c = context_.studio().clients().find(clientId);
     const double discount = c != nullptr ? c->getDiscountPercent() : 0.0;
@@ -101,20 +101,20 @@ void PurchasesPage::updateTotals() {
 
 void PurchasesPage::onRemove(int itemId) {
     if (!ui::confirm(this, Format::ru("Убрать позицию"), Format::ru("Убрать позицию из «Моих покупок»?"))) return;
-    if (ui::guarded(this, [&]() { context_.checkout().removeItem(itemId); })) emit dataChanged();
+    if (ui::guarded(this, [this, &itemId]() { context_.checkout().removeItem(itemId); })) emit dataChanged();
 }
 
 void PurchasesPage::onPay(bool all) {
     std::vector<int> ids;
     if (!all) ids = selectedIds();
     double total = 0.0;
-    if (!ui::guarded(this, [&]() { total = context_.checkout().unpaidTotal(ids); })) return;
+    if (!ui::guarded(this, [this, &total, &ids]() { total = context_.checkout().unpaidTotal(ids); })) return;
     PaymentDialog dlg(Format::money(total), themeManager_, this);
     if (dlg.exec() != QDialog::Accepted) return;
 
     PaymentDetails card = dlg.details();
     CheckoutResult result;
-    const bool ok = ui::guarded(this, [&]() { result = context_.checkout().checkout(ids, context_.gateway(), card, context_.now()); });
+    const bool ok = ui::guarded(this, [this, &result, &ids, &card]() { result = context_.checkout().checkout(ids, context_.gateway(), card, context_.now()); });
     card.clear();
     dlg.clearFields();
     if (!ok) {

@@ -50,8 +50,7 @@ void ImagePanel::reloadImage() {
         return;
     }
 
-    const QString resPath = QStringLiteral(":/images/") + imageName_;
-    if (QFile::exists(resPath)) {
+    if (const QString resPath = QStringLiteral(":/images/") + imageName_; QFile::exists(resPath)) {
         QPixmap pm(resPath);
         if (!pm.isNull()) {
             pixmap_ = pm;

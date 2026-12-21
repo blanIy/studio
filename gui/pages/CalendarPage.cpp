@@ -139,7 +139,7 @@ void WeekScheduleGrid::recomputeFreeSlots() {
             const auto slotOpt = st.findFreeSlot(freeRoomId_, freeEngineerId_, dayDt, freeHours_);
             if (slotOpt.has_value()) {
                 const int startM = slotOpt->minuteOfDay();
-                freeSlots_.push_back(FreeSlotRect{ day, startM, QRectF() });
+                freeSlots_.emplace_back(day, startM, QRectF());
             }
         }
         catch (const StudioException&) {
@@ -304,7 +304,7 @@ void WeekScheduleGrid::paintEvent(QPaintEvent* event) {
         const qreal h = std::max(18.0, ((clampedEnd - clampedStart) / static_cast<qreal>(kStepMinutes)) * kSlotHeight - 2.0);
 
         QRectF r(x0, y0, w, h);
-        blocks_.push_back(CalendarBlock{ s, r });
+        blocks_.emplace_back(s, r);
 
         QColor fill = sessionFillColor(*s);
         fill.setAlpha(225);
@@ -644,7 +644,7 @@ void CalendarPage::onSessionClicked(const Session* session) {
     box.setWindowTitle(QString::fromUtf8("Карточка сессии #%1").arg(session->getId()));
     box.setText(info + (session->adminNote().empty() ? QString() : QString::fromUtf8("\nПримечание: %1").arg(Format::qs(session->adminNote()))));
     box.setIconPixmap(Icons::get(QStringLiteral("calendar"), themeManager_.color(QStringLiteral("accent")), 32).pixmap(32, 32));
-    QPushButton* editBtn = nullptr;
+    const QPushButton* editBtn = nullptr;
     if (const bool canEdit =
             context_.currentRole() == Role::ADMIN && session->status() != SessionStatus::CANCELLED && session->start() > context_.now();
         canEdit)
@@ -659,9 +659,9 @@ void CalendarPage::editSession(const Session* session) {
     QMessageBox choose(this);
     choose.setWindowTitle(QString::fromUtf8("Изменение сеанса #%1").arg(id));
     choose.setText(QString::fromUtf8("Что сделать с сеансом? Причина обязательна: клиент увидит её в уведомлении."));
-    QPushButton* move = choose.addButton(QString::fromUtf8("Перенести"), QMessageBox::ActionRole);
-    QPushButton* reassign = choose.addButton(QString::fromUtf8("Сменить звукорежиссёра"), QMessageBox::ActionRole);
-    QPushButton* cancel = choose.addButton(QString::fromUtf8("Отменить сеанс"), QMessageBox::DestructiveRole);
+    const QPushButton* move = choose.addButton(QString::fromUtf8("Перенести"), QMessageBox::ActionRole);
+    const QPushButton* reassign = choose.addButton(QString::fromUtf8("Сменить звукорежиссёра"), QMessageBox::ActionRole);
+    const QPushButton* cancel = choose.addButton(QString::fromUtf8("Отменить сеанс"), QMessageBox::DestructiveRole);
     choose.addButton(QString::fromUtf8("Закрыть"), QMessageBox::RejectRole);
     choose.exec();
     const auto* clicked = choose.clickedButton();
@@ -669,7 +669,7 @@ void CalendarPage::editSession(const Session* session) {
 
     FormDialog dlg(QString::fromUtf8("Изменение сеанса #%1").arg(id), this);
     QDateTimeEdit* when = nullptr;
-    QComboBox* engineer = nullptr;
+    const QComboBox* engineer = nullptr;
     if (clicked == move) {
         when = new QDateTimeEdit(QDateTime(Format::toQDate(session->start()), QTime(session->start().minuteOfDay() / 60, session->start().minuteOfDay() % 60)), &dlg);
         when->setCalendarPopup(true);
@@ -681,7 +681,7 @@ void CalendarPage::editSession(const Session* session) {
         for (const SoundEngineer& e : context_.studio().engineers()) list.emplace_back(Format::qs(e.getName()), e.getId());
         engineer = dlg.addCombo(QString::fromUtf8("Звукорежиссёр"), list, session->engineerId());
     }
-    auto* reason = dlg.addText(QString::fromUtf8("Причина"));
+    const auto* reason = dlg.addText(QString::fromUtf8("Причина"));
     dlg.setApplier([this, reason, clicked, move, reassign, when, engineer, id]() {
         const std::string why = Format::std8(reason->text());
         const DateTime now = context_.now();

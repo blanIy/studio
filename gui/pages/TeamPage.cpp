@@ -83,8 +83,7 @@ QString TeamPage::initialsFromName(const QString& name) {
     if (trimmed.isEmpty()) {
         return QStringLiteral("E");
     }
-    const QStringList parts = trimmed.split(QLatin1Char(' '), Qt::SkipEmptyParts);
-    if (parts.size() >= 2) {
+    if (const QStringList parts = trimmed.split(QLatin1Char(' '), Qt::SkipEmptyParts); parts.size() >= 2) {
         return parts.at(0).left(1).toUpper() + parts.at(1).left(1).toUpper();
     }
     return trimmed.left(2).toUpper();

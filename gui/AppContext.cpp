@@ -18,7 +18,6 @@
 AppContext::AppContext(const std::filesystem::path& baseDir)
     : dataFilePath_(baseDir / kDefaultDataFileName),
     logFilePath_(baseDir / kDefaultLogFileName),
-    studio_(),
     auth_(studio_),
     tracks_(studio_, auth_, baseDir / kDefaultMediaDirName),
     bookings_(studio_, auth_),

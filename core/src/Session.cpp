@@ -167,7 +167,7 @@ void Session::replaceRentedEquipment(int oldId, int newId) {
 }
 
 void Session::removeRentedEquipment(int id) {
-    d_.rentedEquipmentIds.erase(std::remove(d_.rentedEquipmentIds.begin(), d_.rentedEquipmentIds.end(), id),
+    d_.rentedEquipmentIds.erase(std::ranges::remove(d_.rentedEquipmentIds, id).begin(),
                                 d_.rentedEquipmentIds.end());
 }
 

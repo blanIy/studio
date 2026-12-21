@@ -95,8 +95,8 @@ void OrdersAdminPage::assign() {
     }
     if (engineers.empty()) return ui::info(this, Format::ru("Очередь"), Format::ru("Нет звукорежиссёра с нужными умениями: %1").arg(Format::qs(svc.requiredSkills().label())));
     FormDialog dlg(Format::ru("Исполнитель"), this);
-    auto* who = dlg.addCombo(Format::ru("Звукорежиссёр"), engineers);
-    dlg.setApplier([&]() { context_.orders().assignExecutor(itemId, who->currentData().toInt()); });
+    const auto* who = dlg.addCombo(Format::ru("Звукорежиссёр"), engineers);
+    dlg.setApplier([this, &itemId, &who]() { context_.orders().assignExecutor(itemId, who->currentData().toInt()); });
     if (dlg.exec() == QDialog::Accepted) emit dataChanged();
 }
 
@@ -104,5 +104,5 @@ void OrdersAdminPage::finish() {
     const int itemId = selectedQueueItem();
     if (itemId == 0) return ui::info(this, Format::ru("Очередь"), Format::ru("Выберите позицию в очереди."));
     if (!ui::confirm(this, Format::ru("Завершение"), Format::ru("Отметить позицию выполненной?"))) return;
-    if (ui::guarded(this, [&]() { context_.orders().adminFinish(itemId, context_.now()); })) emit dataChanged();
+    if (ui::guarded(this, [this, &itemId]() { context_.orders().adminFinish(itemId, context_.now()); })) emit dataChanged();
 }
