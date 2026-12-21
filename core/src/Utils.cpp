@@ -21,7 +21,7 @@ std::string toLowerUtf8(const std::string& s) {
     std::string out;
     out.reserve(s.size());
     for (std::size_t i = 0; i < s.size();) {
-        const unsigned char c = static_cast<unsigned char>(s[i]);
+        const auto c = static_cast<unsigned char>(s[i]);
         if (c < 0x80) {
             out.push_back(static_cast<char>(std::tolower(c)));
             ++i;
@@ -43,7 +43,7 @@ std::string toLowerUtf8(const std::string& s) {
 std::string escape(const std::string& s) {
     std::string out;
     for (char c : s) {
-        if (c == '\\') out += "\\\\";
+        if (c == '\\') out += R"(\\)";
         else if (c == '|') out += "\\p";
         else if (c == '\n') out += "\\n";
         else if (c != '\r') out += c;

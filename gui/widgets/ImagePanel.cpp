@@ -91,7 +91,7 @@ void ImagePanel::drawFallbackArtwork(QPainter& painter, const QRectF& bounds) co
     constexpr qreal barWidth = 6.0;
     constexpr qreal barGap = 6.0;
     constexpr qreal step = barWidth + barGap;
-    const int barCount = static_cast<int>(availableWidth / step);
+    const auto barCount = static_cast<int>(availableWidth / step);
 
     if (barCount <= 0) {
         return;
@@ -101,7 +101,7 @@ void ImagePanel::drawFallbackArtwork(QPainter& painter, const QRectF& bounds) co
     const qreal startX = bounds.right() - 16.0 - totalBarsWidth;
 
     for (int i = 0; i < barCount; ++i) {
-        const double t = static_cast<double>(i);
+        const auto t = static_cast<double>(i);
         const double waveA = 0.5 + 0.5 * std::sin(t * 0.42);
         const double waveB = 0.5 + 0.5 * std::cos(t * 0.19 + 0.8);
         const double normH = 0.22 + 0.78 * (0.65 * waveA + 0.35 * waveB);

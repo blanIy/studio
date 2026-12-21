@@ -143,7 +143,7 @@ void DashboardPage::relayoutCards() {
     }
     const int cols = (width() >= 900) ? 3 : 2;
     for (std::size_t i = 0; i < metricCards_.size(); ++i) {
-        const int idx = static_cast<int>(i);
+        const auto idx = static_cast<int>(i);
         cardsLayout_->addWidget(metricCards_[i], idx / cols, idx % cols);
     }
 }
@@ -235,8 +235,8 @@ void DashboardPage::refresh() {
         }
         metricCards_.push_back(card);
     };
-    const QString accent = QStringLiteral("accent");
-    const QString warning = QStringLiteral("warning");
+    const auto accent = QStringLiteral("accent");
+    const auto warning = QStringLiteral("warning");
     std::size_t unread = 0;
     try {
         unread = context_.notifications().unreadCount();

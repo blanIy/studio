@@ -18,8 +18,7 @@ public:
     explicit Repository(std::string entityName = "Объект") : entityName_(std::move(entityName)) {}
 
     void add(T item) {
-        const int id = idOf(item);
-        if (contains(id)) throw DuplicateIdException(entityName_, id);
+        if (const int id = idOf(item); contains(id)) throw DuplicateIdException(entityName_, id);
         items_.push_back(std::move(item));
     }
 

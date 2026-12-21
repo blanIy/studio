@@ -52,10 +52,10 @@ void Studio::audit(AuditCategory category, const std::string& text) {
 
 void Studio::validateUserRefsAndLogin(const User& u) const {
     const std::string lowerLogin = toLowerAscii(u.getLogin());
-    const User* dup = users_.findIf([&lowerLogin](const User& existing) {
+    if (const User* dup = users_.findIf([&lowerLogin](const User& existing) {
         return toLowerAscii(existing.getLogin()) == lowerLogin;
         });
-    if (dup) {
+        dup) {
         throw ConstraintViolationException("логин «" + u.getLogin() + "» уже занят");
     }
     if (u.getRole() == Role::CLIENT) {
@@ -336,8 +336,7 @@ void Studio::removeOrder(int id) {
 }
 
 int Studio::addOrderItem(OrderItem item) {
-    const Order& order = orders_.get(item.getOrderId());
-    if (order.getClientId() != item.getClientId())
+    if (const Order& order = orders_.get(item.getOrderId()); order.getClientId() != item.getClientId())
         throw ConstraintViolationException("позиция и заказ принадлежат разным клиентам");
     services_.get(item.data().serviceId);
     item.setId(orderItems_.nextId());
@@ -403,8 +402,7 @@ bool Studio::roomIsUsable(int roomId) const {
 }
 
 void Studio::discardRequest(int requestId) {
-    const BookingRequest& req = requests_.get(requestId);
-    if (req.getStatus() == RequestStatus::APPROVED) {
+    if (const BookingRequest& req = requests_.get(requestId); req.getStatus() == RequestStatus::APPROVED) {
         const int sessionId = req.getSessionId();
         sessions_.get(sessionId);
         if (invoices_.findIf([sessionId](const Invoice& inv) { return inv.getSessionId() == sessionId; }))
@@ -579,11 +577,11 @@ bool Studio::isSlotBusy(int roomId, int engineerId, int clientId, const DateTime
     const long long eMin = sMin + std::llround(hours * 60.0);
     for (const auto& other : sessions_) {
         if (other->status() != SessionStatus::CONFIRMED) continue;
-        const bool sameResource =
+        if (const bool sameResource =
             other->roomId() == roomId ||
             (engineerId != 0 && other->engineerId() == engineerId) ||
             other->clientId() == clientId;
-        if (!sameResource) continue;
+            !sameResource) continue;
         if (other->start().toMinutes() < eMin && sMin < other->end().toMinutes()) {
             return true;
         }
@@ -639,8 +637,7 @@ EngineerDayLoad Studio::engineerDayLoad(int engineerId, const DateTime& day, int
 EngineerBlock Studio::engineerBlock(int engineerId, std::optional<Skill> skill, const DateTime& start, double hours,
                                     int ignoreSessionId) const {
     if (engineerId == 0) return EngineerBlock::NONE;  // сессия без звукорежиссёра (аренда)
-    const SoundEngineer& eng = engineers_.get(engineerId);
-    if (skill && !eng.hasSkill(*skill)) return EngineerBlock::NO_SKILL;
+    if (const SoundEngineer& eng = engineers_.get(engineerId); skill && !eng.hasSkill(*skill)) return EngineerBlock::NO_SKILL;
     const long long a = start.toMinutes();
     return checkEngineerDay(engineerDaySpans(engineerId, start, ignoreSessionId), a, a + std::llround(hours * 60.0));
 }
@@ -718,8 +715,7 @@ void Studio::cancelSession(int sessionId) {
 }
 
 void Studio::removePlannedSession(int sessionId) {
-    const Session& s = *sessions_.get(sessionId);
-    if (s.status() != SessionStatus::PLANNED) {
+    if (const Session& s = *sessions_.get(sessionId); s.status() != SessionStatus::PLANNED) {
         throw InvalidStatusTransitionException(statusLabel(s.status()), "удаление запланированной сессии");
     }
     if (invoices_.findIf([sessionId](const Invoice& inv) { return inv.getSessionId() == sessionId; })) {
@@ -818,8 +814,7 @@ std::vector<DateTime> Studio::freeSlots(int roomId, int engineerId, const DateTi
     std::vector<DateTime> result;
     for (long long m = kOpenHour * 60; m + dur <= kCloseHour * 60; m += kSlotStepMinutes) {
         const long long s = dayStart + m;
-        const long long e = s + dur;
-        if (isRoomOrClientBusy(roomId, opt.clientId, s, e, opt.ignoreSessionId)) continue;
+        if (const long long e = s + dur; isRoomOrClientBusy(roomId, opt.clientId, s, e, opt.ignoreSessionId)) continue;
         if (!canTakeSession(engineerId, opt.skill, DateTime::fromMinutes(s), hours, opt.ignoreSessionId)) continue;
         result.push_back(DateTime::fromMinutes(s));
     }
@@ -836,8 +831,7 @@ std::vector<DateTime> Studio::freeSlotsAnyEngineer(int roomId, const DateTime& d
     std::vector<DateTime> result;
     for (long long m = kOpenHour * 60; m + dur <= kCloseHour * 60; m += kSlotStepMinutes) {
         const long long s = dayStart + m;
-        const long long e = s + dur;
-        if (isRoomOrClientBusy(roomId, opt.clientId, s, e, opt.ignoreSessionId)) continue;
+        if (const long long e = s + dur; isRoomOrClientBusy(roomId, opt.clientId, s, e, opt.ignoreSessionId)) continue;
         const DateTime start = DateTime::fromMinutes(s);
         const bool anyone = std::any_of(engineers_.begin(), engineers_.end(), [&opt, &start, &hours, this](const SoundEngineer& eng) {
             return canTakeSession(eng.getId(), opt.skill, start, hours, opt.ignoreSessionId);
@@ -1410,8 +1404,9 @@ void Studio::restore(AuditEntry e) {
 
 void Studio::restore(Notification n) {
     const NotificationData& d = n.data();
-    const User* u = users_.findIf([&d](const User& x) { return x.getId() == d.userId; });
-    if (u == nullptr) throw ConstraintViolationException("адресат уведомления #" + std::to_string(d.userId) + " не найден");
+    if (const User* u = users_.findIf([&d](const User& x) { return x.getId() == d.userId; });
+        u == nullptr)
+        throw ConstraintViolationException("адресат уведомления #" + std::to_string(d.userId) + " не найден");
     if (d.sessionId != 0) sessions_.get(d.sessionId);
     notifications_.add(std::move(n));
 }

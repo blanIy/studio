@@ -219,8 +219,10 @@ void testCapacityAndPersistence() {
     assert(loaded.auditLog().begin()->toRecord() == e.st.auditLog().begin()->toRecord());
     const std::string path2 = kTmp + "/audit2.db";
     Storage::save(loaded, path2);
-    std::ifstream a(path), b(path2);
-    std::stringstream sa, sb;
+    std::ifstream a(path);
+    std::ifstream b(path2);
+    std::stringstream sa;
+    std::stringstream sb;
     sa << a.rdbuf();
     sb << b.rdbuf();
     assert(sa.str() == sb.str());

@@ -130,7 +130,7 @@ void RoomsPage::relayoutRoomCards() {
     }
 
     for (std::size_t i = 0; i < roomCards_.size(); ++i) {
-        const int idx = static_cast<int>(i);
+        const auto idx = static_cast<int>(i);
         roomsGrid_->addWidget(roomCards_[i], idx / cols, idx % cols);
     }
 }
@@ -184,8 +184,7 @@ void RoomsPage::refresh() {
         rateLbl->setProperty("role", QStringLiteral("caption"));
         cardLayout->addWidget(rateLbl);
 
-        const auto& eqIds = room.equipmentIds();
-        if (eqIds.empty()) {
+        if (const auto& eqIds = room.equipmentIds(); eqIds.empty()) {
             auto* noneLbl = new QLabel(QString::fromUtf8("• Оборудование не закреплено"), card);
             noneLbl->setProperty("role", QStringLiteral("caption"));
             noneLbl->setWordWrap(true);

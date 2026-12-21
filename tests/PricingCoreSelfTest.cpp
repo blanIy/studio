@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 #include <iostream>
+#include <limits>
 #include <sstream>
 
 #include "DateTime.h"
@@ -113,6 +114,31 @@ void testRoomRates() {
     assert(f.size() == 6);
     const StudioRoom back = StudioRoom::fromFields(std::vector<std::string>(f.begin() + 1, f.end()));
     assert(near(back.getRecordingRatePerHour(), 70.0) && near(back.getRentalRatePerHour(), 60.0));
+}
+
+void testNonFiniteSessionHours() {
+    const DateTime start(2026, 12, 11, 14, 0);
+    for (SessionType type : {SessionType::RECORDING, SessionType::MIXING, SessionType::MASTERING,
+                             SessionType::REHEARSAL, SessionType::RENTAL}) {
+        for (double hours : {std::numeric_limits<double>::quiet_NaN(),
+                             std::numeric_limits<double>::infinity(),
+                             -std::numeric_limits<double>::infinity()}) {
+            const SessionData data = baseData(1, 1, 1, 1, start, hours);
+            expectThrows<ValidationException>([type, &data] { makeSession(type, data, 1); });
+        }
+        for (double hours : {Session::kMinHours, Session::kMaxHours}) {
+            const auto session = makeSession(type, baseData(1, 1, 1, 1, start, hours), 1);
+            assert(session->durationHours() == hours);
+            assert(session->end().toMinutes() - start.toMinutes() == std::llround(hours * 60.0));
+        }
+    }
+    const auto valid = makeSession(SessionType::RENTAL, baseData(1, 0, 1, 0, start, 1.0), 1);
+    auto fields = util::splitRecord(valid->toRecord());
+    fields.erase(fields.begin());
+    for (const char* hours : {"nan", "inf", "-inf"}) {
+        fields[8] = hours;
+        expectThrows<ValidationException>([&fields] { sessionFromFields(fields); });
+    }
 }
 
 void testCostFormulas() {
@@ -253,6 +279,7 @@ int main() {
     testSkillSet();
     testEngineerValidationAndRecord();
     testRoomRates();
+    testNonFiniteSessionHours();
     testCostFormulas();
     testRentalSessionWithoutEngineer();
     testRentalRequestAssignments();

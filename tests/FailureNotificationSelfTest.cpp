@@ -478,8 +478,10 @@ void testFailureLogAndPersistence() {
     assert(loaded.orderItems().get(item).status() == OrderItemStatus::AWAITING_CLIENT);
     const std::string path2 = kTmp + "/failure2.db";
     Storage::save(loaded, path2);
-    std::ifstream a(path), b(path2);
-    std::stringstream sa, sb;
+    std::ifstream a(path);
+    std::ifstream b(path2);
+    std::stringstream sa;
+    std::stringstream sb;
     sa << a.rdbuf();
     sb << b.rdbuf();
     assert(sa.str() == sb.str());

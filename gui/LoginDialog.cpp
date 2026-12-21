@@ -309,9 +309,7 @@ void LoginDialog::onLoginClicked() {
 
         const User* loggedUser = context_.auth().currentUser();
         const Role actualRole = loggedUser ? loggedUser->getRole() : Role::CLIENT;
-        const Role expectedRole = selectedRole();
-
-        if (actualRole != expectedRole) {
+        if (const Role expectedRole = selectedRole(); actualRole != expectedRole) {
             context_.auth().logout();
             const QString actualLabel = QString::fromUtf8(roleLabel(actualRole).c_str());
             showError(QString::fromUtf8("Эта учётная запись относится к роли «%1». Выберите вкладку «%1».")

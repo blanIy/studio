@@ -155,8 +155,7 @@ Role AppContext::currentRole() const {
 void AppContext::onLoggedIn() {
     const DateTime current = now();
     try {
-        const Role role = currentRole();
-        if (role == Role::CLIENT || role == Role::ENGINEER) {
+        if (const Role role = currentRole(); role == Role::CLIENT || role == Role::ENGINEER) {
             notifications_.generateReminders(current);
         }
         failures_.processExpiredOffers(current);

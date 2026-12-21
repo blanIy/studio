@@ -30,7 +30,7 @@ RevenueReport ReportService::revenue(const DateTime& from, const DateTime& to) c
     rep.from = from.dayStart();
     rep.to = to.dayStart();
     std::map<std::string, RevenueLine> byService;
-    const int days = static_cast<int>((r.to - r.from) / (24 * 60));
+    const auto days = static_cast<int>((r.to - r.from) / (24 * 60));
     for (int i = 0; i < days; ++i) {
         DayRevenue d;
         d.day = DateTime::fromMinutes(r.from + static_cast<long long>(i) * 24 * 60);
@@ -88,16 +88,15 @@ PayrollReport ReportService::buildPayroll(const SoundEngineer& eng, const DateTi
     for (const auto& sp : studio_.sessions()) {
         const Session& s = *sp;
         if (s.status() != SessionStatus::CONFIRMED || s.engineerId() != eng.getId()) continue;
-        const long long end = s.end().toMinutes();
-        if (end < r.from || end >= r.to || end > until) continue;  // считаем только проведённые сессии
+        if (const long long end = s.end().toMinutes(); end < r.from || end >= r.to || end > until) continue;  // считаем только проведённые сессии
         PayrollLine line;
         line.sessionId = s.getId();
         line.date = s.end();
         line.title = s.typeName() + " " + s.start().toString();
         const OrderItem* item = studio_.orderItemOfSession(s.getId());
-        const bool perTrack = item != nullptr &&
+        if (const bool perTrack = item != nullptr &&
                               studio_.services().get(item->data().serviceId)->model() == ServiceModel::PER_TRACK;
-        if (perTrack) {
+            perTrack) {
             line.kind = PayrollLine::Kind::PER_TRACK;
             line.itemId = item->getId();
             line.title = "«" + item->data().serviceName + "» (в студии)";
@@ -116,8 +115,7 @@ PayrollReport ReportService::buildPayroll(const SoundEngineer& eng, const DateTi
     for (const auto& item : studio_.orderItems()) {
         const OrderItemData& d = item.data();
         if (d.hasSlot || d.engineerId != eng.getId() || d.status != OrderItemStatus::DONE) continue;
-        const long long done = d.completedAt.toMinutes();
-        if (done < r.from || done >= r.to) continue;
+        if (const long long done = d.completedAt.toMinutes(); done < r.from || done >= r.to) continue;
         PayrollLine line;
         line.kind = PayrollLine::Kind::PER_TRACK;
         line.date = d.completedAt;
@@ -245,7 +243,8 @@ EfficiencyReport ReportService::efficiency(const DateTime& from, const DateTime&
         int assigned = 0;
         int unassigned = 0;
         for (const Session* s : sessions) {
-            const long long a = s->start().toMinutes(), b = s->end().toMinutes();
+            const long long a = s->start().toMinutes();
+            const long long b = s->end().toMinutes();
             const long long day = s->start().dayStart().toMinutes();
             const auto skill = requiredSkill(s->type());
             std::optional<Candidate> best;

@@ -165,7 +165,9 @@ struct Env {
 void testRevenueAndPayroll() {
     Env e;
     e.buildScenario();
-    const DateTime from = at(10, 0), to = at(31, 0), asOf = at(20, 0);
+    const DateTime from = at(10, 0);
+    const DateTime to = at(31, 0);
+    const DateTime asOf = at(20, 0);
     // сессии подобраны по умениям
     assert(e.st.sessions().get(e.st.orderItems().get(e.items[1]).data().sessionId)->engineerId() == 1);
     assert(e.st.sessions().get(e.st.orderItems().get(e.items[2]).data().sessionId)->engineerId() == 2);

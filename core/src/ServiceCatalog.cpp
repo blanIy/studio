@@ -73,8 +73,10 @@ void ServiceCatalog::updateDetails(int serviceId, const ServiceDetails& d) {
     Service& s = mutableService(serviceId);
     if (studio_.serviceNameTaken(d.name, serviceId)) throw ValidationException("услуга с таким названием уже есть");
     // Сначала проверяем всё на копиях значений: частичное применение недопустимо.
-    const std::string oldName = s.getName(), oldShort = s.getShortDescription(), oldFull = s.getFullDescription(),
-                      oldKey = s.getImageKey();
+    const std::string oldName = s.getName();
+    const std::string oldShort = s.getShortDescription();
+    const std::string oldFull = s.getFullDescription();
+    const std::string oldKey = s.getImageKey();
     const int oldOrder = s.getSortOrder();
     const SkillSet oldSkills = s.requiredSkills();
     try {

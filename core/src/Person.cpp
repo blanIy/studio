@@ -32,8 +32,7 @@ void Person::setPhone(std::string phone) {
 
 void Person::setEmail(std::string email) {
     email = util::trim(email);
-    const auto at = email.find('@');
-    if (at == std::string::npos || at == 0 || email.find('.', at) == std::string::npos ||
+    if (const auto at = email.find('@'); at == std::string::npos || at == 0 || email.find('.', at) == std::string::npos ||
         email.find(' ') != std::string::npos)
         throw ValidationException("email имеет неверный формат");
     email_ = std::move(email);

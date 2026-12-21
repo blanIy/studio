@@ -131,7 +131,8 @@ void testServiceFieldsAndModels() {
 void testPricing() {
     Studio st;
     seedDemoData(st);
-    const int roomA = 1, roomB = 2;  // Зал A 70/60, Зал B 50/40
+    const int roomA = 1;
+    const int roomB = 2;  // Зал A 70/60, Зал B 50/40
     const int producer = 1;          // 20 BYN/ч
     const int client10 = 1;          // скидка 10%
     const int client0 = 2;           // без скидки
@@ -171,7 +172,8 @@ void testPricing() {
     expectThrows<ValidationException>([&rent, &rentProducer] { rent.price(rentProducer, PricingContext{}); });
 
     // За трек
-    const int vocal = mix.tariffs()[0].id, multi = mix.tariffs()[1].id;
+    const int vocal = mix.tariffs()[0].id;
+    const int multi = mix.tariffs()[1].id;
     ServiceParams m;
     m.tariffId = vocal;
     m.tracksCount = 3;
@@ -248,8 +250,10 @@ void testDemoCatalogAndStorage() {
     // Повторное сохранение даёт тот же текст (стабильный формат)
     const std::string path2 = "catalog_test2.db";
     Storage::save(loaded, path2);
-    std::ifstream a(path), b(path2);
-    std::stringstream sa, sb;
+    std::ifstream a(path);
+    std::ifstream b(path2);
+    std::stringstream sa;
+    std::stringstream sb;
     sa << a.rdbuf();
     sb << b.rdbuf();
     assert(sa.str() == sb.str());

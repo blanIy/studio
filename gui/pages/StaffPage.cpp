@@ -202,7 +202,10 @@ void StaffPage::removeEngineer() {
 void StaffPage::editProducer(bool createNew) {
     const int id = createNew ? 0 : selectedId(producers_);
     if (!createNew && id == 0) return ui::info(this, Format::ru("Продюсеры"), Format::ru("Выберите продюсера в таблице."));
-    QString n, ph, em, genre;
+    QString n;
+    QString ph;
+    QString em;
+    QString genre;
     double rate = 20.0;
     if (!createNew) {
         const Producer& p = context_.studio().producers().get(id);

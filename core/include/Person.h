@@ -45,7 +45,9 @@ protected:
 
 private:
     int id_ = 0;
-    std::string name_, phone_, email_;
+    std::string name_;
+    std::string phone_;
+    std::string email_;
 };
 
 class Client : public Person {

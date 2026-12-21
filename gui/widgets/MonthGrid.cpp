@@ -115,7 +115,7 @@ void MonthGrid::rebuild() {
         tile->setText(QString::number(d.day()));
         tile->setProperty("date", d);
 
-        QString state = QStringLiteral("free");
+        auto state = QStringLiteral("free");
         bool enabled = true;
         QString tip;
         if (d.month() != month_.month()) {

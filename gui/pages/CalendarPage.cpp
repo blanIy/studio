@@ -128,8 +128,7 @@ void WeekScheduleGrid::recomputeFreeSlots() {
     }
 
     const Studio& st = context_.studio();
-    const int durMins = static_cast<int>(std::llround(freeHours_ * 60.0));
-    if (durMins < 30 || durMins > 12 * 60) {
+    if (const auto durMins = static_cast<int>(std::llround(freeHours_ * 60.0)); durMins < 30 || durMins > 12 * 60) {
         return;
     }
 
@@ -254,9 +253,9 @@ void WeekScheduleGrid::paintEvent(QPaintEvent* event) {
         freeFill.setAlpha(themeManager_.mode() == ThemeMode::Dark ? 55 : 42);
         QPen freePen(successCol, 1.5, Qt::DashLine);
 
-        const int durMins = static_cast<int>(std::llround(freeHours_ * 60.0));
+        const auto durMins = static_cast<int>(std::llround(freeHours_ * 60.0));
         for (auto& fs : freeSlots_) {
-            const int dIdx = static_cast<int>(weekStart_.daysTo(fs.day));
+            const auto dIdx = static_cast<int>(weekStart_.daysTo(fs.day));
             if (dIdx < 0 || dIdx >= 7) continue;
             const qreal x0 = gridLeft + dIdx * colWidth + 3.0;
             const qreal w = std::max(20.0, colWidth - 6.0);
@@ -289,7 +288,7 @@ void WeekScheduleGrid::paintEvent(QPaintEvent* event) {
 
     for (const Session* s : visibleSessions_) {
         const QDate sDate(s->start().year(), s->start().month(), s->start().day());
-        const int dIdx = static_cast<int>(weekStart_.daysTo(sDate));
+        const auto dIdx = static_cast<int>(weekStart_.daysTo(sDate));
         if (dIdx < 0 || dIdx >= 7) continue;
 
         const int startM = s->start().minuteOfDay();
@@ -645,8 +644,10 @@ void CalendarPage::onSessionClicked(const Session* session) {
     box.setText(info + (session->adminNote().empty() ? QString() : QString::fromUtf8("\nПримечание: %1").arg(Format::qs(session->adminNote()))));
     box.setIconPixmap(Icons::get(QStringLiteral("calendar"), themeManager_.color(QStringLiteral("accent")), 32).pixmap(32, 32));
     QPushButton* editBtn = nullptr;
-    const bool canEdit = context_.currentRole() == Role::ADMIN && session->status() != SessionStatus::CANCELLED && session->start() > context_.now();
-    if (canEdit) editBtn = box.addButton(QString::fromUtf8("Изменить сеанс…"), QMessageBox::ActionRole);
+    if (const bool canEdit =
+            context_.currentRole() == Role::ADMIN && session->status() != SessionStatus::CANCELLED && session->start() > context_.now();
+        canEdit)
+        editBtn = box.addButton(QString::fromUtf8("Изменить сеанс…"), QMessageBox::ActionRole);
     box.addButton(QString::fromUtf8("Закрыть"), QMessageBox::RejectRole);
     box.exec();
     if (editBtn != nullptr && box.clickedButton() == editBtn) editSession(session);

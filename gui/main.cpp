@@ -95,7 +95,7 @@ namespace {
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
-    app.setApplicationName(QString::fromUtf8(branding::kStudioName.data(),
+    QApplication::setApplicationName(QString::fromUtf8(branding::kStudioName.data(),
         static_cast<int>(branding::kStudioName.size())));
 
     ComboPopupFix comboPopupFix(&app);
@@ -103,7 +103,7 @@ int main(int argc, char* argv[]) {
 
     ThemeManager themeManager(app);
 
-    const std::filesystem::path exeDir = std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString());
+    const auto exeDir = std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString());
     AppContext context(exeDir);
 
     if (!loadInitialDatabase(context)) {
@@ -160,5 +160,5 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    return app.exec();
+    return QApplication::exec();
 }

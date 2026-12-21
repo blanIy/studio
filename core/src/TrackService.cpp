@@ -55,8 +55,8 @@ namespace {
             ext.erase(ext.begin());
         }
         ext = toLowerAscii(ext);
-        static constexpr std::array<std::string_view, 4> kAllowed = { "wav", "mp3", "flac", "ogg" };
-        if (std::find(kAllowed.begin(), kAllowed.end(), ext) == kAllowed.end()) {
+        if (static constexpr std::array<std::string_view, 4> kAllowed = { "wav", "mp3", "flac", "ogg" };
+            std::find(kAllowed.begin(), kAllowed.end(), ext) == kAllowed.end()) {
             throw ValidationException("неподдерживаемое расширение аудиофайла (разрешены wav, mp3, flac, ogg)");
         }
         return ext;
@@ -194,10 +194,9 @@ void TrackService::deleteTrack(int trackId) {
     const Track& tr = studio_.tracks().get(trackId);
 
     const bool allowedByPerm = can(user.getRole(), Permission::DeleteTracks);
-    const bool allowedAsUploaderEngineer =
+    if (const bool allowedAsUploaderEngineer =
         (user.getRole() == Role::ENGINEER && tr.getUploadedByUserId() == user.getId());
-
-    if (!allowedByPerm && !allowedAsUploaderEngineer) {
+        !allowedByPerm && !allowedAsUploaderEngineer) {
         throw PermissionDeniedException("удаление трека #" + std::to_string(trackId));
     }
 
@@ -252,8 +251,7 @@ std::filesystem::path TrackService::audioFilePath(int trackId) const {
     }
 
     const std::filesystem::path fullPath = resolveSafePath(tr.getRelativePath());
-    std::error_code ec;
-    if (!std::filesystem::exists(fullPath, ec) || !std::filesystem::is_regular_file(fullPath, ec) || ec) {
+    if (std::error_code ec; !std::filesystem::exists(fullPath, ec) || !std::filesystem::is_regular_file(fullPath, ec) || ec) {
         throw FileException("аудиофайл трека #" + std::to_string(trackId) + " отсутствует на диске");
     }
     return fullPath;

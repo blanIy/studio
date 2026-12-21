@@ -24,8 +24,7 @@ namespace {
 
     bool hasAllowedAudioExtension(const std::string& path) {
         const auto dot = path.find_last_of('.');
-        const auto slash = path.find_last_of('/');
-        if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) {
+        if (const auto slash = path.find_last_of('/'); dot == std::string::npos || (slash != std::string::npos && dot < slash)) {
             return false;
         }
         const std::string ext = toLowerAscii(std::string_view(path).substr(dot + 1));
@@ -37,10 +36,11 @@ namespace {
         std::size_t start = 0;
         while (start <= path.size()) {
             const auto pos = path.find('/', start);
-            const std::string_view seg = (pos == std::string::npos)
+            if (const std::string_view seg = (pos == std::string::npos)
                 ? std::string_view(path).substr(start)
                 : std::string_view(path).substr(start, pos - start);
-            if (seg == "..") return true;
+                seg == "..")
+                return true;
             if (pos == std::string::npos) break;
             start = pos + 1;
         }

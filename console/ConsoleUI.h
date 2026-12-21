@@ -37,5 +37,7 @@ private:
 
     Studio& studio_;
     AuthService auth_;
-    std::string dataFile_, logFile_, reportFile_;
+    std::string dataFile_;
+    std::string logFile_;
+    std::string reportFile_;
 };

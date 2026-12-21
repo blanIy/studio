@@ -266,7 +266,7 @@ void BookingFormDialog::onClientChanged(int) {
 }
 
 void BookingFormDialog::onTypeChanged(int) {
-    const SessionType t = static_cast<SessionType>(typeCombo_->currentData().toInt());
+    const auto t = static_cast<SessionType>(typeCombo_->currentData().toInt());
     paramLabel_->setText(paramCaptionForType(t));
     recalculateEstimate();
 }
@@ -300,7 +300,7 @@ void BookingFormDialog::clearFieldError() {
 
 void BookingFormDialog::recalculateEstimate() {
     const Studio& st = context_.studio();
-    const SessionType t = static_cast<SessionType>(typeCombo_->currentData().toInt());
+    const auto t = static_cast<SessionType>(typeCombo_->currentData().toInt());
     const int typeParam = paramSpin_->value();
     const double hours = hoursSpin_->value();
     const int clientId = clientCombo_->currentData().isValid() ? clientCombo_->currentData().toInt() : 0;

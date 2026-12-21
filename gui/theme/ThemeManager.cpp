@@ -86,12 +86,12 @@ void ThemeManager::applyCurrent() {
         hints->setColorScheme(mode_ == ThemeMode::Dark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
     }
 #endif
-    app_.setStyle(QStringLiteral("Fusion"));
+    QApplication::setStyle(QStringLiteral("Fusion"));
 
     QFont baseFont(QStringLiteral("Segoe UI"));
     baseFont.setFamilies({ QStringLiteral("Segoe UI"), QStringLiteral("Inter"), QStringLiteral("Noto Sans") });
     baseFont.setPointSize(10);
-    app_.setFont(baseFont);
+    QApplication::setFont(baseFont);
 
     QPalette pal;
     pal.setColor(QPalette::Window, color(QStringLiteral("bg")));
@@ -113,7 +113,7 @@ void ThemeManager::applyCurrent() {
     pal.setColor(QPalette::Disabled, QPalette::Text, color(QStringLiteral("muted")));
     pal.setColor(QPalette::Disabled, QPalette::WindowText, color(QStringLiteral("muted")));
     pal.setColor(QPalette::Disabled, QPalette::ButtonText, color(QStringLiteral("muted")));
-    app_.setPalette(pal);
+    QApplication::setPalette(pal);
 
     QFile qssFile(QStringLiteral(":/theme.qss.in"));
     if (qssFile.open(QIODevice::ReadOnly | QIODevice::Text)) {

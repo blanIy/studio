@@ -50,15 +50,16 @@ int NotificationService::generateReminders(const DateTime& now) {
     studio_.noteTime(now);
     const User& user = *auth_.currentUser();
     if (user.getRole() == Role::ADMIN) return 0;
-    const long long from = now.toMinutes(), to = from + static_cast<long long>(kReminderHours) * 60;
+    const long long from = now.toMinutes();
+    const long long to = from + static_cast<long long>(kReminderHours) * 60;
     int created = 0;
     for (const auto& s : studio_.sessions()) {
         if (s->status() != SessionStatus::CONFIRMED) continue;
         const long long start = s->start().toMinutes();
         if (start <= from || start > to) continue;
-        const bool mine = user.getRole() == Role::CLIENT ? s->clientId() == user.getLinkedPersonId()
+        if (const bool mine = user.getRole() == Role::CLIENT ? s->clientId() == user.getLinkedPersonId()
                                                          : s->engineerId() == user.getLinkedPersonId();
-        if (!mine) continue;
+            !mine) continue;
         NotificationData d;
         d.createdAt = now;
         d.type = NotificationType::SESSION_REMINDER;

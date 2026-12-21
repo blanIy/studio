@@ -1,7 +1,9 @@
 ﻿#include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <exception>
 #include <filesystem>
+#include <stdexcept>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -435,6 +437,30 @@ void testCheckoutSuccess() {
     assert(ss.str().find("4929 3141 5926 5358") == std::string::npos && ss.str().find("IVAN PETROV") == std::string::npos);
 }
 
+void testCheckoutUtf8SourceDirectory() {
+    Env e;
+    e.asClient();
+    const fs::path source = fs::path(kTmp) / fs::path(u8"исходники_🎙") / "track.wav";
+    fs::create_directories(source.parent_path());
+    {
+        std::ofstream out(source, std::ios::binary);
+        out << "utf8 source payload";
+    }
+    NewOrderItem item = e.mixingOnline(1);
+    const auto utf8 = source.u8string();
+    item.files.front().path.assign(utf8.begin(), utf8.end());
+    const int itemId = e.checkout.addItem(item, kNow);
+    MockPaymentGateway gateway;
+    PaymentDetails card{"1", "H", "01/30", "1"};
+    e.checkout.checkout({itemId}, gateway, card, kNow);
+    const auto& files = e.st.orderItems().get(itemId).data().files;
+    assert(files.size() == 1 && gateway.chargeCount() == 1);
+    std::ifstream copied(fs::path(kMedia) / files.front().path, std::ios::binary);
+    std::stringstream content;
+    content << copied.rdbuf();
+    assert(content.str() == "utf8 source payload" && card.cvv.empty());
+}
+
 void testPartialCheckoutAndDiscount() {
     Env e;
     e.asDiscount();
@@ -468,7 +494,9 @@ void testCheckoutFailuresChangeNothing() {
     e.asClient();
     const int rec = e.checkout.addItem(e.recording(21, 12), kNow);
     const int mix = e.checkout.addItem(e.mixingOnline(1), kNow);
-    const size_t sessions = e.st.sessions().size(), requests = e.st.requests().size(), projects = e.st.projects().size();
+    const size_t sessions = e.st.sessions().size();
+    const size_t requests = e.st.requests().size();
+    const size_t projects = e.st.projects().size();
     const auto unchanged = [&e, &sessions, &requests, &projects, &rec, &mix]() {
         assert(e.st.sessions().size() == sessions && e.st.requests().size() == requests && e.st.projects().size() == projects);
         assert(e.st.orderItems().get(rec).status() == OrderItemStatus::UNPAID && e.st.orderItems().get(mix).isUnpaid());
@@ -496,7 +524,8 @@ void testCheckoutFailuresChangeNothing() {
         e.st.confirmSession(e.st.planSession(SessionType::RENTAL, sd, 1));
     }
     e.asClient();
-    const size_t sessionsAfterForeign = e.st.sessions().size(), projectsAfterForeign = e.st.projects().size();
+    const size_t sessionsAfterForeign = e.st.sessions().size();
+    const size_t projectsAfterForeign = e.st.projects().size();
     MockPaymentGateway gateway;
     PaymentDetails card2{"4111111111111111", "IVAN", "12/30", "123"};
     expectThrows<ScheduleConflictException>([&e, &gateway, &card2] { e.checkout.checkout({}, gateway, card2, kNow); });
@@ -526,7 +555,9 @@ void testCheckoutRollbackOnFailureInPhaseTwo() {
     e.asClient();
     const int rec = e.checkout.addItem(e.recording(21, 12, 2.0, "Откат"), kNow);
     const int mix = e.checkout.addItem(e.mixingOnline(1, "Откат"), kNow);
-    const size_t sessions = e.st.sessions().size(), requests = e.st.requests().size(), projects = e.st.projects().size();
+    const size_t sessions = e.st.sessions().size();
+    const size_t requests = e.st.requests().size();
+    const size_t projects = e.st.projects().size();
     MockPaymentGateway gateway;
     PaymentDetails card{"4111111111111111", "IVAN", "12/30", "123"};
     expectThrows<FileException>([&e, &gateway, &card] { e.checkout.checkout({}, gateway, card, kNow); });
@@ -541,6 +572,83 @@ void testCheckoutRollbackOnFailureInPhaseTwo() {
     }
     assert(e.st.slotIsFree(1, e.clientId, at(21, 12), 2.0));
     assert(e.checkout.unpaidItems().size() == 2);
+}
+
+// Проверяем и сам возврат, и отсутствие преждевременной записи об успехе.
+class RefundProbeGateway : public MockPaymentGateway {
+public:
+    RefundProbeGateway(const Studio& studio, bool failRefund) : studio_(studio), failRefund_(failRefund) {}
+
+    void refund(const std::string& transactionId, double amount) override {
+        ++refundCalls;
+        refundedAmount = amount;
+        for (const AuditEntry& entry : studio_.auditLog()) {
+            if (entry.getText().find("платёж возвращён") != std::string::npos) prematureSuccess = true;
+        }
+        if (failRefund_) throw std::runtime_error("refund unavailable");
+        MockPaymentGateway::refund(transactionId, amount);
+    }
+
+    int refundCalls = 0;
+    double refundedAmount = 0.0;
+    bool prematureSuccess = false;
+
+private:
+    const Studio& studio_;
+    bool failRefund_;
+};
+
+void testCheckoutRefundOutcomeAndAuditFailure() {
+    for (bool failRefund : {false, true}) {
+        for (bool failAudit : {false, true}) {
+            Env e(kTmp + "/blocker");
+            writeFile("blocker");
+            e.asClient();
+            const int itemId = e.checkout.addItem(e.distribution(), kNow);
+            const double total = e.checkout.unpaidTotal();
+            RefundProbeGateway gateway(e.st, failRefund);
+            if (failAudit) {
+                e.st.setClock([]() -> DateTime { throw std::runtime_error("audit unavailable"); });
+            }
+            PaymentDetails card{"4111111111111111", "IVAN", "12/30", "123"};
+            bool originalFailure = false;
+            bool refundFailure = false;
+            bool nestedFailure = false;
+            try {
+                e.checkout.checkout({itemId}, gateway, card, kNow);
+            }
+            catch (const PaymentException& ex) {
+                refundFailure = true;
+                const std::string message = ex.what();
+                assert(message.find("возврат платежа не подтверждён") != std::string::npos);
+                assert(message.find("MOCK-1") != std::string::npos);
+                try {
+                    std::rethrow_if_nested(ex);
+                }
+                catch (const std::runtime_error& nested) {
+                    nestedFailure = std::string(nested.what()) == "refund unavailable";
+                }
+            }
+            catch (const FileException&) {
+                originalFailure = true;
+            }
+            assert(gateway.chargeCount() == 1 && gateway.refundCalls == 1);
+            assert(near(gateway.refundedAmount, total) && !gateway.prematureSuccess);
+            assert(refundFailure == failRefund && nestedFailure == failRefund);
+            assert(originalFailure == !failRefund);
+            assert(gateway.refundedTransactions().size() == (failRefund ? 0U : 1U));
+            assert(card.cardNumber.empty() && card.holder.empty() && card.expiry.empty() && card.cvv.empty());
+            assert(e.st.orderItems().get(itemId).isUnpaid() && e.st.orders().size() == 1);
+            bool successLogged = false;
+            bool failureLogged = false;
+            for (const AuditEntry& entry : e.st.auditLog()) {
+                successLogged = successLogged || entry.getText().find("платёж возвращён") != std::string::npos;
+                failureLogged = failureLogged || entry.getText().find("возврат платежа не подтверждён") != std::string::npos;
+            }
+            assert(successLogged == (!failRefund && !failAudit));
+            assert(failureLogged == (failRefund && !failAudit));
+        }
+    }
 }
 
 void testOrderServiceQueueAndTasks() {
@@ -672,8 +780,10 @@ void testPersistence() {
     assert(loaded.openOrderIdOf(e.clientId) == e.st.openOrderIdOf(e.clientId));
     const std::string path2 = kTmp + "/orders2.db";
     Storage::save(loaded, path2);
-    std::ifstream a(path), b(path2);
-    std::stringstream sa, sb;
+    std::ifstream a(path);
+    std::ifstream b(path2);
+    std::stringstream sa;
+    std::stringstream sb;
     sa << a.rdbuf();
     sb << b.rdbuf();
     assert(sa.str() == sb.str());
@@ -721,9 +831,11 @@ int main() {
     testItemLimitAndRemoval();
     testFilesAndTemplates();
     testCheckoutSuccess();
+    testCheckoutUtf8SourceDirectory();
     testPartialCheckoutAndDiscount();
     testCheckoutFailuresChangeNothing();
     testCheckoutRollbackOnFailureInPhaseTwo();
+    testCheckoutRefundOutcomeAndAuditFailure();
     testOrderServiceQueueAndTasks();
     testOrderStatusFlow();
     testReferentialGuards();

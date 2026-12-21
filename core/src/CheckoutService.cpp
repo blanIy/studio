@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <exception>
 #include <functional>
 
 #include "Exceptions.h"
@@ -16,7 +17,7 @@ namespace {
 constexpr const char* kDefaultGenre = "не указан";
 
 fs::path pathFromUtf8(const std::string& s) {
-    return fs::path(std::u8string(reinterpret_cast<const char8_t*>(s.data()), s.size()));
+    return fs::path(std::u8string(s.begin(), s.end()));
 }
 
 bool hasRole(const std::vector<OrderFile>& files, const char* role) {
@@ -33,6 +34,17 @@ std::string safeStem(const std::string& fileName) {
         if (!out.empty() && static_cast<unsigned char>(out.back()) >= 0xC0) out.pop_back();
     }
     return out.empty() ? "file" : out;
+}
+
+// Диагностика не должна препятствовать возврату или подменять исходную ошибку.
+void auditFailedCheckout(Studio& studio, int clientId, const char* outcome) noexcept {
+    try {
+        studio.audit(AuditCategory::PAYMENT, "Оформление заказа клиента #" + std::to_string(clientId) +
+                                               " отменено из-за ошибки, " + outcome);
+    }
+    catch (...) {
+        // Аудит может отказать (например, при нехватке памяти); ошибка операции сохраняется.
+    }
 }
 
 // Очистка реквизитов карты в любом исходе оплаты
@@ -94,9 +106,8 @@ CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clie
     plan.price = svc.price(d.params, studio_.pricingContext(clientId, d.params));
 
     // Описание и файлы по шаблону мастера
-    const auto text = [&d](const char* key) { return util::trim(d.details.count(key) ? d.details.at(key) : std::string()); };
-    const bool needsProject = svc.model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING;
-    if (needsProject) {
+    const auto text = [&d](const char* key) { return util::trim(d.details.contains(key) ? d.details.at(key) : std::string()); };
+    if (const bool needsProject = svc.model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING; needsProject) {
         if (text(DetailKey::kTrackTitle).empty()) throw ValidationException("укажите название трека");
         const std::string genre = text(DetailKey::kGenre);
         Project probe(1, clientId, text(DetailKey::kTrackTitle), genre.empty() ? kDefaultGenre : genre);  // проверка названия
@@ -111,9 +122,10 @@ CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clie
     for (const OrderFile& f : d.files) files.push_back(checkFile(f));
     OrderItem::validateFiles(files);
     const bool tariffSlot = svc.model() == ServiceModel::FIXED && expectSlot;
-    const bool needsAudio = svc.wizardTemplate() == WizardTemplate::RELEASE || tariffSlot ||
+    if (const bool needsAudio = svc.wizardTemplate() == WizardTemplate::RELEASE || tariffSlot ||
                             (svc.model() == ServiceModel::PER_TRACK && d.params.online);
-    if (needsAudio && !hasRole(files, FileRole::kAudio)) throw ValidationException("приложите хотя бы один аудиофайл");
+        needsAudio && !hasRole(files, FileRole::kAudio))
+        throw ValidationException("приложите хотя бы один аудиофайл");
     if (hasRole(files, FileRole::kCover) && svc.wizardTemplate() != WizardTemplate::RELEASE)
         throw ValidationException("обложка нужна только для дистрибуции");
     if (checkedFiles != nullptr) *checkedFiles = std::move(files);
@@ -153,9 +165,11 @@ CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clie
 
 void CheckoutService::checkNoOverlap(const OrderItemData& d, double hours, int clientId, const Plan* other,
                                      int exceptItemId) const {
-    const long long a = d.slotStart.toMinutes(), b = a + std::llround(hours * 60.0);
+    const long long a = d.slotStart.toMinutes();
+    const long long b = a + std::llround(hours * 60.0);
     const auto clash = [&b, &a, &d](const OrderItemData& o, double oHours) {
-        const long long oa = o.slotStart.toMinutes(), ob = oa + std::llround(oHours * 60.0);
+        const long long oa = o.slotStart.toMinutes();
+        const long long ob = oa + std::llround(oHours * 60.0);
         if (oa < b && a < ob)
             throw ConstraintViolationException("позиции «" + d.serviceName + "» и «" + o.serviceName +
                                                "» пересекаются по времени: " + d.slotStart.toString());
@@ -350,12 +364,11 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
             const OrderItem backup = item;
             const int itemId = item.getId();
 
-            const auto text = [&d](const char* key) { return util::trim(d.details.count(key) ? d.details.at(key) : std::string()); };
+            const auto text = [&d](const char* key) { return util::trim(d.details.contains(key) ? d.details.at(key) : std::string()); };
 
             // Проект по названию трека (повторное название использует тот же проект)
             int projectId = 0;
-            const bool needsProject = plan.service->model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING;
-            if (needsProject) {
+            if (const bool needsProject = plan.service->model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING; needsProject) {
                 const std::string title = text(DetailKey::kTrackTitle);
                 const std::string lower = util::toLowerUtf8(title);
                 const bool needsRecordingStage =
@@ -472,19 +485,21 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
     }
     catch (...) {
         rollback();
-        studio_.audit(AuditCategory::PAYMENT, "Оформление заказа клиента #" + std::to_string(clientId) +
-                                                  " отменено из-за ошибки, платёж возвращён");
         try {
             gateway.refund(paid.transactionId, total);
         }
         catch (...) {
+            auditFailedCheckout(studio_, clientId, "возврат платежа не подтверждён; требуется проверка");
+            std::throw_with_nested(PaymentException(
+                "заказ не оформлен; возврат платежа не подтверждён (транзакция " + paid.transactionId +
+                "). Не повторяйте оплату до проверки возврата администратором."));
         }
+        auditFailedCheckout(studio_, clientId, "платёж возвращён");
         throw;
     }
 
     // Успех: пустой открытый заказ больше не нужен
-    const int openId = studio_.openOrderIdOf(clientId);
-    if (openId != 0 && studio_.itemsOfOrder(openId).empty()) studio_.removeOrder(openId);
+    if (const int openId = studio_.openOrderIdOf(clientId); openId != 0 && studio_.itemsOfOrder(openId).empty()) studio_.removeOrder(openId);
 
     CheckoutResult result;
     result.transactionId = paid.transactionId;

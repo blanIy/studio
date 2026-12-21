@@ -239,7 +239,7 @@ void ServicesPage::populateCalculatorSelectors() {
 }
 
 void ServicesPage::recalculateCalculator() {
-    const SessionType t = static_cast<SessionType>(calcTypeCombo_->currentData().toInt());
+    const auto t = static_cast<SessionType>(calcTypeCombo_->currentData().toInt());
     calcParamLabel_->setText(calcParamLabelForType(t));
 
     const int roomId = calcRoomCombo_->currentData().isValid() ? calcRoomCombo_->currentData().toInt() : 0;

@@ -223,7 +223,7 @@ void PublicHomePage::relayoutCards(QGridLayout* grid, const std::vector<QWidget*
     }
 
     for (std::size_t i = 0; i < items.size(); ++i) {
-        const int idx = static_cast<int>(i);
+        const auto idx = static_cast<int>(i);
         grid->addWidget(items[i], idx / cols, idx % cols);
     }
 }

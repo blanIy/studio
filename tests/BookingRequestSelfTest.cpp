@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,28 @@ namespace {
         rd.desiredStart = desiredStart;
         rd.hours = hours;
         return rd;
+    }
+
+    void testNonFiniteRequestHours() {
+        const DateTime desired(2026, 12, 11, 14, 0);
+        for (double hours : {std::numeric_limits<double>::quiet_NaN(),
+                             std::numeric_limits<double>::infinity(),
+                             -std::numeric_limits<double>::infinity()}) {
+            RequestData data = makeRequestBase(1, 1, SessionType::RECORDING, 1, desired, hours);
+            expectThrows<ValidationException>([&data] { BookingRequest request(data); });
+        }
+        for (double hours : {Session::kMinHours, Session::kMaxHours}) {
+            const RequestData data = makeRequestBase(1, 1, SessionType::RECORDING, 1, desired, hours);
+            const BookingRequest request(data);
+            assert(request.getHours() == hours);
+        }
+        const BookingRequest valid(makeRequestBase(1, 1, SessionType::RECORDING, 1, desired, 1.0));
+        auto fields = util::splitRecord(valid.toRecord());
+        fields.erase(fields.begin());
+        for (const char* hours : {"nan", "inf", "-inf"}) {
+            fields[6] = hours;
+            expectThrows<ValidationException>([&fields] { BookingRequest::fromFields(fields); });
+        }
     }
 
     void testEntityValidationAndSerialization() {
@@ -668,6 +691,7 @@ namespace {
 }  // namespace
 
 int main() {
+    testNonFiniteRequestHours();
     testEntityValidationAndSerialization();
     testSubmitTransitionsAndApproval();
     testAssignmentsCostIntegrityAndStorage();

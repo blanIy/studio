@@ -112,7 +112,7 @@ Session::Session(SessionData data, bool engineerRequired) : d_(std::move(data)) 
     if (d_.engineerId < 0 || (engineerRequired && d_.engineerId == 0))
         throw ValidationException("в сессии должен быть указан звукорежиссёр");
     if (d_.projectId < 0 || d_.producerId < 0) throw ValidationException("неверный идентификатор проекта/продюсера");
-    if (d_.durationHours < kMinHours || d_.durationHours > kMaxHours)
+    if (!(d_.durationHours >= kMinHours && d_.durationHours <= kMaxHours))
         throw ValidationException("длительность сессии должна быть от 0.5 до 12 часов");
     d_.adminNote = util::trim(d_.adminNote);
     if (util::utf8Length(d_.adminNote) > kMaxAdminNoteLength)

@@ -30,7 +30,7 @@ bool PasswordHasher::verify(const std::string& password,
     const std::string& salt,
     const std::string& expectedHash) {
     const std::string actual = hash(password, salt);
-    unsigned char diff = static_cast<unsigned char>(actual.size() ^ expectedHash.size());
+    auto diff = static_cast<unsigned char>(actual.size() ^ expectedHash.size());
     const std::size_t len = actual.size() < expectedHash.size() ? actual.size() : expectedHash.size();
     for (std::size_t i = 0; i < len; ++i) {
         diff |= static_cast<unsigned char>(actual[i]) ^ static_cast<unsigned char>(expectedHash[i]);

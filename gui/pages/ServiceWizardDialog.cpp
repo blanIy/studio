@@ -172,8 +172,7 @@ void ServiceWizardDialog::addSlotRows(QFormLayout* form) {
     form->addRow(Format::ru("Звукорежиссёр"), engineerCombo_);
     engineerRows_.push_back(engineerCombo_);
 
-    const bool recording = hourly != nullptr && hourly->mode() == HourlyMode::RECORDING;
-    if (recording) {
+    if (const bool recording = hourly != nullptr && hourly->mode() == HourlyMode::RECORDING; recording) {
         producerCombo_ = new QComboBox(this);
         producerCombo_->addItem(Format::ru("Без продюсера"), 0);
         for (const Producer& p : context_.studio().producers())
@@ -278,8 +277,8 @@ void ServiceWizardDialog::addReleaseRows(QFormLayout* form) {
 
 void ServiceWizardDialog::addFileRows(QFormLayout* form) {
     const WizardTemplate tpl = service_.wizardTemplate();
-    const bool wantsAudio = tpl == WizardTemplate::PER_TRACK_ORDER || tpl == WizardTemplate::RELEASE || tpl == WizardTemplate::BRIEF;
-    if (wantsAudio) {
+    if (const bool wantsAudio = tpl == WizardTemplate::PER_TRACK_ORDER || tpl == WizardTemplate::RELEASE || tpl == WizardTemplate::BRIEF;
+        wantsAudio) {
         auto* box = new QWidget(this);
         auto* layout = new QVBoxLayout(box);
         layout->setContentsMargins(0, 0, 0, 0);
@@ -589,8 +588,8 @@ std::vector<OrderFile> ServiceWizardDialog::buildFiles() const {
     };
     const bool online = formatCombo_ != nullptr && formatCombo_->currentData().toBool();
     const WizardTemplate tpl = service_.wizardTemplate();
-    const bool audioShown = tpl == WizardTemplate::RELEASE || online || (tpl == WizardTemplate::BRIEF && needsSlot());
-    if (audioList_ != nullptr && audioShown) {
+    if (const bool audioShown = tpl == WizardTemplate::RELEASE || online || (tpl == WizardTemplate::BRIEF && needsSlot());
+        audioList_ != nullptr && audioShown) {
         for (int i = 0; i < audioList_->count(); ++i) add(FileRole::kAudio, audioList_->item(i)->data(Qt::UserRole).toString());
     }
     if (!referencePath_.isEmpty() && !needsSlot()) add(FileRole::kReference, referencePath_);

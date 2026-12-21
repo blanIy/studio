@@ -18,8 +18,7 @@ namespace {
 }
 
 std::optional<int> wavDurationSeconds(const std::filesystem::path& file) {
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(file, ec) || ec) {
+    if (std::error_code ec; !std::filesystem::is_regular_file(file, ec) || ec) {
         return std::nullopt;
     }
 
@@ -81,8 +80,7 @@ std::optional<int> wavDurationSeconds(const std::filesystem::path& file) {
             if (posBefore == std::streampos(-1) || posEnd == std::streampos(-1) || posEnd < posBefore) {
                 return std::nullopt;
             }
-            const auto available = static_cast<std::uint64_t>(posEnd - posBefore);
-            if (available < chunkSize) {
+            if (const auto available = static_cast<std::uint64_t>(posEnd - posBefore); available < chunkSize) {
                 return std::nullopt;
             }
             dataSize = chunkSize;
@@ -101,8 +99,8 @@ std::optional<int> wavDurationSeconds(const std::filesystem::path& file) {
         return std::nullopt;
     }
 
-    const std::uint64_t num = static_cast<std::uint64_t>(*dataSize);
-    const std::uint64_t den = static_cast<std::uint64_t>(*byteRate);
+    const auto num = static_cast<std::uint64_t>(*dataSize);
+    const auto den = static_cast<std::uint64_t>(*byteRate);
     const std::uint64_t seconds = (num + den - 1ULL) / den;
     return static_cast<int>(seconds);
 }

@@ -47,7 +47,7 @@ void UsersPage::refresh() {
         table_->insertRow(row);
         ui::setCell(table_, row, 0, Format::qs(u.getLogin()), u.getId());
         ui::setCell(table_, row, 1, Format::roleName(u.getRole()));
-        QString who = QStringLiteral("—");
+        auto who = QStringLiteral("—");
         if (u.getRole() == Role::CLIENT) who = Format::clientName(context_.studio(), u.getLinkedPersonId());
         else if (u.getRole() == Role::ENGINEER) who = Format::engineerName(context_.studio(), u.getLinkedPersonId());
         ui::setCell(table_, row, 2, who);
@@ -73,7 +73,7 @@ void UsersPage::createAccount() {
     auto* person = dlg.addCombo(Format::ru("Звукорежиссёр"), engineers);
     dlg.addNote(Format::ru("Для администратора звукорежиссёр не выбирается. Учётные записи клиентов создаются при их регистрации."));
     dlg.setApplier([&]() {
-        const Role r = static_cast<Role>(role->currentData().toInt());
+        const auto r = static_cast<Role>(role->currentData().toInt());
         const int personId = r == Role::ENGINEER ? person->currentData().toInt() : 0;
         context_.auth().createStaffAccount(Format::std8(login->text()), Format::std8(password->text()), r, personId);
     });

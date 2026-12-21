@@ -177,8 +177,7 @@ void AdminService::resetPassword(int userId, const std::string& newPassword) {
 void AdminService::removeUser(int userId) {
     auth_.require(Permission::ManageUsers);
     const User& user = studio_.users().get(userId);
-    const User* current = auth_.currentUser();
-    if (current != nullptr && current->getId() == userId)
+    if (const User* current = auth_.currentUser(); current != nullptr && current->getId() == userId)
         throw ConstraintViolationException("нельзя удалить учётную запись, под которой вы вошли");
     if (user.getRole() == Role::ADMIN) {
         std::size_t admins = 0;

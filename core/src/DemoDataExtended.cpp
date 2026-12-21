@@ -333,8 +333,7 @@ void advanceDemoProjects(Studio& st) {
 
 ExtendedSeedResult seedExtendedDemo(Studio& st, const std::filesystem::path& mediaDir) {
     ExtendedSeedResult res;
-    const auto already = st.clients().findIf([](const Client& c) { return c.getEmail() == kClients[0].email; });
-    if (already != nullptr) return res;
+    if (const auto already = st.clients().findIf([](const Client& c) { return c.getEmail() == kClients[0].email; }); already != nullptr) return res;
 
     const std::string previousActor = st.actor();
     st.setActor("демо-данные");

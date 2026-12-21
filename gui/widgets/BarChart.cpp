@@ -53,7 +53,7 @@ void BarChart::paintEvent(QPaintEvent*) {
                Format::ru("Максимум: %1").arg(Format::money(maxValue)));
     if (maxValue <= 0.0) maxValue = 1.0;
 
-    const int n = static_cast<int>(data_.size());
+    const auto n = static_cast<int>(data_.size());
     const double slot = static_cast<double>(area.width()) / n;
     const double barWidth = std::max(2.0, slot * 0.7);
     const int labelEvery = std::max(1, static_cast<int>(std::ceil(QFontMetrics(font()).horizontalAdvance(QStringLiteral("00.00 ")) / slot)));

@@ -181,7 +181,9 @@ void ReportsPage::fillEfficiency(const DateTime& from, const DateTime& to) {
                                     .arg(e.sessionsConsidered).arg(e.engineerDaysSaved));
     struct Row {
         QString name;
-        long long a, s, n;
+        long long a;
+        long long s;
+        long long n;
         bool minutes;
     };
     const std::vector<Row> rows = {

@@ -5,6 +5,41 @@
 #include "Exceptions.h"
 #include "Utils.h"
 
+namespace {
+
+void validateRequestStatus(const RequestData& data) {
+    switch (data.status) {
+    case RequestStatus::PENDING:
+        if (data.sessionId != 0) {
+            throw ValidationException("ожидающая заявка не может быть привязана к сессии");
+        }
+        if (!data.decisionNote.empty()) {
+            throw ValidationException("ожидающая заявка не должна содержать причину решения");
+        }
+        break;
+    case RequestStatus::APPROVED:
+        if (data.sessionId <= 0) {
+            throw ValidationException("одобренная заявка должна указывать созданную сессию");
+        }
+        break;
+    case RequestStatus::REJECTED:
+        if (data.decisionNote.empty()) {
+            throw ValidationException("при отклонении заявки необходимо указать причину");
+        }
+        if (data.sessionId != 0) {
+            throw ValidationException("отклонённая заявка не может быть привязана к сессии");
+        }
+        break;
+    case RequestStatus::CANCELLED:
+        if (data.sessionId != 0) {
+            throw ValidationException("отменённая заявка не может быть привязана к сессии");
+        }
+        break;
+    }
+}
+
+}  // namespace
+
 std::string toString(RequestStatus s) {
     switch (s) {
     case RequestStatus::PENDING: return "PENDING";
@@ -58,7 +93,7 @@ void BookingRequest::validate() const {
     if (d_.typeParam < 1) {
         throw ValidationException("параметр сессии в заявке должен быть не меньше 1");
     }
-    if (d_.hours < Session::kMinHours || d_.hours > Session::kMaxHours) {
+    if (!(d_.hours >= Session::kMinHours && d_.hours <= Session::kMaxHours)) {
         throw ValidationException("длительность в заявке должна быть от 0.5 до 12 часов");
     }
     if (d_.preferredRoomId < 0 || d_.preferredEngineerId < 0) {
@@ -74,34 +109,7 @@ void BookingRequest::validate() const {
         throw ValidationException("некорректный идентификатор сессии в заявке");
     }
 
-    switch (d_.status) {
-    case RequestStatus::PENDING:
-        if (d_.sessionId != 0) {
-            throw ValidationException("ожидающая заявка не может быть привязана к сессии");
-        }
-        if (!d_.decisionNote.empty()) {
-            throw ValidationException("ожидающая заявка не должна содержать причину решения");
-        }
-        break;
-    case RequestStatus::APPROVED:
-        if (d_.sessionId <= 0) {
-            throw ValidationException("одобренная заявка должна указывать созданную сессию");
-        }
-        break;
-    case RequestStatus::REJECTED:
-        if (d_.decisionNote.empty()) {
-            throw ValidationException("при отклонении заявки необходимо указать причину");
-        }
-        if (d_.sessionId != 0) {
-            throw ValidationException("отклонённая заявка не может быть привязана к сессии");
-        }
-        break;
-    case RequestStatus::CANCELLED:
-        if (d_.sessionId != 0) {
-            throw ValidationException("отменённая заявка не может быть привязана к сессии");
-        }
-        break;
-    }
+    validateRequestStatus(d_);
 }
 
 void BookingRequest::setId(int id) {

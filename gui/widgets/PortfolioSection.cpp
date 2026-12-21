@@ -65,7 +65,7 @@ void PortfolioSection::relayout() {
     while (QLayoutItem* item = grid_->takeAt(0)) delete item;
     const int cols = width() >= 900 ? 3 : (width() >= 560 ? 2 : 1);
     for (std::size_t i = 0; i < cards_.size(); ++i) {
-        const int idx = static_cast<int>(i);
+        const auto idx = static_cast<int>(i);
         grid_->addWidget(cards_[i], idx / cols, idx % cols);
     }
 }

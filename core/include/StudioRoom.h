@@ -22,7 +22,7 @@ public:
     double getRecordingRatePerHour() const { return recordingRatePerHour_; }  // запись со звукорежиссёром
     double getRentalRatePerHour() const { return rentalRatePerHour_; }        // аренда без работника
     const std::set<int>& equipmentIds() const { return equipmentIds_; }
-    bool hasEquipment(int equipmentId) const { return equipmentIds_.count(equipmentId) != 0; }
+    bool hasEquipment(int equipmentId) const { return equipmentIds_.contains(equipmentId); }
 
     void setId(int id);
     void setRecordingRate(double rate);

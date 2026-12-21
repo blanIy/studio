@@ -126,8 +126,8 @@ void EquipmentPage::refresh() {
 void EquipmentPage::reportBroken() {
     const int id = selectedId(equipment_);
     if (id == 0) return ui::info(this, Format::ru("Оборудование"), Format::ru("Выберите единицу оборудования в таблице."));
-    const Equipment& eq = context_.studio().equipment().get(id);
-    if (!ui::confirm(this, Format::ru("Поломка"), Format::ru("Сообщить, что «%1» вышло из строя?").arg(Format::qs(eq.getModel())))) return;
+    if (const Equipment& eq = context_.studio().equipment().get(id);
+        !ui::confirm(this, Format::ru("Поломка"), Format::ru("Сообщить, что «%1» вышло из строя?").arg(Format::qs(eq.getModel())))) return;
     FailureReport report;
     if (!ui::guarded(this, [&]() { report = context_.failures().reportBroken(id, context_.now()); })) return;
     emit dataChanged();
