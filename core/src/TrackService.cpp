@@ -180,7 +180,7 @@ int TrackService::importTrack(const std::filesystem::path& sourceFile,
         if (ext == "wav") {
             duration = wavDurationSeconds(destFile).value_or(0);
         }
-        Track track(0, projectId, trimmedTitle, version, relPath, duration, now, user.getId(), note);
+        Track track(0, TrackOwnership{projectId, user.getId()}, trimmedTitle, version, relPath, TrackTiming{duration, now}, note);
         return studio_.addTrack(std::move(track));
     }
     catch (...) {

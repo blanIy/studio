@@ -1,5 +1,6 @@
 ﻿#include "Equipment.h"
 
+#include <format>
 #include <iostream>
 
 #include "Exceptions.h"
@@ -47,8 +48,19 @@ void Equipment::setId(int id) {
 }
 
 std::string Equipment::toRecord() const {
-    return "EQUIP|" + std::to_string(id_) + "|" + util::escape(model_) + "|" + toString(type_) + "|" +
-           util::num(rentalFee_) + "|" + (critical_ ? "1" : "0") + "|" + (working_ ? "1" : "0");
+    return util::buildRecord(
+        "EQUIP|",
+        id_,
+        "|",
+        util::escape(model_),
+        "|",
+        toString(type_),
+        "|",
+        util::num(rentalFee_),
+        "|",
+        (critical_ ? "1" : "0"),
+        "|",
+        (working_ ? "1" : "0"));
 }
 
 Equipment Equipment::fromFields(const std::vector<std::string>& f) {

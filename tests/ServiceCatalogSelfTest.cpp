@@ -1,6 +1,7 @@
 ﻿#include <string_view>
 #include <format>
 #include <cassert>
+#include "TestAssertions.h"
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -21,21 +22,9 @@
 
 namespace {
 
-template <typename Ex, typename Fn>
-void expectThrows(Fn&& fn) {
-    bool caught = false;
-    try {
-        fn();
-    }
-    catch (const Ex&) {
-        caught = true;
-    }
-    assert(caught);
-}
+using testsupport::expectThrows;
 
-bool near(double a, double b) {
-    return std::fabs(a - b) < 0.005;
-}
+using testsupport::near;
 
 const DateTime kNow(2026, 12, 10, 9, 0);
 
@@ -84,22 +73,22 @@ void testTariffValidation() {
 }
 
 void testServiceFieldsAndModels() {
-    expectThrows<ValidationException>([] { HourlyService(0, "", "к", "п", "k", HourlyMode::RECORDING, SkillSet{}, 1); });
-    expectThrows<ValidationException>([] { HourlyService(0, "Н", "", "п", "k", HourlyMode::RECORDING, SkillSet{}, 1); });
-    expectThrows<ValidationException>([] { HourlyService(0, "Н", "к", "п", "путь/к файлу", HourlyMode::RECORDING, SkillSet{}, 1); });
-    expectThrows<ValidationException>([] { HourlyService(0, "Н", "к", "п", "k", HourlyMode::RECORDING, SkillSet{}, -1); });
-    expectThrows<ValidationException>([] { HourlyService(0, std::string(81, 'a'), "к", "п", "k", HourlyMode::RECORDING, SkillSet{}, 1); });
+    expectThrows<ValidationException>([] { HourlyService(ServicePosition{0, 1}, "", "к", "п", "k", HourlyMode::RECORDING, SkillSet{}); });
+    expectThrows<ValidationException>([] { HourlyService(ServicePosition{0, 1}, "Н", "", "п", "k", HourlyMode::RECORDING, SkillSet{}); });
+    expectThrows<ValidationException>([] { HourlyService(ServicePosition{0, 1}, "Н", "к", "п", "путь/к файлу", HourlyMode::RECORDING, SkillSet{}); });
+    expectThrows<ValidationException>([] { HourlyService(ServicePosition{0, -1}, "Н", "к", "п", "k", HourlyMode::RECORDING, SkillSet{}); });
+    expectThrows<ValidationException>([] { HourlyService(ServicePosition{0, 1}, std::string(81, 'a'), "к", "п", "k", HourlyMode::RECORDING, SkillSet{}); });
     expectThrows<ValidationException>([] {
-        FixedTariffService(0, "Н", "к", "п", "k", WizardTemplate::SLOT, SkillSet{}, 1);
+        FixedTariffService(ServicePosition{0, 1}, "Н", "к", "п", "k", WizardTemplate::SLOT, SkillSet{});
     });
     expectThrows<ValidationException>([] {
-        FixedTariffService(0, "Н", "к", "п", "k", WizardTemplate::PER_TRACK_ORDER, SkillSet{}, 1);
+        FixedTariffService(ServicePosition{0, 1}, "Н", "к", "п", "k", WizardTemplate::PER_TRACK_ORDER, SkillSet{});
     });
-    HourlyService hourly(0, "Н", "к", "п", "k", HourlyMode::RECORDING, SkillSet{}, 1);
+    HourlyService hourly(ServicePosition{0, 1}, "Н", "к", "п", "k", HourlyMode::RECORDING, SkillSet{});
     expectThrows<ConstraintViolationException>([&hourly] { hourly.addTariff(makeTariff("Т", 10.0)); });
     assert(hourly.isComplete());
 
-    FixedTariffService fixed(0, "Ф", "к", "", "k", WizardTemplate::BRIEF, SkillSet{}, 1);
+    FixedTariffService fixed(ServicePosition{0, 1}, "Ф", "к", "", "k", WizardTemplate::BRIEF, SkillSet{});
     assert(!fixed.isComplete() && !fixed.isSellable());
     expectThrows<ConstraintViolationException>([&fixed] { fixed.setActive(true); });
     const int t1 = fixed.addTariff(makeTariff("Первый", 100.0));
@@ -152,14 +141,14 @@ void testPricing() {
     assert(near(rec.price(p, st.pricingContext(client10, roomB, producer)), 126.0));
     // Цена каталога совпадает с расчётом сессии (без аренды оборудования)
     assert(near(rec.price(p, st.pricingContext(client10, roomB, producer)),
-                st.estimateCost(SessionType::RECORDING, 4, 2.0, roomB, 1, client10, producer)));
+                st.estimateCost(SessionType::RECORDING, 4, 2.0, CostParticipants{roomB, 1, client10, producer})));
     ServiceParams r;
     r.roomId = roomA;
     r.hours = 3.0;
     assert(near(rent.price(r, st.pricingContext(client0, roomA, 0)), 180.0));
     assert(near(rent.price(r, st.pricingContext(client10, roomA, 0)), 162.0));
     assert(near(rent.price(r, st.pricingContext(client10, roomA, 0)),
-                st.estimateCost(SessionType::RENTAL, 1, 3.0, roomA, 0, client10, 0)));
+                st.estimateCost(SessionType::RENTAL, 1, 3.0, CostParticipants{roomA, 0, client10, 0})));
     assert(rent.slotType(r) == std::optional<SessionType>(SessionType::RENTAL) && near(rent.slotHours(r), 3.0));
     assert(rec.slotType(p) == std::optional<SessionType>(SessionType::RECORDING));
     // Невалидные параметры

@@ -1,5 +1,7 @@
 ﻿#include "DateTime.h"
 
+#include <locale>
+#include <format>
 #include <chrono>
 #include <array>
 #include <ctime>
@@ -88,15 +90,11 @@ DateTime DateTime::fromMinutes(long long total) {
 }
 
 std::string DateTime::dateString() const {
-    std::ostringstream o;
-    o << std::setfill('0') << std::setw(4) << year_ << '-' << std::setw(2) << month_ << '-' << std::setw(2) << day_;
-    return o.str();
+    return std::format(std::locale(), "{:04L}-{:02L}-{:02L}", year_, month_, day_);
 }
 
 std::string DateTime::toString() const {
-    std::ostringstream o;
-    o << dateString() << ' ' << std::setfill('0') << std::setw(2) << hour_ << ':' << std::setw(2) << minute_;
-    return o.str();
+    return std::format(std::locale(), "{} {:02L}:{:02L}", dateString(), hour_, minute_);
 }
 
 std::ostream& DateTime::writeTo(std::ostream& os) const {

@@ -53,8 +53,7 @@ double ServiceCatalog::quotePrice(int serviceId, const ServiceParams& params, in
 
 int ServiceCatalog::createHourlyService(const ServiceDetails& d, HourlyMode mode) {
     auth_.require(Permission::ManageCatalog);
-    return studio_.addService(std::make_unique<HourlyService>(0, d.name, d.shortDescription, d.fullDescription,
-                                                              d.imageKey, mode, d.requiredSkills, d.sortOrder));
+    return studio_.addService(std::make_unique<HourlyService>(ServicePosition{0, d.sortOrder}, d.name, d.shortDescription, d.fullDescription, d.imageKey, mode, d.requiredSkills));
 }
 
 int ServiceCatalog::createPerTrackService(const ServiceDetails& d) {
@@ -65,8 +64,7 @@ int ServiceCatalog::createPerTrackService(const ServiceDetails& d) {
 
 int ServiceCatalog::createFixedTariffService(const ServiceDetails& d, WizardTemplate tpl) {
     auth_.require(Permission::ManageCatalog);
-    return studio_.addService(std::make_unique<FixedTariffService>(0, d.name, d.shortDescription, d.fullDescription,
-                                                                   d.imageKey, tpl, d.requiredSkills, d.sortOrder));
+    return studio_.addService(std::make_unique<FixedTariffService>(ServicePosition{0, d.sortOrder}, d.name, d.shortDescription, d.fullDescription, d.imageKey, tpl, d.requiredSkills));
 }
 
 void ServiceCatalog::updateDetails(int serviceId, const ServiceDetails& d) {

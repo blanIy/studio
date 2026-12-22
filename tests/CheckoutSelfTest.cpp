@@ -1,5 +1,6 @@
 ﻿#include <string_view>
 #include <cassert>
+#include "TestAssertions.h"
 #include <cmath>
 #include <cstdio>
 #include <exception>
@@ -28,21 +29,9 @@ namespace fs = std::filesystem;
 
 namespace {
 
-template <typename Ex, typename Fn>
-void expectThrows(Fn&& fn) {
-    bool caught = false;
-    try {
-        fn();
-    }
-    catch (const Ex&) {
-        caught = true;
-    }
-    assert(caught);
-}
+using testsupport::expectThrows;
 
-bool near(double a, double b) {
-    return std::fabs(a - b) < 0.005;
-}
+using testsupport::near;
 
 const DateTime kNow(2026, 12, 10, 9, 0);
 const std::string kTmp = "checkout_test_tmp";

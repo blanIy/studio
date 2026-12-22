@@ -1,5 +1,7 @@
 ﻿#include "Audit.h"
 
+#include <cstddef>
+#include <format>
 #include <array>
 #include <ostream>
 
@@ -63,11 +65,11 @@ AuditEntry::AuditEntry(int id, const DateTime& time, const std::string& actor, A
         std::string cut;
         std::size_t chars = 0;
         for (std::size_t i = 0; i < text_.size() && chars < kMaxTextLength - 1; ++i) {
-            if ((static_cast<unsigned char>(text_[i]) & 0xC0) != 0x80) ++chars;
+            if ((static_cast<std::byte>(text_[i]) & std::byte{0xC0}) != std::byte{0x80}) ++chars;
             cut += text_[i];
         }
-        while (!cut.empty() && (static_cast<unsigned char>(cut.back()) & 0xC0) == 0x80) cut.pop_back();
-        if (!cut.empty() && static_cast<unsigned char>(cut.back()) >= 0xC0) cut.pop_back();
+        while (!cut.empty() && (static_cast<std::byte>(cut.back()) & std::byte{0xC0}) == std::byte{0x80}) cut.pop_back();
+        if (!cut.empty() && static_cast<std::byte>(cut.back()) >= std::byte{0xC0}) cut.pop_back();
         text_ = cut + "…";
     }
 }
@@ -78,8 +80,17 @@ void AuditEntry::setId(int id) {
 }
 
 std::string AuditEntry::toRecord() const {
-    return "AUDIT|" + std::to_string(id_) + "|" + time_.toString() + "|" + util::escape(actor_) + "|" +
-           toString(category_) + "|" + util::escape(text_);
+    return util::buildRecord(
+        "AUDIT|",
+        id_,
+        "|",
+        time_.toString(),
+        "|",
+        util::escape(actor_),
+        "|",
+        toString(category_),
+        "|",
+        util::escape(text_));
 }
 
 AuditEntry AuditEntry::fromFields(const std::vector<std::string>& f) {

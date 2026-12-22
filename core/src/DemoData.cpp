@@ -39,14 +39,12 @@ void seedDemoCatalog(Studio& st, int roomBId) {
         const ServiceDetails d = details("Запись трека", "Запись вокала и инструментов со звукорежиссёром",
                                          "Часы работы в зале со звукорежиссёром. Можно добавить продюсера.", "recording",
                                          1, SkillSet{Skill::RECORDING});
-        add(std::make_unique<HourlyService>(0, d.name, d.shortDescription, d.fullDescription, d.imageKey,
-                                            HourlyMode::RECORDING, d.requiredSkills, d.sortOrder), {});
+        add(std::make_unique<HourlyService>(ServicePosition{0, d.sortOrder}, d.name, d.shortDescription, d.fullDescription, d.imageKey, HourlyMode::RECORDING, d.requiredSkills), {});
     }
     {
         const ServiceDetails d = details("Аренда студии", "Зал без работника", "Аренда зала на нужное время без звукорежиссёра.",
                                          "rental", 2, SkillSet{});
-        add(std::make_unique<HourlyService>(0, d.name, d.shortDescription, d.fullDescription, d.imageKey,
-                                            HourlyMode::RENTAL, d.requiredSkills, d.sortOrder), {});
+        add(std::make_unique<HourlyService>(ServicePosition{0, d.sortOrder}, d.name, d.shortDescription, d.fullDescription, d.imageKey, HourlyMode::RENTAL, d.requiredSkills), {});
     }
     {
         const ServiceDetails d = details("Сведение и мастеринг", "Сведение и мастеринг ваших треков, онлайн или в студии",
@@ -59,24 +57,21 @@ void seedDemoCatalog(Studio& st, int roomBId) {
     {
         const ServiceDetails d = details("Написание текста", "Текст песни под ваш замысел", "Опишите тему и настроение в брифе.",
                                          "lyrics", 4, SkillSet{Skill::LYRICS});
-        add(std::make_unique<FixedTariffService>(0, d.name, d.shortDescription, d.fullDescription, d.imageKey,
-                                                 WizardTemplate::BRIEF, d.requiredSkills, d.sortOrder),
+        add(std::make_unique<FixedTariffService>(ServicePosition{0, d.sortOrder}, d.name, d.shortDescription, d.fullDescription, d.imageKey, WizardTemplate::BRIEF, d.requiredSkills),
             {tariff("Простой", 150.0), tariff("Под готовую мелодию с подгонкой ритмики", 250.0),
              tariff("Сложный жанр", 350.0)});
     }
     {
         const ServiceDetails d = details("Написание бита", "Бит и аранжировка", "Опишите жанр и референсы в брифе.", "beats", 5,
                                          SkillSet{Skill::BEATS});
-        add(std::make_unique<FixedTariffService>(0, d.name, d.shortDescription, d.fullDescription, d.imageKey,
-                                                 WizardTemplate::BRIEF, d.requiredSkills, d.sortOrder),
+        add(std::make_unique<FixedTariffService>(ServicePosition{0, d.sortOrder}, d.name, d.shortDescription, d.fullDescription, d.imageKey, WizardTemplate::BRIEF, d.requiredSkills),
             {tariff("Простой", 250.0), tariff("Расширенная аранжировка", 450.0),
              tariff("Премиум, живые инструменты", 800.0)});
     }
     {
         const ServiceDetails d = details("Трек под ключ", "От идеи до готового трека", "Выберите набор работ по тарифу и опишите задачу.",
                                          "turnkey", 6, SkillSet{});
-        add(std::make_unique<FixedTariffService>(0, d.name, d.shortDescription, d.fullDescription, d.imageKey,
-                                                 WizardTemplate::BRIEF, d.requiredSkills, d.sortOrder),
+        add(std::make_unique<FixedTariffService>(ServicePosition{0, d.sortOrder}, d.name, d.shortDescription, d.fullDescription, d.imageKey, WizardTemplate::BRIEF, d.requiredSkills),
             {tariff("Песня в подарок", 200.0, "2 часа записи в зале B под готовый минус и сведение", 2.0, roomBId),
              tariff("Стандарт", 1500.0, "Текст, аранжировка, запись, тюнинг, сведение, мастеринг"),
              tariff("Расширенный", 2200.0), tariff("Премиум", 3000.0)});
@@ -85,8 +80,7 @@ void seedDemoCatalog(Studio& st, int roomBId) {
         const ServiceDetails d = details("Дистрибуция", "Выпуск релиза на стриминговые площадки",
                                          "Spotify, Apple Music, Яндекс Музыка, VK и другие. Права сохраняются за вами.",
                                          "distribution", 7, SkillSet{});
-        add(std::make_unique<FixedTariffService>(0, d.name, d.shortDescription, d.fullDescription, d.imageKey,
-                                                 WizardTemplate::RELEASE, d.requiredSkills, d.sortOrder),
+        add(std::make_unique<FixedTariffService>(ServicePosition{0, d.sortOrder}, d.name, d.shortDescription, d.fullDescription, d.imageKey, WizardTemplate::RELEASE, d.requiredSkills),
             {tariff("Сингл", 80.0), tariff("EP или альбом", 250.0)});
     }
 }
@@ -101,10 +95,8 @@ void seedDemoData(Studio& st) {
     const int c2 = st.registerClient(Client(0, "Анна Соколова", "+375334445566", "anna@mail.by", "Anna S.", 0));
     st.registerClient(Client(0, "Дмитрий Орлов", "+375447778899", "orlov@mail.by", "Orlov Band", 25));
 
-    const int e1 = st.registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291000001", "volkov@studio.by",
-                                                     SkillSet{Skill::RECORDING, Skill::LYRICS, Skill::BEATS}, 25.0, 8));
-    st.registerEngineer(SoundEngineer(0, "Мария Ким", "+375291000002", "kim@studio.by",
-                                      SkillSet{Skill::MIXING, Skill::BEATS}, 35.0, 12));
+    const int e1 = st.registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291000001", "volkov@studio.by", SkillSet{Skill::RECORDING, Skill::LYRICS, Skill::BEATS}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 8));
+    st.registerEngineer(SoundEngineer(0, "Мария Ким", "+375291000002", "kim@studio.by", SkillSet{Skill::MIXING, Skill::BEATS}, EngineerRates{35.0, SoundEngineer::kDefaultPerTrackPercent}, 12));
     const int p1 = st.registerProducer(Producer(0, "Олег Лис", "+375291000003", "lis@studio.by", "рок", 20.0));
 
     const int mic = st.registerEquipment(Equipment(0, "Neumann U87", MIC, 15.0, false));

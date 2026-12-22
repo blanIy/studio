@@ -1,5 +1,6 @@
 ﻿#include "Order.h"
 
+#include <format>
 #include <functional>
 #include <algorithm>
 #include <cctype>
@@ -295,17 +296,59 @@ void OrderItem::finish(const DateTime& at) {
 }
 
 std::string OrderItem::toRecord() const {
-    return "ORDERITEM|" + std::to_string(d_.id) + "|" + std::to_string(d_.orderId) + "|" + std::to_string(d_.clientId) +
-           "|" + std::to_string(d_.serviceId) + "|" + util::escape(d_.serviceName) + "|" + util::escape(d_.tariffName) +
-           "|" + std::to_string(d_.params.tariffId) + "|" + std::to_string(d_.params.roomId) + "|" +
-           std::to_string(d_.params.producerId) + "|" + util::num(d_.params.hours) + "|" +
-           std::to_string(d_.params.tracksCount) + "|" + (d_.params.online ? "1" : "0") + "|" +
-           util::joinInts(d_.params.rentedEquipmentIds) + "|" + util::num(d_.price) + "|" + util::num(d_.refundedAmount) + "|" + (d_.hasSlot ? "1" : "0") + "|" +
-           (d_.hasSlot ? d_.slotStart.toString() : std::string()) + "|" + std::to_string(d_.requestedEngineerId) + "|" + std::to_string(d_.engineerId) +
-           "|" + std::to_string(d_.sessionId) + "|" + std::to_string(d_.projectId) + "|" +
-           util::escape(encodeDetails(d_.details)) + "|" + util::escape(encodeFiles(d_.files)) + "|" + toString(d_.status) +
-           "|" + d_.createdAt.toString() + "|" +
-           (d_.status == OrderItemStatus::DONE ? d_.completedAt.toString() : std::string());
+    return util::buildRecord(
+        "ORDERITEM|",
+        d_.id,
+        "|",
+        d_.orderId,
+        "|",
+        d_.clientId,
+        "|",
+        d_.serviceId,
+        "|",
+        util::escape(d_.serviceName),
+        "|",
+        util::escape(d_.tariffName),
+        "|",
+        d_.params.tariffId,
+        "|",
+        d_.params.roomId,
+        "|",
+        d_.params.producerId,
+        "|",
+        util::num(d_.params.hours),
+        "|",
+        d_.params.tracksCount,
+        "|",
+        (d_.params.online ? "1" : "0"),
+        "|",
+        util::joinInts(d_.params.rentedEquipmentIds),
+        "|",
+        util::num(d_.price),
+        "|",
+        util::num(d_.refundedAmount),
+        "|",
+        (d_.hasSlot ? "1" : "0"),
+        "|",
+        (d_.hasSlot ? d_.slotStart.toString() : std::string()),
+        "|",
+        d_.requestedEngineerId,
+        "|",
+        d_.engineerId,
+        "|",
+        d_.sessionId,
+        "|",
+        d_.projectId,
+        "|",
+        util::escape(encodeDetails(d_.details)),
+        "|",
+        util::escape(encodeFiles(d_.files)),
+        "|",
+        toString(d_.status),
+        "|",
+        d_.createdAt.toString(),
+        "|",
+        (d_.status == OrderItemStatus::DONE ? d_.completedAt.toString() : std::string()));
 }
 
 OrderItem OrderItem::fromFields(const std::vector<std::string>& f) {
@@ -361,8 +404,19 @@ void Order::setId(int id) {
 }
 
 std::string Order::toRecord() const {
-    return "ORDER|" + std::to_string(d_.id) + "|" + std::to_string(d_.clientId) + "|" + d_.createdAt.toString() + "|" +
-           toString(d_.status) + "|" + util::num(d_.discountPercent) + "|" + util::num(d_.total);
+    return util::buildRecord(
+        "ORDER|",
+        d_.id,
+        "|",
+        d_.clientId,
+        "|",
+        d_.createdAt.toString(),
+        "|",
+        toString(d_.status),
+        "|",
+        util::num(d_.discountPercent),
+        "|",
+        util::num(d_.total));
 }
 
 Order Order::fromFields(const std::vector<std::string>& f) {

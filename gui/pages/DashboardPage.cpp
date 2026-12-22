@@ -20,6 +20,7 @@
 #include <QVBoxLayout>
 
 #include "AppContext.h"
+#include "UiKit.h"
 #include "Format.h"
 #include "EmptyState.h"
 #include "ImagePanel.h"
@@ -37,22 +38,9 @@ DashboardPage::DashboardPage(AppContext& context, ThemeManager& themeManager, QW
     : PageBase(parent), context_(context), themeManager_(themeManager) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(0, 0, 0, 0);
-
-    auto* scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setFrameShape(QFrame::NoFrame);
-    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    rootLayout->addWidget(scrollArea);
-
-    auto* container = new QWidget(scrollArea);
-    container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    scrollArea->setWidget(container);
-
-    auto* mainLayout = new QVBoxLayout(container);
-    mainLayout->setContentsMargins(24, 24, 24, 24);
-    mainLayout->setSpacing(16);
+    const auto page = ui::scrollPage(this);
+    auto* container = page.container;
+    auto* mainLayout = page.layout;
 
     heroBanner_ = new ImagePanel(QStringLiteral("dashboard_banner.jpg"), themeManager_, container);
     heroBanner_->setObjectName(QStringLiteral("HeroCard"));
@@ -127,14 +115,7 @@ void DashboardPage::resizeEvent(QResizeEvent* event) {
 }
 
 void DashboardPage::clearCards() {
-    while (std::unique_ptr<QLayoutItem> item{cardsLayout_->takeAt(0)}) {
-        // Destruction of the detached layout item is the work of this iteration.
-    }
-    for (MetricCard* card : metricCards_) {
-        card->hide();
-        card->deleteLater();
-    }
-    metricCards_.clear();
+    ui::clearCards(cardsLayout_, metricCards_);
 }
 
 void DashboardPage::relayoutCards() {

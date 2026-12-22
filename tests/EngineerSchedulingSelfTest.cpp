@@ -1,6 +1,7 @@
 ﻿#include <format>
 #include <algorithm>
 #include <cassert>
+#include "TestAssertions.h"
 #include <cstdio>
 #include <iostream>
 #include <string>
@@ -19,17 +20,7 @@
 
 namespace {
 
-template <typename Ex, typename Fn>
-void expectThrows(Fn&& fn) {
-    bool caught = false;
-    try {
-        fn();
-    }
-    catch (const Ex&) {
-        caught = true;
-    }
-    assert(caught);
-}
+using testsupport::expectThrows;
 
 const DateTime kDay(2026, 12, 21, 0, 0);
 const DateTime kStamp(2026, 12, 10, 9, 0);
@@ -48,8 +39,7 @@ struct World {
 
     int addEngineer(const std::string& name, SkillSet skills) {
         ++phoneCounter;
-        return studio.registerEngineer(SoundEngineer(0, name, std::format("+3752900000{}", std::to_string(10 + phoneCounter)),
-                                                     std::format("e{}@t.by", std::to_string(phoneCounter)), skills, 25.0, 3));
+        return studio.registerEngineer(SoundEngineer(0, name, std::format("+3752900000{}", std::to_string(10 + phoneCounter)), std::format("e{}@t.by", std::to_string(phoneCounter)), skills, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 3));
     }
 
     int addRoom() {

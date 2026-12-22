@@ -39,42 +39,23 @@ void ThemeManager::toggle() {
 }
 
 QHash<QString, QColor> ThemeManager::tokensFor(ThemeMode m) const {
-    if (m == ThemeMode::Dark) {
-        return {
-            {QStringLiteral("bg"), QColor(QStringLiteral("#121318"))},
-            {QStringLiteral("surface"), QColor(QStringLiteral("#1a1c24"))},
-            {QStringLiteral("surface2"), QColor(QStringLiteral("#232631"))},
-            {QStringLiteral("border"), QColor(QStringLiteral("#323646"))},
-            {QStringLiteral("text"), QColor(QStringLiteral("#ecebf2"))},
-            {QStringLiteral("muted"), QColor(QStringLiteral("#9b97ad"))},
-            {QStringLiteral("accent"), QColor(QStringLiteral("#9b6dff"))},
-            {QStringLiteral("accent_hover"), QColor(QStringLiteral("#b18cff"))},
-            {QStringLiteral("on_accent"), QColor(QStringLiteral("#ffffff"))},
-            {QStringLiteral("success"), QColor(QStringLiteral("#3ecf8e"))},
-            {QStringLiteral("warning"), QColor(QStringLiteral("#f5a524"))},
-            {QStringLiteral("danger"), QColor(QStringLiteral("#f0506e"))},
-            {QStringLiteral("info"), QColor(QStringLiteral("#5aa9ff"))},
-            {QStringLiteral("hero_from"), QColor(QStringLiteral("#291c47"))},
-            {QStringLiteral("hero_to"), QColor(QStringLiteral("#121318"))}
-        };
-    }
-
+    const bool dark = m == ThemeMode::Dark;
     return {
-        {QStringLiteral("bg"), QColor(QStringLiteral("#f5f4f8"))},
-        {QStringLiteral("surface"), QColor(QStringLiteral("#ffffff"))},
-        {QStringLiteral("surface2"), QColor(QStringLiteral("#eeecf4"))},
-        {QStringLiteral("border"), QColor(QStringLiteral("#dcd8e8"))},
-        {QStringLiteral("text"), QColor(QStringLiteral("#1b1926"))},
-        {QStringLiteral("muted"), QColor(QStringLiteral("#635e75"))},
-        {QStringLiteral("accent"), QColor(QStringLiteral("#6d3df2"))},
-        {QStringLiteral("accent_hover"), QColor(QStringLiteral("#5828dc"))},
-        {QStringLiteral("on_accent"), QColor(QStringLiteral("#ffffff"))},
-        {QStringLiteral("success"), QColor(QStringLiteral("#1b8a5a"))},
-        {QStringLiteral("warning"), QColor(QStringLiteral("#b7791f"))},
-        {QStringLiteral("danger"), QColor(QStringLiteral("#c92a4a"))},
-        {QStringLiteral("info"), QColor(QStringLiteral("#1c6fd1"))},
-        {QStringLiteral("hero_from"), QColor(QStringLiteral("#ebe3ff"))},
-        {QStringLiteral("hero_to"), QColor(QStringLiteral("#d8caff"))}
+        {QStringLiteral("bg"), QColor(dark ? QStringLiteral("#121318") : QStringLiteral("#f5f4f8"))},
+        {QStringLiteral("surface"), QColor(dark ? QStringLiteral("#1a1c24") : QStringLiteral("#ffffff"))},
+        {QStringLiteral("surface2"), QColor(dark ? QStringLiteral("#232631") : QStringLiteral("#eeecf4"))},
+        {QStringLiteral("border"), QColor(dark ? QStringLiteral("#323646") : QStringLiteral("#dcd8e8"))},
+        {QStringLiteral("text"), QColor(dark ? QStringLiteral("#ecebf2") : QStringLiteral("#1b1926"))},
+        {QStringLiteral("muted"), QColor(dark ? QStringLiteral("#9b97ad") : QStringLiteral("#635e75"))},
+        {QStringLiteral("accent"), QColor(dark ? QStringLiteral("#9b6dff") : QStringLiteral("#6d3df2"))},
+        {QStringLiteral("accent_hover"), QColor(dark ? QStringLiteral("#b18cff") : QStringLiteral("#5828dc"))},
+        {QStringLiteral("on_accent"), QColor(dark ? QStringLiteral("#ffffff") : QStringLiteral("#ffffff"))},
+        {QStringLiteral("success"), QColor(dark ? QStringLiteral("#3ecf8e") : QStringLiteral("#1b8a5a"))},
+        {QStringLiteral("warning"), QColor(dark ? QStringLiteral("#f5a524") : QStringLiteral("#b7791f"))},
+        {QStringLiteral("danger"), QColor(dark ? QStringLiteral("#f0506e") : QStringLiteral("#c92a4a"))},
+        {QStringLiteral("info"), QColor(dark ? QStringLiteral("#5aa9ff") : QStringLiteral("#1c6fd1"))},
+        {QStringLiteral("hero_from"), QColor(dark ? QStringLiteral("#291c47") : QStringLiteral("#ebe3ff"))},
+        {QStringLiteral("hero_to"), QColor(dark ? QStringLiteral("#121318") : QStringLiteral("#d8caff"))}
     };
 }
 

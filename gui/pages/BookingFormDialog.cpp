@@ -155,22 +155,22 @@ BookingFormDialog::BookingFormDialog(AppContext& context, ThemeManager& themeMan
     estLayout->setContentsMargins(18, 14, 18, 14);
     estLayout->setSpacing(4);
 
-    estimateValueLabel_ = new QLabel(estimateCard);
-    estimateValueLabel_->setProperty("role", QStringLiteral("h2"));
-    estLayout->addWidget(estimateValueLabel_);
+    feedback_.estimateValueLabel_ = new QLabel(estimateCard);
+    feedback_.estimateValueLabel_->setProperty("role", QStringLiteral("h2"));
+    estLayout->addWidget(feedback_.estimateValueLabel_);
 
-    estimateNoteLabel_ = new QLabel(estimateCard);
-    estimateNoteLabel_->setProperty("role", QStringLiteral("caption"));
-    estimateNoteLabel_->setWordWrap(true);
-    estLayout->addWidget(estimateNoteLabel_);
+    feedback_.estimateNoteLabel_ = new QLabel(estimateCard);
+    feedback_.estimateNoteLabel_->setProperty("role", QStringLiteral("caption"));
+    feedback_.estimateNoteLabel_->setWordWrap(true);
+    estLayout->addWidget(feedback_.estimateNoteLabel_);
 
     contentLayout->addWidget(estimateCard);
 
-    errorLabel_ = new QLabel(scrollContent);
-    errorLabel_->setObjectName(QStringLiteral("ErrorLabel"));
-    errorLabel_->setWordWrap(true);
-    errorLabel_->hide();
-    contentLayout->addWidget(errorLabel_);
+    feedback_.errorLabel_ = new QLabel(scrollContent);
+    feedback_.errorLabel_->setObjectName(QStringLiteral("ErrorLabel"));
+    feedback_.errorLabel_->setWordWrap(true);
+    feedback_.errorLabel_->hide();
+    contentLayout->addWidget(feedback_.errorLabel_);
 
     contentLayout->addStretch(1);
 
@@ -291,15 +291,15 @@ void BookingFormDialog::onCommentChanged() {
 }
 
 void BookingFormDialog::setFieldError(const QString& text) {
-    errorLabel_->setText(text);
-    errorLabel_->style()->unpolish(errorLabel_);
-    errorLabel_->style()->polish(errorLabel_);
-    errorLabel_->show();
+    feedback_.errorLabel_->setText(text);
+    feedback_.errorLabel_->style()->unpolish(feedback_.errorLabel_);
+    feedback_.errorLabel_->style()->polish(feedback_.errorLabel_);
+    feedback_.errorLabel_->show();
 }
 
 void BookingFormDialog::clearFieldError() {
-    errorLabel_->clear();
-    errorLabel_->hide();
+    feedback_.errorLabel_->clear();
+    feedback_.errorLabel_->hide();
 }
 
 void BookingFormDialog::recalculateEstimate() {
@@ -324,14 +324,14 @@ void BookingFormDialog::recalculateEstimate() {
     }
 
     if (roomId == 0 || engId == 0) {
-        estimateValueLabel_->setText(QString::fromUtf8("Оценка недоступна"));
-        estimateNoteLabel_->setText(QString::fromUtf8("В студии должны быть добавлены хотя бы один зал и звукорежиссёр."));
+        feedback_.estimateValueLabel_->setText(QString::fromUtf8("Оценка недоступна"));
+        feedback_.estimateNoteLabel_->setText(QString::fromUtf8("В студии должны быть добавлены хотя бы один зал и звукорежиссёр."));
         return;
     }
 
     try {
-        const double amount = st.estimateCost(t, typeParam, hours, roomId, engId, clientId, 0, {});
-        estimateValueLabel_->setText(QString::fromUtf8("Ориентировочно: %1")
+        const double amount = st.estimateCost(t, typeParam, hours, CostParticipants{roomId, engId, clientId, 0}, {});
+        feedback_.estimateValueLabel_->setText(QString::fromUtf8("Ориентировочно: %1")
             .arg(QString::fromStdString(util::formatMoney(amount))));
 
         QString note;
@@ -341,11 +341,11 @@ void BookingFormDialog::recalculateEstimate() {
         else {
             note = QString::fromUtf8("Без учёта дополнительной аренды оборудования и услуг продюсера.");
         }
-        estimateNoteLabel_->setText(note);
+        feedback_.estimateNoteLabel_->setText(note);
     }
     catch (const StudioException& e) {
-        estimateValueLabel_->setText(QString::fromUtf8("Оценка недоступна"));
-        estimateNoteLabel_->setText(QString::fromUtf8(e.what()));
+        feedback_.estimateValueLabel_->setText(QString::fromUtf8("Оценка недоступна"));
+        feedback_.estimateNoteLabel_->setText(QString::fromUtf8(e.what()));
     }
 }
 

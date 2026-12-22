@@ -19,6 +19,34 @@
 
 namespace {
 
+    bool recoverDatabase(AppContext& context, const QString& title, const char* message) {
+        if (const auto res = QMessageBox::critical(
+            nullptr,
+            title,
+            QString::fromUtf8("%1\n\nСоздать новую базу (старый файл будет сохранён как резервная копия)?")
+            .arg(QString::fromUtf8(message)),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::No); res != QMessageBox::Yes) {
+            return false;
+        }
+        try {
+            const QString backupPath = context.backupDataFile();
+            QMessageBox::information(
+                nullptr,
+                QString::fromUtf8("Резервная копия создана"),
+                QString::fromUtf8("Старый файл сохранён как:\n%1").arg(backupPath));
+            context.resetEmpty();
+            return true;
+        }
+        catch (const StudioException& backupErr) {
+            QMessageBox::critical(
+                nullptr,
+                QString::fromUtf8("Ошибка резервного копирования"),
+                QString::fromUtf8(backupErr.what()));
+            return false;
+        }
+    }
+
     bool loadInitialDatabase(AppContext& context) {
         if (!context.dataFileExists()) {
             context.resetEmpty();
@@ -30,58 +58,10 @@ namespace {
             return true;
         }
         catch (const FileException& e) {
-            if (const auto res = QMessageBox::critical(
-                nullptr,
-                QString::fromUtf8("Ошибка чтения файла данных"),
-                QString::fromUtf8("%1\n\nСоздать новую базу (старый файл будет сохранён как резервная копия)?")
-                .arg(QString::fromUtf8(e.what())),
-                QMessageBox::Yes | QMessageBox::No,
-                QMessageBox::No); res != QMessageBox::Yes) {
-                return false;
-            }
-            try {
-                const QString backupPath = context.backupDataFile();
-                QMessageBox::information(
-                    nullptr,
-                    QString::fromUtf8("Резервная копия создана"),
-                    QString::fromUtf8("Старый файл сохранён как:\n%1").arg(backupPath));
-                context.resetEmpty();
-                return true;
-            }
-            catch (const StudioException& backupErr) {
-                QMessageBox::critical(
-                    nullptr,
-                    QString::fromUtf8("Ошибка резервного копирования"),
-                    QString::fromUtf8(backupErr.what()));
-                return false;
-            }
+            return recoverDatabase(context, QString::fromUtf8("Ошибка чтения файла данных"), e.what());
         }
         catch (const DataCorruptionException& e) {
-            if (const auto res = QMessageBox::critical(
-                nullptr,
-                QString::fromUtf8("Повреждённый файл данных"),
-                QString::fromUtf8("%1\n\nСоздать новую базу (старый файл будет сохранён как резервная копия)?")
-                .arg(QString::fromUtf8(e.what())),
-                QMessageBox::Yes | QMessageBox::No,
-                QMessageBox::No); res != QMessageBox::Yes) {
-                return false;
-            }
-            try {
-                const QString backupPath = context.backupDataFile();
-                QMessageBox::information(
-                    nullptr,
-                    QString::fromUtf8("Резервная копия создана"),
-                    QString::fromUtf8("Старый файл сохранён как:\n%1").arg(backupPath));
-                context.resetEmpty();
-                return true;
-            }
-            catch (const StudioException& backupErr) {
-                QMessageBox::critical(
-                    nullptr,
-                    QString::fromUtf8("Ошибка резервного копирования"),
-                    QString::fromUtf8(backupErr.what()));
-                return false;
-            }
+            return recoverDatabase(context, QString::fromUtf8("Повреждённый файл данных"), e.what());
         }
         catch (const StudioException& e) {
             QMessageBox::critical(nullptr, QString::fromUtf8("Ошибка загрузки"), QString::fromUtf8(e.what()));

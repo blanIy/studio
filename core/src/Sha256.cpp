@@ -1,5 +1,6 @@
 ﻿#include "Sha256.h"
 
+#include <string_view>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -59,7 +60,7 @@ namespace {
 
 }  // namespace
 
-std::string sha256Hex(const std::string& data) {
+std::string sha256Hex(std::string_view data) {
     static const auto kTable = generateRoundConstants();
     std::array<std::uint32_t, 8> state = generateInitialState();
 

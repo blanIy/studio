@@ -71,13 +71,6 @@ private:
 
     AppContext& context_;
     ThemeManager& themeManager_;
-    QToolButton* hamburger_ = nullptr;
-    QLabel* headerLogoLabel_ = nullptr;
-    QLabel* headerSectionLabel_ = nullptr;
-    NotificationBell* bell_ = nullptr;
-    ThemeToggleButton* themeToggle_ = nullptr;
-    QPushButton* headerLoginBtn_ = nullptr;
-    UserChip* userChip_ = nullptr;
     QWidget* sidebar_ = nullptr;
     QTreeWidget* navTree_ = nullptr;
     QStackedWidget* stack_ = nullptr;
@@ -90,4 +83,16 @@ private:
     bool guestMode_ = true;
     bool refreshing_ = false;
     int pendingServiceId_ = 0;
+    struct HeaderControls {
+        QToolButton* hamburger_ = nullptr;
+        QLabel* headerLogoLabel_ = nullptr;
+        QLabel* headerSectionLabel_ = nullptr;
+        NotificationBell* bell_ = nullptr;
+        ThemeToggleButton* themeToggle_ = nullptr;
+        QPushButton* headerLoginBtn_ = nullptr;
+        UserChip* userChip_ = nullptr;
+    };
+    HeaderControls header_;
+
+
 };

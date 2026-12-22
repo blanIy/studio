@@ -1,4 +1,5 @@
 ﻿#include <cassert>
+#include "TestAssertions.h"
 #include <cmath>
 #include <cstdio>
 #include <iostream>
@@ -19,21 +20,9 @@
 
 namespace {
 
-template <typename Ex, typename Fn>
-void expectThrows(Fn&& fn) {
-    bool caught = false;
-    try {
-        fn();
-    }
-    catch (const Ex&) {
-        caught = true;
-    }
-    assert(caught);
-}
+using testsupport::expectThrows;
 
-bool near(double a, double b) {
-    return std::fabs(a - b) < 0.005;
-}
+using testsupport::near;
 
 SessionData baseData(int clientId, int engineerId, int roomId, int projectId, const DateTime& start, double hours) {
     SessionData d;
@@ -60,10 +49,8 @@ struct Fixture {
     Fixture() {
         client = studio.registerClient(Client(0, "Клиент", "+375291000001", "c@t.by", "Группа", 0.0));
         discounted = studio.registerClient(Client(0, "Скидочный", "+375291000002", "d@t.by", "Группа 2", 10.0));
-        eng = studio.registerEngineer(SoundEngineer(0, "Инженер", "+375291000003", "e@t.by",
-                                                    SkillSet{Skill::RECORDING}, 25.0, 4));
-        eng2 = studio.registerEngineer(SoundEngineer(0, "Инженер 2", "+375291000004", "e2@t.by",
-                                                     SkillSet{Skill::MIXING}, 30.0, 6));
+        eng = studio.registerEngineer(SoundEngineer(0, "Инженер", "+375291000003", "e@t.by", SkillSet{Skill::RECORDING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 4));
+        eng2 = studio.registerEngineer(SoundEngineer(0, "Инженер 2", "+375291000004", "e2@t.by", SkillSet{Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 6));
         room = studio.registerRoom(StudioRoom(0, "Зал", 70.0, 60.0));
         producer = studio.registerProducer(Producer(0, "Продюсер", "+375291000005", "p@t.by", "рок", 20.0));
         mic = studio.registerEquipment(Equipment(0, "Микрофон", EquipmentType::MIC, 15.0, false));
@@ -89,21 +76,21 @@ void testSkillSet() {
 
 void testEngineerValidationAndRecord() {
     expectThrows<ValidationException>([] {
-        SoundEngineer(0, "И", "+375291000003", "e@t.by", SkillSet(), 25.0, 1);
+        SoundEngineer(0, "И", "+375291000003", "e@t.by", SkillSet(), EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 1);
     });
     expectThrows<ValidationException>([] {
-        SoundEngineer(0, "И", "+375291000003", "e@t.by", SkillSet{Skill::BEATS}, 0.0, 1);
+        SoundEngineer(0, "И", "+375291000003", "e@t.by", SkillSet{Skill::BEATS}, EngineerRates{0.0, SoundEngineer::kDefaultPerTrackPercent}, 1);
     });
     expectThrows<ValidationException>([] {
-        SoundEngineer(0, "И", "+375291000003", "e@t.by", SkillSet{Skill::BEATS}, 25.0, 1, 100.5);
+        SoundEngineer(0, "И", "+375291000003", "e@t.by", SkillSet{Skill::BEATS}, EngineerRates{25.0, 100.5}, 1);
     });
-    const SoundEngineer e(3, "Иван", "+375291000003", "e@t.by", SkillSet{Skill::MIXING, Skill::LYRICS}, 33.5, 7, 45.0);
+    const SoundEngineer e(3, "Иван", "+375291000003", "e@t.by", SkillSet{Skill::MIXING, Skill::LYRICS}, EngineerRates{33.5, 45.0}, 7);
     assert(near(e.getPerTrackPercent(), 45.0) && near(e.getPayRatePerHour(), 33.5) && near(e.hourlyCost(), 33.5));
     const auto rec = util::splitRecord(e.toRecord());
     const SoundEngineer back = SoundEngineer::fromFields(std::vector<std::string>(rec.begin() + 1, rec.end()));
     assert(back.getSkills() == e.getSkills() && near(back.getPerTrackPercent(), 45.0));
     assert(back.getName() == "Иван" && back.getExperienceYears() == 7);
-    const SoundEngineer def(1, "Пётр", "+375291000003", "e@t.by", SkillSet{Skill::BEATS}, 25.0, 0);
+    const SoundEngineer def(1, "Пётр", "+375291000003", "e@t.by", SkillSet{Skill::BEATS}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 0);
     assert(near(def.getPerTrackPercent(), SoundEngineer::kDefaultPerTrackPercent));
 }
 
@@ -146,24 +133,24 @@ void testNonFiniteSessionHours() {
 void testCostFormulas() {
     Fixture f;
     // Запись: (70 + 0) * 3 = 210; с продюсером (70 + 20) * 3 = 270; аренда микрофона +15
-    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, f.room, f.eng), 210.0));
-    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, f.room, f.eng, 0, f.producer), 270.0));
-    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, f.room, f.eng, 0, f.producer, {f.mic}), 285.0));
+    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, 0, 0}), 210.0));
+    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, 0, f.producer}), 270.0));
+    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, 0, f.producer}, {f.mic}), 285.0));
     // Скидка 10% применяется к итогу позиции, включая аренду оборудования
-    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, f.room, f.eng, f.discounted, f.producer, {f.mic}), 256.5));
+    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, f.discounted, f.producer}, {f.mic}), 256.5));
     // Аренда зала: 60 * 2 = 120, без звукорежиссёра
-    assert(near(f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, f.room, 0), 120.0));
-    assert(near(f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, f.room, 0, f.discounted), 108.0));
+    assert(near(f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, CostParticipants{f.room, 0, 0, 0}), 120.0));
+    assert(near(f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, CostParticipants{f.room, 0, f.discounted, 0}), 108.0));
     // Сведение: цена трека * число треков (цена по умолчанию 100, либо явная)
-    assert(near(f.studio.estimateCost(SessionType::MIXING, 3, 6.0, f.room, f.eng2), 300.0));
-    assert(near(f.studio.estimateCost(SessionType::MIXING, 3, 6.0, f.room, f.eng2, 0, 0, {}, 80.0), 240.0));
-    assert(near(f.studio.estimateCost(SessionType::MASTERING, 2, 2.0, f.room, f.eng2, f.discounted, 0, {}, 50.0), 90.0));
+    assert(near(f.studio.estimateCost(SessionType::MIXING, 3, 6.0, CostParticipants{f.room, f.eng2, 0, 0}), 300.0));
+    assert(near(f.studio.estimateCost(SessionType::MIXING, 3, 6.0, CostParticipants{f.room, f.eng2, 0, 0}, {}, 80.0), 240.0));
+    assert(near(f.studio.estimateCost(SessionType::MASTERING, 2, 2.0, CostParticipants{f.room, f.eng2, f.discounted, 0}, {}, 50.0), 90.0));
     // Репетиция считается как запись
-    assert(near(f.studio.estimateCost(SessionType::REHEARSAL, 3, 2.0, f.room, f.eng), 140.0));
+    assert(near(f.studio.estimateCost(SessionType::REHEARSAL, 3, 2.0, CostParticipants{f.room, f.eng, 0, 0}), 140.0));
     // Ограничения параметров
-    expectThrows<ValidationException>([&f] { f.studio.estimateCost(SessionType::MIXING, 7, 6.0, f.room, f.eng2); });
-    expectThrows<ValidationException>([&f] { f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, f.room, 0); });
-    expectThrows<NotFoundException>([&f] { f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, f.room, 9999); });
+    expectThrows<ValidationException>([&f] { f.studio.estimateCost(SessionType::MIXING, 7, 6.0, CostParticipants{f.room, f.eng2, 0, 0}); });
+    expectThrows<ValidationException>([&f] { f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, 0, 0, 0}); });
+    expectThrows<NotFoundException>([&f] { f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, CostParticipants{f.room, 9999, 0, 0}); });
 }
 
 void testRentalSessionWithoutEngineer() {

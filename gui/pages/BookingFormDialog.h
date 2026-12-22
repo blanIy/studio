@@ -51,9 +51,14 @@ private:
     QTextEdit* commentEdit_ = nullptr;
     QLabel* counterLabel_ = nullptr;
 
-    QLabel* estimateValueLabel_ = nullptr;
-    QLabel* estimateNoteLabel_ = nullptr;
-    QLabel* errorLabel_ = nullptr;
     QPushButton* submitBtn_ = nullptr;
     QPushButton* cancelBtn_ = nullptr;
+    struct FeedbackControls {
+        QLabel* estimateValueLabel_ = nullptr;
+        QLabel* estimateNoteLabel_ = nullptr;
+        QLabel* errorLabel_ = nullptr;
+    };
+    FeedbackControls feedback_;
+
+
 };

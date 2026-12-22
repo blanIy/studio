@@ -1,5 +1,6 @@
 ﻿#include <string_view>
 #include <cassert>
+#include "TestAssertions.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -23,17 +24,7 @@
 
 namespace {
 
-    template <typename Ex, typename Fn>
-    void expectThrows(Fn&& fn) {
-        bool caught = false;
-        try {
-            fn();
-        }
-        catch (const Ex&) {
-            caught = true;
-        }
-        assert(caught);
-    }
+    using testsupport::expectThrows;
 
     SessionData makeSessionBase(int clientId, int engineerId, int roomId, int projectId,
         const DateTime& start, double durationHours) {
@@ -235,8 +226,8 @@ namespace {
 
         const int c1 = studio.registerClient(Client(0, "Клиент 1", "+375295000001", "c1@br.by", "B1", 10.0));
         const int c2 = studio.registerClient(Client(0, "Клиент 2", "+375295000002", "c2@br.by", "B2", 0.0));
-        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер 1", "+375295000003", "e1@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 25.0, 4));
-        const int e2 = studio.registerEngineer(SoundEngineer(0, "Инженер 2", "+375295000004", "e2@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 30.0, 5));
+        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер 1", "+375295000003", "e1@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 4));
+        const int e2 = studio.registerEngineer(SoundEngineer(0, "Инженер 2", "+375295000004", "e2@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 5));
         const int r1 = studio.registerRoom(StudioRoom(0, "Зал 1", 40.0, 32.0));
         const int r2 = studio.registerRoom(StudioRoom(0, "Зал 2", 50.0, 40.0));
         const int eq1 = studio.registerEquipment(Equipment(0, "Neumann U87", EquipmentType::MIC, 15.0, true, true));
@@ -383,8 +374,8 @@ namespace {
 
         const int c1 = studio.registerClient(Client(0, "Клиент А", "+375296000001", "ca@br.by", "BA", 15.0));
         const int c2 = studio.registerClient(Client(0, "Клиент Б", "+375296000002", "cb@br.by", "BB", 0.0));
-        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер А", "+375296000003", "ea@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 20.0, 5));
-        const int e2 = studio.registerEngineer(SoundEngineer(0, "Инженер Б", "+375296000004", "eb@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 25.0, 6));
+        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер А", "+375296000003", "ea@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{20.0, SoundEngineer::kDefaultPerTrackPercent}, 5));
+        const int e2 = studio.registerEngineer(SoundEngineer(0, "Инженер Б", "+375296000004", "eb@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 6));
         const int pr1 = studio.registerProducer(Producer(0, "Продюсер А", "+375296000005", "pa@br.by", "рок", 35.0));
         const int r1 = studio.registerRoom(StudioRoom(0, "Зал 1", 40.0, 32.0));
         const int r2 = studio.registerRoom(StudioRoom(0, "Зал 2", 60.0, 48.0));
@@ -440,7 +431,7 @@ namespace {
             const std::vector<int> rentals = (stType == SessionType::RECORDING) ? std::vector<int>{ eqRent } : std::vector<int>{};
             const int targetRoom = (stType == SessionType::RECORDING) ? r1 : r2;
 
-            const double est = studio.estimateCost(stType, 5, 2.0, targetRoom, e2, c1, pr1, rentals);
+            const double est = studio.estimateCost(stType, 5, 2.0, CostParticipants{targetRoom, e2, c1, pr1}, rentals);
 
             SessionData sd = makeSessionBase(c1, e2, targetRoom, (stType == SessionType::REHEARSAL ? 0 : p1), startDt, 2.0);
             sd.producerId = pr1;
@@ -455,25 +446,25 @@ namespace {
 
         // Неверные id и часы в estimateCost
         expectThrows<NotFoundException>([&studio, &e2] {
-            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, 9999, e2);
+            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, CostParticipants{9999, e2, 0, 0});
             });
         expectThrows<NotFoundException>([&studio, &r2] {
-            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, r2, 9999);
+            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, CostParticipants{r2, 9999, 0, 0});
             });
         expectThrows<NotFoundException>([&studio, &r2, &e2] {
-            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, r2, e2, 9999);
+            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, CostParticipants{r2, e2, 9999, 0});
             });
         expectThrows<NotFoundException>([&studio, &r2, &e2, &c1] {
-            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, r2, e2, c1, 9999);
+            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, CostParticipants{r2, e2, c1, 9999});
             });
         expectThrows<NotFoundException>([&studio, &r2, &e2, &c1] {
-            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, r2, e2, c1, 0, { 9999 });
+            studio.estimateCost(SessionType::REHEARSAL, 2, 1.0, CostParticipants{r2, e2, c1, 0}, { 9999 });
             });
         expectThrows<ValidationException>([&studio, &r2, &e2] {
-            studio.estimateCost(SessionType::REHEARSAL, 2, 0.2, r2, e2);
+            studio.estimateCost(SessionType::REHEARSAL, 2, 0.2, CostParticipants{r2, e2, 0, 0});
             });
         expectThrows<ValidationException>([&studio, &r2, &e2] {
-            studio.estimateCost(SessionType::REHEARSAL, 0, 1.0, r2, e2);
+            studio.estimateCost(SessionType::REHEARSAL, 0, 1.0, CostParticipants{r2, e2, 0, 0});
             });
 
         // Целостность удаления клиента, проекта, инженера и статистика заявок
@@ -606,11 +597,11 @@ namespace {
         auth.bootstrapAdmin("admin", "Vault#Key2026", "Vault#Key2026");
         auth.login("admin", "Vault#Key2026", now);
 
-        const int engId = studio.registerEngineer(SoundEngineer(0, "Инженер", "+375298000001", "eng@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 25.0, 3));
+        const int engId = studio.registerEngineer(SoundEngineer(0, "Инженер", "+375298000001", "eng@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 3));
         auth.createStaffAccount("eng_user", "Studio#Mix2026", Role::ENGINEER, engId);
 
         const int r1 = studio.registerRoom(StudioRoom(0, "Зал 1", 40.0, 32.0));
-        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер 2", "+375298000002", "eng2@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 25.0, 3));
+        const int e1 = studio.registerEngineer(SoundEngineer(0, "Инженер 2", "+375298000002", "eng2@br.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 3));
         (void)e1;
         auth.logout();
 

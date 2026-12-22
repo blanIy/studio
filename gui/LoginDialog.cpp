@@ -14,6 +14,7 @@
 #include <QVBoxLayout>
 
 #include "AppContext.h"
+#include "UiKit.h"
 #include "Branding.h"
 #include "Exceptions.h"
 #include "Icons.h"
@@ -59,15 +60,7 @@ LoginDialog::LoginDialog(AppContext& context, ThemeManager& themeManager, QWidge
     setMinimumSize(440, 520);
     setModal(true);
 
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(16, 16, 16, 16);
-    rootLayout->setSpacing(0);
-
-    auto* scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setFrameShape(QFrame::NoFrame);
-    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    rootLayout->addWidget(scrollArea);
+    auto* scrollArea = ui::dialogScroll(this);
 
     auto* scrollContent = new QWidget(scrollArea);
     scrollContent->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);

@@ -92,8 +92,21 @@ void Tariff::validate() const {
 }
 
 std::string Tariff::toRecord(int serviceId) const {
-    return "TARIFF|" + std::to_string(serviceId) + "|" + std::to_string(id) + "|" + util::escape(name) + "|" +
-           util::num(price) + "|" + util::escape(note) + "|" + util::num(slotHours) + "|" + std::to_string(slotRoomId);
+    return util::buildRecord(
+        "TARIFF|",
+        serviceId,
+        "|",
+        id,
+        "|",
+        util::escape(name),
+        "|",
+        util::num(price),
+        "|",
+        util::escape(note),
+        "|",
+        util::num(slotHours),
+        "|",
+        slotRoomId);
 }
 
 Tariff Tariff::fromFields(const std::vector<std::string>& f, int& serviceId) {
@@ -113,15 +126,14 @@ Tariff Tariff::fromFields(const std::vector<std::string>& f, int& serviceId) {
 
 // ---------- Service ----------
 
-Service::Service(int id, std::string name, std::string shortDescription, std::string fullDescription,
-                 std::string imageKey, WizardTemplate tpl, SkillSet skills, int sortOrder)
+Service::Service(ServicePosition position, std::string name, std::string shortDescription, std::string fullDescription, std::string imageKey, WizardTemplate tpl, SkillSet skills)
     : template_(tpl), requiredSkills_(skills) {
-    setId(id);
+    setId(position.id);
     setName(std::move(name));
     setShortDescription(std::move(shortDescription));
     setFullDescription(std::move(fullDescription));
     setImageKey(std::move(imageKey));
-    setSortOrder(sortOrder);
+    setSortOrder(position.sortOrder);
 }
 
 void Service::requireModelTemplate(ServiceModel m, WizardTemplate t) {
@@ -241,10 +253,29 @@ void Service::removeTariff(int tariffId) {
 }
 
 std::string Service::toRecord() const {
-    return "SERVICE|" + std::to_string(id_) + "|" + util::escape(name_) + "|" + util::escape(shortDescription_) + "|" +
-           util::escape(fullDescription_) + "|" + util::escape(imageKey_) + "|" + (active_ ? "1" : "0") + "|" +
-           std::to_string(sortOrder_) + "|" + toString(template_) + "|" + std::to_string(requiredSkills_.bits()) + "|" +
-           toString(model()) + "|" + extraField();
+    return util::buildRecord(
+        "SERVICE|",
+        id_,
+        "|",
+        util::escape(name_),
+        "|",
+        util::escape(shortDescription_),
+        "|",
+        util::escape(fullDescription_),
+        "|",
+        util::escape(imageKey_),
+        "|",
+        (active_ ? "1" : "0"),
+        "|",
+        sortOrder_,
+        "|",
+        toString(template_),
+        "|",
+        requiredSkills_.bits(),
+        "|",
+        toString(model()),
+        "|",
+        extraField());
 }
 
 std::vector<std::string> Service::tariffRecords() const {
@@ -276,13 +307,13 @@ std::unique_ptr<Service> serviceFromFields(const std::vector<std::string>& f) {
     switch (serviceModelFromString(f[9])) {
         using enum ServiceModel;
         case HOURLY:
-            s = std::make_unique<HourlyService>(id, f[1], f[2], f[3], f[4], hourlyModeFromString(f[10]), skills, order);
+            s = std::make_unique<HourlyService>(ServicePosition{id, order}, f[1], f[2], f[3], f[4], hourlyModeFromString(f[10]), skills);
             break;
         case PER_TRACK:
             s = std::make_unique<PerTrackService>(id, f[1], f[2], f[3], f[4], skills, order);
             break;
         case FIXED:
-            s = std::make_unique<FixedTariffService>(id, f[1], f[2], f[3], f[4], tpl, skills, order);
+            s = std::make_unique<FixedTariffService>(ServicePosition{id, order}, f[1], f[2], f[3], f[4], tpl, skills);
             break;
     }
     if (s->wizardTemplate() != tpl) throw ValidationException("шаблон мастера не соответствует модели услуги");
@@ -292,10 +323,8 @@ std::unique_ptr<Service> serviceFromFields(const std::vector<std::string>& f) {
 
 // ---------- HourlyService ----------
 
-HourlyService::HourlyService(int id, std::string name, std::string shortDescription, std::string fullDescription,
-                             std::string imageKey, HourlyMode mode, SkillSet skills, int sortOrder)
-    : Service(id, std::move(name), std::move(shortDescription), std::move(fullDescription), std::move(imageKey),
-              WizardTemplate::SLOT, skills, sortOrder),
+HourlyService::HourlyService(ServicePosition position, std::string name, std::string shortDescription, std::string fullDescription, std::string imageKey, HourlyMode mode, SkillSet skills)
+    : Service(ServicePosition{position.id, position.sortOrder}, std::move(name), std::move(shortDescription), std::move(fullDescription), std::move(imageKey), WizardTemplate::SLOT, skills),
       mode_(mode) {}
 
 void HourlyService::validateParams(const ServiceParams& p) const {
@@ -328,8 +357,7 @@ double HourlyService::slotHours(const ServiceParams& p) const {
 
 PerTrackService::PerTrackService(int id, std::string name, std::string shortDescription, std::string fullDescription,
                                  std::string imageKey, SkillSet skills, int sortOrder)
-    : Service(id, std::move(name), std::move(shortDescription), std::move(fullDescription), std::move(imageKey),
-              WizardTemplate::PER_TRACK_ORDER, skills, sortOrder) {}
+    : Service(ServicePosition{id, sortOrder}, std::move(name), std::move(shortDescription), std::move(fullDescription), std::move(imageKey), WizardTemplate::PER_TRACK_ORDER, skills) {}
 
 void PerTrackService::validateParams(const ServiceParams& p) const {
     tariff(p.tariffId);
@@ -356,11 +384,8 @@ double PerTrackService::slotHours(const ServiceParams& p) const {
 
 // ---------- FixedTariffService ----------
 
-FixedTariffService::FixedTariffService(int id, std::string name, std::string shortDescription,
-                                       std::string fullDescription, std::string imageKey, WizardTemplate tpl,
-                                       SkillSet skills, int sortOrder)
-    : Service(id, std::move(name), std::move(shortDescription), std::move(fullDescription), std::move(imageKey),
-              (requireModelTemplate(ServiceModel::FIXED, tpl), tpl), skills, sortOrder) {}
+FixedTariffService::FixedTariffService(ServicePosition position, std::string name, std::string shortDescription, std::string fullDescription, std::string imageKey, WizardTemplate tpl, SkillSet skills)
+    : Service(ServicePosition{position.id, position.sortOrder}, std::move(name), std::move(shortDescription), std::move(fullDescription), std::move(imageKey), (requireModelTemplate(ServiceModel::FIXED, tpl), tpl), skills) {}
 
 void FixedTariffService::validateParams(const ServiceParams& p) const {
     const Tariff& t = tariff(p.tariffId);

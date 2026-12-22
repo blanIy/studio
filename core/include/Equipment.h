@@ -43,7 +43,6 @@ private:
     std::ostream& writeTo(std::ostream& os) const;
     friend std::ostream& operator<<(std::ostream& os, const Equipment& e) { return e.writeTo(os); }
 
-private:
     std::istream& readFrom(std::istream& is);
     friend std::istream& operator>>(std::istream& is, Equipment& e) { return e.readFrom(is); }
 };

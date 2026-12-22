@@ -35,6 +35,12 @@ foreach(test_src IN LISTS TEST_SOURCES)
     add_executable(${test_name} ${test_src})
     target_link_libraries(${test_name} PRIVATE StudioCore)
     studio_warnings(${test_name})
+    # Self-tests must execute their assertions in every build configuration.
+    if(MSVC)
+        target_compile_options(${test_name} PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(${test_name} PRIVATE -UNDEBUG)
+    endif()
     add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
 

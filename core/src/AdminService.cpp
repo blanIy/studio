@@ -44,8 +44,7 @@ void AdminService::removeClient(int clientId) {
 
 int AdminService::addEngineer(const EngineerForm& form) {
     auth_.require(Permission::ManageStaff);
-    SoundEngineer e(0, form.name, form.phone, form.email, form.skills, form.payRatePerHour, form.experienceYears,
-                    form.perTrackPercent);
+    SoundEngineer e(0, form.name, form.phone, form.email, form.skills, EngineerRates{form.payRatePerHour, form.perTrackPercent}, form.experienceYears);
     return studio_.registerEngineer(std::move(e));
 }
 

@@ -1,5 +1,9 @@
 ﻿#include "Utils.h"
 
+#include <cmath>
+#include <locale>
+#include <format>
+#include <cstddef>
 #include <string_view>
 #include <cstdio>
 #include <stdexcept>
@@ -24,12 +28,13 @@ std::string toLowerUtf8(const std::string& s) {
     std::string out;
     out.reserve(s.size());
     for (std::size_t i = 0; i < s.size();) {
-        const auto c = static_cast<unsigned char>(s[i]);
-        if (c < 0x80) {
-            out.push_back(static_cast<char>(std::tolower(c)));
+        const auto c = static_cast<std::byte>(s[i]);
+        if (c < std::byte{0x80}) {
+            out.push_back(static_cast<char>(std::tolower(std::to_integer<unsigned char>(c))));
             ++i;
-        } else if ((c & 0xE0) == 0xC0 && i + 1 < s.size()) {
-            unsigned cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu);
+        } else if ((c & std::byte{0xE0}) == std::byte{0xC0} && i + 1 < s.size()) {
+            unsigned cp = ((std::to_integer<unsigned>(c) & 0x1Fu) << 6) |
+                          (std::to_integer<unsigned>(static_cast<std::byte>(s[i + 1])) & 0x3Fu);
             if (cp >= 0x410 && cp <= 0x42F) cp += 32;        // А-Я -> а-я
             else if (cp >= 0x400 && cp <= 0x40F) cp += 80;   // Ё, Ў, І и др. -> ё, ў, і
             out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
@@ -130,9 +135,13 @@ std::string num(double v) {
 }
 
 std::string formatMoney(double v) {
-    std::ostringstream o;
-    o << std::fixed << std::setprecision(2) << v << " BYN";
-    return o.str();
+    if (!std::isfinite(v)) {
+        // MSVC streams distinguish -nan(ind); preserve that legacy spelling.
+        std::ostringstream special;
+        special << v;
+        return std::format("{} BYN", special.str());
+    }
+    return std::format(std::locale(), "{:.2Lf} BYN", v);
 }
 
 std::string readLine(std::istream& is, const std::string& prompt) {
@@ -147,8 +156,9 @@ double readDouble(std::istream& is, const std::string& prompt) { return parseDou
 
 std::size_t utf8Length(const std::string& s) {
     std::size_t n = 0;
-    for (unsigned char ch : s) {
-        if ((ch & 0xC0) != 0x80) ++n;  // байты-продолжения 10xxxxxx не считаются
+    for (char raw : s) {
+        const auto ch = static_cast<std::byte>(raw);
+        if ((ch & std::byte{0xC0}) != std::byte{0x80}) ++n;  // байты-продолжения 10xxxxxx не считаются
     }
     return n;
 }

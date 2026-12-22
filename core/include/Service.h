@@ -44,6 +44,8 @@ struct Tariff {
 
 // Услуга каталога. Наследники различаются моделью расчёта цены (а не конкретной услугой),
 // поэтому администратор может добавлять новые услуги без нового кода.
+struct ServicePosition { int id; int sortOrder; };
+
 class Service {
 public:
     static constexpr std::size_t kMaxNameLength = 80;
@@ -102,8 +104,7 @@ public:
     std::vector<std::string> tariffRecords() const;
 
 protected:
-    Service(int id, std::string name, std::string shortDescription, std::string fullDescription,
-            std::string imageKey, WizardTemplate tpl, SkillSet skills, int sortOrder);
+    Service(ServicePosition position, std::string name, std::string shortDescription, std::string fullDescription, std::string imageKey, WizardTemplate tpl, SkillSet skills);
 
     static void requireModelTemplate(ServiceModel m, WizardTemplate t);
 
@@ -130,8 +131,7 @@ std::unique_ptr<Service> serviceFromFields(const std::vector<std::string>& f);
 // Цена часа берётся у зала (запись или аренда). Тарифов нет.
 class HourlyService : public Service {
 public:
-    HourlyService(int id, std::string name, std::string shortDescription, std::string fullDescription,
-                  std::string imageKey, HourlyMode mode, SkillSet skills, int sortOrder);
+    HourlyService(ServicePosition position, std::string name, std::string shortDescription, std::string fullDescription, std::string imageKey, HourlyMode mode, SkillSet skills);
     HourlyMode mode() const { return mode_; }
     ServiceModel model() const override { return ServiceModel::HOURLY; }
     bool usesTariffs() const override { return false; }
@@ -163,8 +163,7 @@ public:
 // Цена тарифа целиком. Тариф может включать слот записи (например, «Песня в подарок»).
 class FixedTariffService : public Service {
 public:
-    FixedTariffService(int id, std::string name, std::string shortDescription, std::string fullDescription,
-                       std::string imageKey, WizardTemplate tpl, SkillSet skills, int sortOrder);
+    FixedTariffService(ServicePosition position, std::string name, std::string shortDescription, std::string fullDescription, std::string imageKey, WizardTemplate tpl, SkillSet skills);
     ServiceModel model() const override { return ServiceModel::FIXED; }
     bool usesTariffs() const override { return true; }
     void validateParams(const ServiceParams& p) const override;

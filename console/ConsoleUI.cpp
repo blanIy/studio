@@ -313,13 +313,10 @@ void ConsoleUI::roomsMenu() {
             items.emplace_back("Удалить оборудование"); codes.push_back(9);
         }
 
-        const int c = choose("ЗАЛЫ И ОБОРУДОВАНИЕ", items);
-        if (c == 0) return;
-        if (c < 1 || static_cast<std::size_t>(c) > codes.size()) {
-            std::cout << "Нет такого пункта.\n";
-            continue;
-        }
-        const int code = codes[static_cast<std::size_t>(c - 1)];
+        const auto selected = chooseCode("ЗАЛЫ И ОБОРУДОВАНИЕ", items, codes);
+        if (!selected.has_value()) return;
+        if (*selected < 0) continue;
+        const int code = *selected;
         guarded([&code, this] { handleRoomChoice(code); });
     }
 }
@@ -349,13 +346,10 @@ void ConsoleUI::projectsMenu() {
             items.emplace_back("Удалить"); codes.push_back(4);
         }
 
-        const int c = choose("ПРОЕКТЫ", items);
-        if (c == 0) return;
-        if (c < 1 || static_cast<std::size_t>(c) > codes.size()) {
-            std::cout << "Нет такого пункта.\n";
-            continue;
-        }
-        const int code = codes[static_cast<std::size_t>(c - 1)];
+        const auto selected = chooseCode("ПРОЕКТЫ", items, codes);
+        if (!selected.has_value()) return;
+        if (*selected < 0) continue;
+        const int code = *selected;
         guarded([&code, &user, &role, this] { handleProjectChoice(code, user, role); });
     }
 }
@@ -408,13 +402,10 @@ void ConsoleUI::sessionsMenu() {
             items.emplace_back("Найти свободное окно"); codes.push_back(6);
         }
 
-        const int c = choose("СЕССИИ", items);
-        if (c == 0) return;
-        if (c < 1 || static_cast<std::size_t>(c) > codes.size()) {
-            std::cout << "Нет такого пункта.\n";
-            continue;
-        }
-        const int code = codes[static_cast<std::size_t>(c - 1)];
+        const auto selected = chooseCode("СЕССИИ", items, codes);
+        if (!selected.has_value()) return;
+        if (*selected < 0) continue;
+        const int code = *selected;
         guarded([&code, &user, &role, this] { handleSessionChoice(code, user, role); });
     }
 }
@@ -770,4 +761,15 @@ void ConsoleUI::handleReportChoice(int c) const {
         break;
     default: std::cout << "Нет такого пункта.\n";
     }
+}
+
+std::optional<int> ConsoleUI::chooseCode(const std::string& title, const std::vector<std::string>& items,
+                                         const std::vector<int>& codes) const {
+    const int choice = choose(title, items);
+    if (choice == 0) return std::nullopt;
+    if (choice < 1 || static_cast<std::size_t>(choice) > codes.size()) {
+        std::cout << "Нет такого пункта.\n";
+        return -1;
+    }
+    return codes[static_cast<std::size_t>(choice - 1)];
 }

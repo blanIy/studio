@@ -11,11 +11,13 @@ std::string toString(TrackVersion v);
 std::string versionLabel(TrackVersion v);
 TrackVersion trackVersionFromString(const std::string& s);
 
+struct TrackOwnership { int projectId; int uploadedByUserId; };
+struct TrackTiming { int durationSeconds; DateTime addedAt; };
+
 class Track {
 public:
     Track() = default;
-    Track(int id, int projectId, const std::string& title, TrackVersion version, const std::string& relativePath,
-        int durationSeconds, DateTime addedAt, int uploadedByUserId, const std::string& note = "");
+    Track(int id, TrackOwnership ownership, const std::string& title, TrackVersion version, const std::string& relativePath, TrackTiming timing, const std::string& note = "");
 
     int getId() const { return id_; }
     int getProjectId() const { return projectId_; }

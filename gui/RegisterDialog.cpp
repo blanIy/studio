@@ -14,6 +14,7 @@
 #include <QVBoxLayout>
 
 #include "AppContext.h"
+#include "UiKit.h"
 #include "Branding.h"
 #include "Exceptions.h"
 #include "PasswordField.h"
@@ -37,15 +38,7 @@ RegisterDialog::RegisterDialog(AppContext& context,
     setMinimumSize(480, 480);
     setModal(true);
 
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(16, 16, 16, 16);
-    rootLayout->setSpacing(0);
-
-    auto* scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setFrameShape(QFrame::NoFrame);
-    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    rootLayout->addWidget(scrollArea);
+    auto* scrollArea = ui::dialogScroll(this);
 
     auto* container = new QWidget(scrollArea);
     scrollArea->setWidget(container);

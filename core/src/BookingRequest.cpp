@@ -1,5 +1,6 @@
 ﻿#include "BookingRequest.h"
 
+#include <format>
 #include <iostream>
 
 #include "Exceptions.h"
@@ -168,13 +169,37 @@ std::string BookingRequest::toRecord() const {
     const std::string decidedStr =
         (d_.status == RequestStatus::PENDING) ? std::string() : d_.decidedAt.toString();
 
-    return "REQUEST|" + std::to_string(d_.id) + "|" + std::to_string(d_.clientId) + "|" +
-        std::to_string(d_.projectId) + "|" + ::toString(d_.type) + "|" +
-        std::to_string(d_.typeParam) + "|" + d_.desiredStart.toString() + "|" +
-        util::num(d_.hours) + "|" + std::to_string(d_.preferredRoomId) + "|" +
-        std::to_string(d_.preferredEngineerId) + "|" + util::escape(d_.comment) + "|" +
-        d_.createdAt.toString() + "|" + ::toString(d_.status) + "|" + decidedStr + "|" +
-        util::escape(d_.decisionNote) + "|" + std::to_string(d_.sessionId);
+    return util::buildRecord(
+        "REQUEST|",
+        d_.id,
+        "|",
+        d_.clientId,
+        "|",
+        d_.projectId,
+        "|",
+        ::toString(d_.type),
+        "|",
+        d_.typeParam,
+        "|",
+        d_.desiredStart.toString(),
+        "|",
+        util::num(d_.hours),
+        "|",
+        d_.preferredRoomId,
+        "|",
+        d_.preferredEngineerId,
+        "|",
+        util::escape(d_.comment),
+        "|",
+        d_.createdAt.toString(),
+        "|",
+        ::toString(d_.status),
+        "|",
+        decidedStr,
+        "|",
+        util::escape(d_.decisionNote),
+        "|",
+        d_.sessionId);
 }
 
 BookingRequest BookingRequest::fromFields(const std::vector<std::string>& f) {

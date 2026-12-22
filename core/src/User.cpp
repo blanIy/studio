@@ -1,5 +1,6 @@
 ﻿#include "User.h"
 
+#include <format>
 #include <algorithm>
 #include <cctype>
 #include <iostream>
@@ -47,15 +48,14 @@ Role roleFromString(const std::string& s) {
     throw ValidationException("неизвестная роль пользователя: " + s);
 }
 
-User::User(int id, const std::string& login, const std::string& salt, const std::string& passwordHash, Role role,
-    int linkedPersonId, int failedAttempts, long long lockedUntilMinutes)
+User::User(int id, const std::string& login, const std::string& salt, const std::string& passwordHash, Role role, int linkedPersonId, LoginSecurityState security)
     : login_(util::trim(login)),
     salt_(util::trim(salt)),
     passwordHash_(util::trim(passwordHash)),
     role_(role),
     linkedPersonId_(linkedPersonId),
-    failedAttempts_(failedAttempts),
-    lockedUntilMinutes_(lockedUntilMinutes) {
+    failedAttempts_(security.failedAttempts),
+    lockedUntilMinutes_(security.lockedUntilMinutes) {
     setId(id);
     if (const auto loginErrors = PasswordPolicy::validateLogin(login_); !loginErrors.empty()) {
         throw ValidationException(loginErrors.front());
@@ -124,9 +124,23 @@ void User::resetFailures() {
 }
 
 std::string User::toRecord() const {
-    return "USER|" + std::to_string(id_) + "|" + util::escape(login_) + "|" + salt_ + "|" + passwordHash_ + "|" +
-        toString(role_) + "|" + std::to_string(linkedPersonId_) + "|" + std::to_string(failedAttempts_) + "|" +
-        std::to_string(lockedUntilMinutes_);
+    return util::buildRecord(
+        "USER|",
+        id_,
+        "|",
+        util::escape(login_),
+        "|",
+        salt_,
+        "|",
+        passwordHash_,
+        "|",
+        toString(role_),
+        "|",
+        linkedPersonId_,
+        "|",
+        failedAttempts_,
+        "|",
+        lockedUntilMinutes_);
 }
 
 User User::fromFields(const std::vector<std::string>& f) {
@@ -145,7 +159,7 @@ User User::fromFields(const std::vector<std::string>& f) {
     catch (const std::exception&) {
         throw ValidationException("поле «lockedUntil» должно быть целым числом");
     }
-    return User(id, f[1], f[2], f[3], role, linkedId, failed, lockedUntil);
+    return User(id, f[1], f[2], f[3], role, linkedId, LoginSecurityState{failed, lockedUntil});
 }
 
 std::ostream& User::writeTo(std::ostream& os) const {

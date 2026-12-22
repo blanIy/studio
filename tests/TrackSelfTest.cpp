@@ -1,5 +1,6 @@
 ﻿#include <array>
 #include <cassert>
+#include "TestAssertions.h"
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -23,17 +24,7 @@
 
 namespace {
 
-    template <typename Ex, typename Fn>
-    void expectThrows(Fn&& fn) {
-        bool caught = false;
-        try {
-            fn();
-        }
-        catch (const Ex&) {
-            caught = true;
-        }
-        assert(caught);
-    }
+    using testsupport::expectThrows;
 
     void writeU32LE(std::ofstream& out, std::uint32_t v) {
         const std::array<char, 4> bytes = {{
@@ -87,22 +78,22 @@ namespace {
         const DateTime now(2026, 12, 3, 12, 0);
 
         expectThrows<ValidationException>([&now] {
-            Track(0, 1, "", TrackVersion::DEMO, "1/a.wav", 10, now, 1);
+            Track(0, TrackOwnership{1, 1}, "", TrackVersion::DEMO, "1/a.wav", TrackTiming{10, now});
             });
         expectThrows<ValidationException>([&now] {
-            Track(0, 1, "Virus", TrackVersion::DEMO, "1/a.exe", 10, now, 1);
+            Track(0, TrackOwnership{1, 1}, "Virus", TrackVersion::DEMO, "1/a.exe", TrackTiming{10, now});
             });
         expectThrows<ValidationException>([&now] {
-            Track(0, 1, "Traversal", TrackVersion::DEMO, "../secret.wav", 10, now, 1);
+            Track(0, TrackOwnership{1, 1}, "Traversal", TrackVersion::DEMO, "../secret.wav", TrackTiming{10, now});
             });
         expectThrows<ValidationException>([&now] {
-            Track(0, 1, "Absolute", TrackVersion::DEMO, "/abs/path.wav", 10, now, 1);
+            Track(0, TrackOwnership{1, 1}, "Absolute", TrackVersion::DEMO, "/abs/path.wav", TrackTiming{10, now});
             });
         expectThrows<ValidationException>([&now] {
-            Track(0, 1, "Backslash", TrackVersion::DEMO, "1\\a.wav", 10, now, 1);
+            Track(0, TrackOwnership{1, 1}, "Backslash", TrackVersion::DEMO, "1\\a.wav", TrackTiming{10, now});
             });
 
-        Track valid(1, 2, "Demo Vocal", TrackVersion::DEMO, "2/1_Demo.wav", 187, now, 1, "черновик");
+        Track valid(1, TrackOwnership{2, 1}, "Demo Vocal", TrackVersion::DEMO, "2/1_Demo.wav", TrackTiming{187, now}, "черновик");
         assert(valid.formatDuration() == "3:07");
 
         const auto tmpDir = std::filesystem::current_path() / ".selftest_tmp" / "studio_wav_test";
@@ -140,8 +131,8 @@ namespace {
         auth.bootstrapAdmin("admin", "Studio@2026", "Studio@2026");
         auth.login("admin", "Studio@2026", now);
 
-        const int eng1 = studio.registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291111111", "v@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 30.0, 5));
-        const int eng2 = studio.registerEngineer(SoundEngineer(0, "Мария Ким", "+375292222222", "k@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 35.0, 7));
+        const int eng1 = studio.registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291111111", "v@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 5));
+        const int eng2 = studio.registerEngineer(SoundEngineer(0, "Мария Ким", "+375292222222", "k@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{35.0, SoundEngineer::kDefaultPerTrackPercent}, 7));
         auth.createStaffAccount("volkov", "Eng1@2026", Role::ENGINEER, eng1);
         auth.createStaffAccount("kim_eng", "Eng2@2026", Role::ENGINEER, eng2);
 

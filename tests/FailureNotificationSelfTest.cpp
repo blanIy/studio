@@ -1,6 +1,7 @@
 ﻿#include <algorithm>
 #include <format>
 #include <cassert>
+#include "TestAssertions.h"
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -26,21 +27,9 @@ namespace fs = std::filesystem;
 
 namespace {
 
-template <typename Ex, typename Fn>
-void expectThrows(Fn&& fn) {
-    bool caught = false;
-    try {
-        fn();
-    }
-    catch (const Ex&) {
-        caught = true;
-    }
-    assert(caught);
-}
+using testsupport::expectThrows;
 
-bool near(double a, double b) {
-    return std::fabs(a - b) < 0.005;
-}
+using testsupport::near;
 
 const DateTime kNow(2026, 12, 10, 9, 0);
 const std::string kTmp = "failure_test_tmp";
@@ -278,7 +267,7 @@ void testAdminSessionEditsNotify() {
     assert(countOf(e.st, e.clientUser, NotificationType::SESSION_RESCHEDULED) == 1);
     assert(countOf(e.st, e.volkovUser, NotificationType::SESSION_RESCHEDULED) == 1);
     // замена инженера: клиенту, новому и прежнему инженеру
-    e.st.registerEngineer(SoundEngineer(0, "Третий", "+375291000009", "t@s.by", SkillSet{Skill::RECORDING}, 20.0, 2));
+    e.st.registerEngineer(SoundEngineer(0, "Третий", "+375291000009", "t@s.by", SkillSet{Skill::RECORDING}, EngineerRates{20.0, SoundEngineer::kDefaultPerTrackPercent}, 2));
     e.auth.createStaffAccount("third_eng", "Third#Pass2026", Role::ENGINEER, 3);
     e.st.reassignSession(sid, 3, "Болезнь", kNow);
     assert(countOf(e.st, e.clientUser, NotificationType::SESSION_REASSIGNED) == 1);

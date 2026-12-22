@@ -1,5 +1,6 @@
 ﻿#include "Project.h"
 
+#include <format>
 #include <iostream>
 
 #include "Exceptions.h"
@@ -54,8 +55,17 @@ void Project::updateStatus(ProjectStatus next) {
 }
 
 std::string Project::toRecord() const {
-    return "PROJECT|" + std::to_string(id_) + "|" + std::to_string(clientId_) + "|" + util::escape(title_) + "|" +
-           util::escape(genre_) + "|" + toString(status_);
+    return util::buildRecord(
+        "PROJECT|",
+        id_,
+        "|",
+        clientId_,
+        "|",
+        util::escape(title_),
+        "|",
+        util::escape(genre_),
+        "|",
+        toString(status_));
 }
 
 Project Project::fromFields(const std::vector<std::string>& f) {

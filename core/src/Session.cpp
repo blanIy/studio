@@ -205,11 +205,35 @@ void Session::printInfo(std::ostream& os) const {
 }
 
 std::string Session::toRecord() const {
-    return "SESSION|" + toString(type()) + "|" + std::to_string(d_.id) + "|" + std::to_string(d_.clientId) + "|" +
-           std::to_string(d_.engineerId) + "|" + std::to_string(d_.roomId) + "|" + std::to_string(d_.projectId) +
-           "|" + std::to_string(d_.producerId) + "|" + d_.start.toString() + "|" + util::num(d_.durationHours) + "|" +
-           toString(d_.status) + "|" + util::joinInts(d_.rentedEquipmentIds) + "|" + std::to_string(param()) + "|" +
-           toString(d_.adminAction) + "|" + util::escape(d_.adminNote);
+    return util::buildRecord(
+        "SESSION|",
+        toString(type()),
+        "|",
+        d_.id,
+        "|",
+        d_.clientId,
+        "|",
+        d_.engineerId,
+        "|",
+        d_.roomId,
+        "|",
+        d_.projectId,
+        "|",
+        d_.producerId,
+        "|",
+        d_.start.toString(),
+        "|",
+        util::num(d_.durationHours),
+        "|",
+        toString(d_.status),
+        "|",
+        util::joinInts(d_.rentedEquipmentIds),
+        "|",
+        param(),
+        "|",
+        toString(d_.adminAction),
+        "|",
+        util::escape(d_.adminNote));
 }
 
 std::ostream& Session::writeTo(std::ostream& os) const {

@@ -1,5 +1,5 @@
 ﻿#ifdef NDEBUG
-#undef NDEBUG  // проверки должны работать и в Release
+#error AdminServiceSelfTest requires enabled assertions; use the CMake test target.
 #endif
 #include <cassert>
 #include <iostream>

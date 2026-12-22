@@ -98,9 +98,25 @@ std::string RescheduleOffer::toRecord() const {
         if (!opts.empty()) opts += ';';
         opts += std::format("{}@{}", std::to_string(o.roomId), o.start.toString());
     }
-    return "OFFER|" + std::to_string(d_.id) + "|" + std::to_string(d_.sessionId) + "|" + std::to_string(d_.itemId) + "|" +
-           std::to_string(d_.clientId) + "|" + d_.createdAt.toString() + "|" + toString(d_.status) + "|" + opts + "|" +
-           std::to_string(d_.chosenIndex) + "|" + util::escape(d_.reason);
+    return util::buildRecord(
+        "OFFER|",
+        d_.id,
+        "|",
+        d_.sessionId,
+        "|",
+        d_.itemId,
+        "|",
+        d_.clientId,
+        "|",
+        d_.createdAt.toString(),
+        "|",
+        toString(d_.status),
+        "|",
+        opts,
+        "|",
+        d_.chosenIndex,
+        "|",
+        util::escape(d_.reason));
 }
 
 RescheduleOffer RescheduleOffer::fromFields(const std::vector<std::string>& f) {

@@ -28,22 +28,9 @@ ContactsPage::ContactsPage(ThemeManager& themeManager, QWidget* parent)
     : QWidget(parent), themeManager_(themeManager) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(0, 0, 0, 0);
-
-    auto* scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setFrameShape(QFrame::NoFrame);
-    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    rootLayout->addWidget(scrollArea);
-
-    auto* container = new QWidget(scrollArea);
-    container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    scrollArea->setWidget(container);
-
-    auto* mainLayout = new QVBoxLayout(container);
-    mainLayout->setContentsMargins(24, 24, 24, 24);
-    mainLayout->setSpacing(16);
+    const auto page = ui::scrollPage(this);
+    auto* container = page.container;
+    auto* mainLayout = page.layout;
 
     auto* header = new PageHeader(
         QString::fromUtf8("Контакты"),
@@ -127,23 +114,9 @@ void ContactsPage::applyThemeIcons() {
 }
 
 void ContactsPage::relayoutCards() {
-    if (cards_.empty()) {
-        return;
-    }
-    while (std::unique_ptr<QLayoutItem> item{grid_->takeAt(0)}) {
-        // Destruction of the detached layout item is the work of this iteration.
-    }
-
-    int cols = 1;
-    if (width() >= 900) {
-        cols = 3;
-    }
-    else if (width() >= 560) {
-        cols = 2;
-    }
-
-    for (std::size_t i = 0; i < cards_.size(); ++i) {
-        const auto idx = static_cast<int>(i);
-        grid_->addWidget(cards_[i], idx / cols, idx % cols);
-    }
+    if (cards_.empty()) return;
+    int columns = 1;
+    if (width() >= 900) columns = 3;
+    else if (width() >= 560) columns = 2;
+    ui::arrangeCards(grid_, cards_, columns);
 }

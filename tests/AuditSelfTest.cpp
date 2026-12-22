@@ -2,6 +2,7 @@
 #include <string_view>
 #include <format>
 #include <cassert>
+#include "TestAssertions.h"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -26,17 +27,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-template <typename Ex, typename Fn>
-void expectThrows(Fn&& fn) {
-    bool caught = false;
-    try {
-        fn();
-    }
-    catch (const Ex&) {
-        caught = true;
-    }
-    assert(caught);
-}
+using testsupport::expectThrows;
 
 const DateTime kNow(2026, 12, 10, 9, 0);
 const std::string kTmp = "audit_test_tmp";

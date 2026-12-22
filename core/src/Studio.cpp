@@ -41,7 +41,7 @@ void Studio::logEvent(AuditCategory category, const std::string& msg) {
 }
 
 void Studio::audit(AuditCategory category, const std::string& text) {
-    AuditEntry entry(audit_.nextId(), currentTime(), actor_, category, text);
+    AuditEntry entry(audit_.nextId(), currentTime(), activityContext_.actor_, category, text);
     audit_.add(std::move(entry));
     while (audit_.size() > kMaxAuditEntries) {
         const int oldest = audit_.begin()->getId();
@@ -424,41 +424,41 @@ std::vector<int> Studio::notifyUser(int userId, NotificationData data) {
 }
 
 std::vector<int> Studio::notifyClient(int clientId, NotificationType type, std::string_view title,
-                                      std::string_view text, int orderId, int sessionId, int offerId,
+                                      std::string_view text, NotificationLinks links,
                                       std::string_view key) {
     std::vector<int> ids;
     for (const auto& u : users_) {
         if (u.getRole() != Role::CLIENT || u.getLinkedPersonId() != clientId) continue;
         NotificationData d;
-        d.type = type; d.title = title; d.text = text; d.orderId = orderId; d.sessionId = sessionId;
-        d.offerId = offerId; d.key = key;
+        d.type = type; d.title = title; d.text = text; d.orderId = links.orderId; d.sessionId = links.sessionId;
+        d.offerId = links.offerId; d.key = key;
         for (int id : notifyUser(u.getId(), std::move(d))) ids.push_back(id);
     }
     return ids;
 }
 
 std::vector<int> Studio::notifyEngineer(int engineerId, NotificationType type, std::string_view title,
-                                        std::string_view text, int orderId, int sessionId, int offerId,
+                                        std::string_view text, NotificationLinks links,
                                         std::string_view key) {
     std::vector<int> ids;
     for (const auto& u : users_) {
         if (u.getRole() != Role::ENGINEER || u.getLinkedPersonId() != engineerId) continue;
         NotificationData d;
-        d.type = type; d.title = title; d.text = text; d.orderId = orderId; d.sessionId = sessionId;
-        d.offerId = offerId; d.key = key;
+        d.type = type; d.title = title; d.text = text; d.orderId = links.orderId; d.sessionId = links.sessionId;
+        d.offerId = links.offerId; d.key = key;
         for (int id : notifyUser(u.getId(), std::move(d))) ids.push_back(id);
     }
     return ids;
 }
 
 std::vector<int> Studio::notifyAdmins(NotificationType type, std::string_view title, std::string_view text,
-                                      int orderId, int sessionId, int offerId, std::string_view key) {
+                                      NotificationLinks links, std::string_view key) {
     std::vector<int> ids;
     for (const auto& u : users_) {
         if (u.getRole() != Role::ADMIN) continue;
         NotificationData d;
-        d.type = type; d.title = title; d.text = text; d.orderId = orderId; d.sessionId = sessionId;
-        d.offerId = offerId; d.key = key;
+        d.type = type; d.title = title; d.text = text; d.orderId = links.orderId; d.sessionId = links.sessionId;
+        d.offerId = links.offerId; d.key = key;
         for (int id : notifyUser(u.getId(), std::move(d))) ids.push_back(id);
     }
     return ids;
@@ -739,11 +739,9 @@ double Studio::calculateSessionCost(int sessionId) const {
     return s.calculateCost(makeCostContext(s.roomId(), s.clientId(), s.producerId(), s.rentedEquipmentIds(), 0.0));
 }
 
-double Studio::estimateCost(SessionType type, int typeParam, double hours, int roomId, int engineerId,
-    int clientId, int producerId,
-    const std::vector<int>& rentedEquipmentIds, double trackPrice) const {
-    const StudioRoom& room = rooms_.get(roomId);
-    if (engineerId != 0) engineers_.get(engineerId);
+double Studio::estimateCost(SessionType type, int typeParam, double hours, CostParticipants participants, const std::vector<int>& rentedEquipmentIds, double trackPrice) const {
+    const StudioRoom& room = rooms_.get(participants.roomId);
+    if (participants.engineerId != 0) engineers_.get(participants.engineerId);
     for (int eqId : rentedEquipmentIds) {
         equipment_.get(eqId);
         if (!room.hasEquipment(eqId)) {
@@ -753,18 +751,18 @@ double Studio::estimateCost(SessionType type, int typeParam, double hours, int r
 
     SessionData dummy;
     dummy.id = 0;
-    dummy.clientId = clientId != 0 ? clientId : 1;
-    dummy.engineerId = engineerId;
-    dummy.roomId = roomId;
+    dummy.clientId = participants.clientId != 0 ? participants.clientId : 1;
+    dummy.engineerId = participants.engineerId;
+    dummy.roomId = participants.roomId;
     dummy.projectId = 0;
-    dummy.producerId = producerId;
+    dummy.producerId = participants.producerId;
     dummy.start = DateTime(2026, 1, 1, kOpenHour, 0);
     dummy.durationHours = hours;
     dummy.rentedEquipmentIds = rentedEquipmentIds;
     dummy.status = SessionStatus::PLANNED;
 
     const auto tempSession = makeSession(type, std::move(dummy), typeParam);
-    return tempSession->calculateCost(makeCostContext(roomId, clientId, producerId, rentedEquipmentIds, trackPrice));
+    return tempSession->calculateCost(makeCostContext(participants.roomId, participants.clientId, participants.producerId, rentedEquipmentIds, trackPrice));
 }
 
 int Studio::issueInvoice(int sessionId) {
@@ -893,8 +891,8 @@ void Studio::notifySessionChange(const Session& s, NotificationType type, const 
                                  const std::string& text, const DateTime&) {
     const OrderItem* item = orderItemOfSession(s.getId());
     const int orderId = item ? item->getOrderId() : 0;
-    notifyClient(s.clientId(), type, title, text, orderId, s.getId());
-    if (s.engineerId() != 0) notifyEngineer(s.engineerId(), type, title, text, orderId, s.getId());
+    notifyClient(s.clientId(), type, title, text, NotificationLinks{orderId, s.getId(), 0});
+    if (s.engineerId() != 0) notifyEngineer(s.engineerId(), type, title, text, NotificationLinks{orderId, s.getId(), 0});
 }
 
 // Полный возврат по оплаченной позиции сессии (отмена по вине студии). Возвращает возвращённую сумму.
@@ -908,7 +906,7 @@ double Studio::refundSessionItem(const Session& s, const DateTime& now) {
     if (amount > 0.0)
         notifyClient(s.clientId(), NotificationType::REFUND, "Возврат средств",
                      "По услуге «" + item.data().serviceName + "» возвращено " + util::formatMoney(amount) + ".",
-                     item.getOrderId(), s.getId());
+                     NotificationLinks{item.getOrderId(), s.getId(), 0});
     (void)now;
     return amount;
 }
@@ -958,12 +956,11 @@ void Studio::reassignSession(int sessionId, int newEngineerId, const std::string
     const int orderId = item ? item->getOrderId() : 0;
     notifyClient(s.clientId(), NotificationType::SESSION_REASSIGNED, "Изменён звукорежиссёр",
                  "В сеансе «" + describeSession(s) + "» назначен другой звукорежиссёр. Причина: " + util::trim(reason),
-                 orderId, sessionId);
-    notifyEngineer(newEngineerId, NotificationType::TASK_ASSIGNED, "Вам назначен сеанс", describeSession(s), orderId,
-                   sessionId);
+                 NotificationLinks{orderId, sessionId, 0});
+    notifyEngineer(newEngineerId, NotificationType::TASK_ASSIGNED, "Вам назначен сеанс", describeSession(s), NotificationLinks{orderId, sessionId, 0});
     if (oldEngineer != 0 && oldEngineer != newEngineerId)
         notifyEngineer(oldEngineer, NotificationType::SESSION_REASSIGNED, "Сеанс снят с вас",
-                       describeSession(s) + ". Причина: " + util::trim(reason), orderId, sessionId);
+                       describeSession(s) + ". Причина: " + util::trim(reason), NotificationLinks{orderId, sessionId, 0});
 }
 
 void Studio::cancelSessionByAdmin(int sessionId, const std::string& reason, const DateTime& now) {

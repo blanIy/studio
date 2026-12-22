@@ -87,6 +87,14 @@ struct Assignment {
     int engineerId = 0;
 };
 
+struct NotificationLinks {
+    int orderId = 0;
+    int sessionId = 0;
+    int offerId = 0;
+};
+
+struct CostParticipants { int roomId; int engineerId; int clientId = 0; int producerId = 0; };
+
 class Studio {
 public:
     static constexpr int kOpenHour = 8;
@@ -150,11 +158,11 @@ public:
     int roomOfEquipment(int equipmentId) const;  // 0, если оборудование на складе
 
     // Время и автор действий для журнала. Без часов берётся последнее известное время (из входа и операций с «now»).
-    void setClock(std::function<DateTime()> clock) { clock_ = std::move(clock); }
-    DateTime currentTime() const { return clock_ ? clock_() : lastNow_; }
-    void noteTime(const DateTime& t) { if (lastNow_ < t) lastNow_ = t; }
-    void setActor(std::string actor) { actor_ = std::move(actor); }
-    const std::string& actor() const { return actor_; }
+    void setClock(std::function<DateTime()> clock) { activityContext_.clock_ = std::move(clock); }
+    DateTime currentTime() const { return activityContext_.clock_ ? activityContext_.clock_() : activityContext_.lastNow_; }
+    void noteTime(const DateTime& t) { if (activityContext_.lastNow_ < t) activityContext_.lastNow_ = t; }
+    void setActor(std::string actor) { activityContext_.actor_ = std::move(actor); }
+    const std::string& actor() const { return activityContext_.actor_; }
     void audit(AuditCategory category, const std::string& text);
     const Repository<AuditEntry>& auditLog() const { return audit_; }
 
@@ -162,11 +170,11 @@ public:
     const Repository<Notification>& notifications() const { return notifications_; }
     Notification& notificationMutable(int id) { return notifications_.get(id); }
     std::vector<int> notifyClient(int clientId, NotificationType type, std::string_view title, std::string_view text,
-                                  int orderId = 0, int sessionId = 0, int offerId = 0, std::string_view key = "");
+                                  NotificationLinks links = {}, std::string_view key = "");
     std::vector<int> notifyEngineer(int engineerId, NotificationType type, std::string_view title, std::string_view text,
-                                    int orderId = 0, int sessionId = 0, int offerId = 0, std::string_view key = "");
+                                    NotificationLinks links = {}, std::string_view key = "");
     std::vector<int> notifyAdmins(NotificationType type, std::string_view title, std::string_view text,
-                                  int orderId = 0, int sessionId = 0, int offerId = 0, std::string_view key = "");
+                                  NotificationLinks links = {}, std::string_view key = "");
     std::vector<int> notifyUser(int userId, NotificationData data);
     void removeNotification(int id);
 
@@ -189,9 +197,7 @@ public:
     void cancelSession(int sessionId);
     void removePlannedSession(int sessionId);
     double calculateSessionCost(int sessionId) const;
-    double estimateCost(SessionType type, int typeParam, double hours, int roomId, int engineerId,
-        int clientId = 0, int producerId = 0,
-        const std::vector<int>& rentedEquipmentIds = {}, double trackPrice = 0.0) const;
+    double estimateCost(SessionType type, int typeParam, double hours, CostParticipants participants, const std::vector<int>& rentedEquipmentIds = {}, double trackPrice = 0.0) const;
     int issueInvoice(int sessionId);
     void payInvoice(int invoiceId, const DateTime& when);
     std::optional<DateTime> findFreeSlot(int roomId, int engineerId, const DateTime& day, double hours) const;
@@ -331,10 +337,15 @@ private:
     Repository<AuditEntry> audit_;
     Repository<Notification> notifications_;
     Repository<RescheduleOffer> offers_;
-    std::function<DateTime()> clock_;
-    DateTime lastNow_{2000, 1, 1, 0, 0};
-    std::string actor_ = "система";
+
     Repository<OrderItem> orderItems_;
     std::deque<std::string> activity_;
     std::function<void(const std::string&)> logger_;
+    struct ActivityContext {
+        std::function<DateTime()> clock_;
+        DateTime lastNow_{2000, 1, 1, 0, 0};
+        std::string actor_ = "система";
+    };
+    ActivityContext activityContext_;
+
 };

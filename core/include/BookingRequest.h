@@ -71,7 +71,6 @@ private:
 
     RequestData d_;
 
-private:
     std::ostream& writeTo(std::ostream& os) const;
     friend std::ostream& operator<<(std::ostream& os, const BookingRequest& r) { return r.writeTo(os); }
 };

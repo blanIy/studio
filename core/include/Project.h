@@ -40,7 +40,6 @@ private:
     std::ostream& writeTo(std::ostream& os) const;
     friend std::ostream& operator<<(std::ostream& os, const Project& p) { return p.writeTo(os); }
 
-private:
     std::istream& readFrom(std::istream& is);
     friend std::istream& operator>>(std::istream& is, Project& p) { return p.readFrom(is); }
 };

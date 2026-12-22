@@ -14,19 +14,12 @@
 #include "UiKit.h"
 
 PayrollPage::PayrollPage(AppContext& context, QWidget* parent) : PageBase(parent), context_(context) {
-    auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(24, 20, 24, 20);
-    root->setSpacing(12);
-    root->addWidget(new PageHeader(Format::ru("Мои начисления"), Format::ru("Учитываются состоявшиеся сеансы и выполненные заказы"), nullptr, this));
+    auto* root = ui::pageLayout(this, Format::ru("Мои начисления"), Format::ru("Учитываются состоявшиеся сеансы и выполненные заказы"));
     auto barOwner = std::make_unique<QHBoxLayout>();
     auto* bar = barOwner.get();
-    const QDate today = QDate::currentDate();
-    from_ = new QDateEdit(QDate(today.year(), today.month(), 1), this);
-    to_ = new QDateEdit(today, this);
-    for (QDateEdit* e : { from_, to_ }) {
-        e->setCalendarPopup(true);
-        e->setDisplayFormat(QStringLiteral("dd.MM.yyyy"));
-    }
+    const auto range = ui::dateRangeEditors(this);
+    from_ = range.from;
+    to_ = range.to;
     auto* apply = ui::button(Format::ru("Показать"), "primary", this);
     bar->addWidget(ui::label(Format::ru("С"), nullptr, this));
     bar->addWidget(from_);

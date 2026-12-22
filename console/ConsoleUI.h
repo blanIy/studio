@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,8 @@ public:
 private:
     int choose(const std::string& title, const std::vector<std::string>& items, const std::string& zeroLabel = "Назад") const;
     DateTime currentDateTime() const;
+    std::optional<int> chooseCode(const std::string& title, const std::vector<std::string>& items,
+                                  const std::vector<int>& codes) const;
 
     bool authScreen();
     void bootstrapScreen();

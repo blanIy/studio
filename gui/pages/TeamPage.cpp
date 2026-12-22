@@ -17,6 +17,7 @@
 #include <QVBoxLayout>
 
 #include "AppContext.h"
+#include "UiKit.h"
 #include "EmptyState.h"
 #include "PageHeader.h"
 #include "Person.h"
@@ -29,29 +30,10 @@ TeamPage::TeamPage(AppContext& context,
     : PageBase(parent), context_(context), themeManager_(themeManager) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(0, 0, 0, 0);
-
-    auto* scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setFrameShape(QFrame::NoFrame);
-    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    rootLayout->addWidget(scrollArea);
-
-    auto* container = new QWidget(scrollArea);
-    container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    scrollArea->setWidget(container);
-
-    auto* mainLayout = new QVBoxLayout(container);
-    mainLayout->setContentsMargins(24, 24, 24, 24);
-    mainLayout->setSpacing(16);
-
-    auto* header = new PageHeader(
-        QString::fromUtf8("Команда"),
-        QString::fromUtf8("Звукорежиссёры студии"),
-        nullptr,
-        container);
-    mainLayout->addWidget(header);
+    const auto page = ui::scrollPageWithHeader(this, QString::fromUtf8("Команда"),
+                                               QString::fromUtf8("Звукорежиссёры студии"));
+    auto* container = page.container;
+    auto* mainLayout = page.layout;
 
     auto gridOwner = std::make_unique<QGridLayout>();
     grid_ = gridOwner.get();
@@ -119,36 +101,15 @@ QPixmap TeamPage::makeAvatar(const QString& name) const {
 }
 
 void TeamPage::clearCards() {
-    while (std::unique_ptr<QLayoutItem> item{grid_->takeAt(0)}) {
-        // Destruction of the detached layout item is the work of this iteration.
-    }
-    for (QWidget* c : cards_) {
-        c->hide();
-        c->deleteLater();
-    }
-    cards_.clear();
+    ui::clearCards(grid_, cards_);
 }
 
 void TeamPage::relayoutCards() {
-    if (cards_.empty()) {
-        return;
-    }
-    while (std::unique_ptr<QLayoutItem> item{grid_->takeAt(0)}) {
-        // Destruction of the detached layout item is the work of this iteration.
-    }
-
-    int cols = 1;
-    if (width() >= 900) {
-        cols = 3;
-    }
-    else if (width() >= 560) {
-        cols = 2;
-    }
-
-    for (std::size_t i = 0; i < cards_.size(); ++i) {
-        const auto idx = static_cast<int>(i);
-        grid_->addWidget(cards_[i], idx / cols, idx % cols);
-    }
+    if (cards_.empty()) return;
+    int columns = 1;
+    if (width() >= 900) columns = 3;
+    else if (width() >= 560) columns = 2;
+    ui::arrangeCards(grid_, cards_, columns);
 }
 
 void TeamPage::refresh() {

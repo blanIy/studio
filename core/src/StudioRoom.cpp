@@ -42,8 +42,17 @@ StudioRoom& StudioRoom::operator-=(const Equipment& eq) {
 }
 
 std::string StudioRoom::toRecord() const {
-    return "ROOM|" + std::to_string(id_) + "|" + util::escape(name_) + "|" + util::num(recordingRatePerHour_) + "|" +
-           util::num(rentalRatePerHour_) + "|" + util::joinInts(equipmentIds_);
+    return util::buildRecord(
+        "ROOM|",
+        id_,
+        "|",
+        util::escape(name_),
+        "|",
+        util::num(recordingRatePerHour_),
+        "|",
+        util::num(rentalRatePerHour_),
+        "|",
+        util::joinInts(equipmentIds_));
 }
 
 StudioRoom StudioRoom::fromFields(const std::vector<std::string>& f) {

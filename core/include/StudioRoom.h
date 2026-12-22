@@ -49,7 +49,6 @@ private:
     std::ostream& writeTo(std::ostream& os) const;
     friend std::ostream& operator<<(std::ostream& os, const StudioRoom& r) { return r.writeTo(os); }
 
-private:
     std::istream& readFrom(std::istream& is);
     friend std::istream& operator>>(std::istream& is, StudioRoom& r) { return r.readFrom(is); }
 };

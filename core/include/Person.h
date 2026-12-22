@@ -87,6 +87,8 @@ private:
     friend std::istream& operator>>(std::istream& is, Client& c) { return c.readFrom(is); }
 };
 
+struct EngineerRates { double hourly; double perTrack; };
+
 class SoundEngineer : public Person {
 public:
     static constexpr double kDefaultPayRatePerHour = 25.0;
@@ -94,9 +96,7 @@ public:
     static constexpr double kMaxPercent = 100.0;
 
     SoundEngineer() = default;
-    SoundEngineer(int id, std::string name, std::string phone, std::string email, SkillSet skills,
-                  double payRatePerHour, int experienceYears,
-                  double perTrackPercent = kDefaultPerTrackPercent);
+    SoundEngineer(int id, std::string name, std::string phone, std::string email, SkillSet skills, EngineerRates rates, int experienceYears);
 
     const SkillSet& getSkills() const { return skills_; }
     bool hasSkill(Skill s) const { return skills_.has(s); }

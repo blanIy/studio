@@ -114,7 +114,6 @@ private:
     void validate() const;
     OrderItemData d_;
 
-private:
     std::ostream& writeTo(std::ostream& os) const;
     friend std::ostream& operator<<(std::ostream& os, const OrderItem& item) { return item.writeTo(os); }
 };

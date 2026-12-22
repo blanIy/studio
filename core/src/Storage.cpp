@@ -59,11 +59,12 @@ namespace {
 
 }
 
-void Storage::save(const Studio& studio, const std::string& path) {
-    const std::string tmpPath = path + ".tmp";
+void Storage::save(const Studio& studio, const std::filesystem::path& path) {
+    std::filesystem::path tmpPath = path;
+    tmpPath += ".tmp";
     {
         std::ofstream out(tmpPath, std::ios::trunc);
-        if (!out) throw FileException("не удалось открыть файл для записи: " + tmpPath);
+        if (!out) throw FileException("не удалось открыть файл для записи: " + tmpPath.string());
         out << kHeader << '|' << kVersion << '\n';
         for (const auto& x : studio.clients()) out << x.toRecord() << '\n';
         for (const auto& x : studio.engineers()) out << x.toRecord() << '\n';
@@ -86,14 +87,14 @@ void Storage::save(const Studio& studio, const std::string& path) {
         for (const auto& x : studio.notifications()) out << x.toRecord() << '\n';
         for (const auto& x : studio.auditLog()) out << x.toRecord() << '\n';
         out.flush();
-        if (!out) throw FileException("ошибка записи в файл: " + tmpPath);
+        if (!out) throw FileException("ошибка записи в файл: " + tmpPath.string());
     }
     std::error_code ec;
     std::filesystem::rename(tmpPath, path, ec);
     if (ec) {
         std::filesystem::remove(path, ec);
         std::filesystem::rename(tmpPath, path, ec);
-        if (ec) throw FileException("не удалось заменить файл " + path + ": " + ec.message());
+        if (ec) throw FileException("не удалось заменить файл " + path.string() + ": " + ec.message());
     }
 }
 

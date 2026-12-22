@@ -192,7 +192,7 @@ void addPeople(SeedContext& c, ExtendedSeedResult& res) {
         ++res.clients;
     }
     for (const EngineerSeed& e : kEngineers) {
-        c.engineerIds.push_back(st.registerEngineer(SoundEngineer(0, e.name, e.phone, e.email, e.skills, e.rate, e.years, e.percent)));
+        c.engineerIds.push_back(st.registerEngineer(SoundEngineer(0, e.name, e.phone, e.email, e.skills, EngineerRates{e.rate, e.percent}, e.years)));
         ++res.engineers;
     }
     st.registerProducer(Producer(0, "Артур Беляев", "+375291000021", "belyaev@studio.by", "хип-хоп", 25.0));

@@ -35,8 +35,19 @@ std::string Invoice::getReceiptDetails() const {
 }
 
 std::string Invoice::toRecord() const {
-    return "INVOICE|" + std::to_string(id_) + "|" + std::to_string(sessionId_) + "|" + std::to_string(clientId_) +
-           "|" + util::num(amount_) + "|" + (paid_ ? "1" : "0") + "|" + util::escape(paymentDate_);
+    return util::buildRecord(
+        "INVOICE|",
+        id_,
+        "|",
+        sessionId_,
+        "|",
+        clientId_,
+        "|",
+        util::num(amount_),
+        "|",
+        (paid_ ? "1" : "0"),
+        "|",
+        util::escape(paymentDate_));
 }
 
 Invoice Invoice::fromFields(const std::vector<std::string>& f) {

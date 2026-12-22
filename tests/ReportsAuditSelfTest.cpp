@@ -1,5 +1,6 @@
 ﻿#include <array>
 #include <cassert>
+#include "TestAssertions.h"
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -25,21 +26,9 @@ namespace fs = std::filesystem;
 
 namespace {
 
-template <typename Ex, typename Fn>
-void expectThrows(Fn&& fn) {
-    bool caught = false;
-    try {
-        fn();
-    }
-    catch (const Ex&) {
-        caught = true;
-    }
-    assert(caught);
-}
+using testsupport::expectThrows;
 
-bool near(double a, double b) {
-    return std::fabs(a - b) < 0.005;
-}
+using testsupport::near;
 
 const DateTime kNow(2026, 12, 10, 9, 0);
 const std::string kTmp = "reports_test_tmp";
@@ -271,8 +260,8 @@ void testEfficiency() {
     ReportService reports(st, auth);
     auth.bootstrapAdmin("admin", "Studio@2026", "Studio@2026");
     auth.login("admin", "Studio@2026", kNow);
-    const int a = st.registerEngineer(SoundEngineer(0, "Инженер А", "+375291000001", "a@s.by", SkillSet{Skill::RECORDING}, 25.0, 3));
-    const int b = st.registerEngineer(SoundEngineer(0, "Инженер Б", "+375291000002", "b@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, 30.0, 5));
+    const int a = st.registerEngineer(SoundEngineer(0, "Инженер А", "+375291000001", "a@s.by", SkillSet{Skill::RECORDING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 3));
+    const int b = st.registerEngineer(SoundEngineer(0, "Инженер Б", "+375291000002", "b@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 5));
     const int r1 = st.registerRoom(StudioRoom(0, "Зал 1", 70.0, 60.0));
     const int r2 = st.registerRoom(StudioRoom(0, "Зал 2", 50.0, 40.0));
     const int c1 = st.registerClient(Client(0, "Клиент 1", "+375293000001", "c1@s.by", "G1", 0));

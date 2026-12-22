@@ -64,6 +64,19 @@ private:
         double slotHours = 0.0;
     };
 
+    struct CommitContext {
+        int clientId;
+        const DateTime& now;
+        int orderId;
+        const std::filesystem::path& orderDir;
+        std::vector<std::function<void()>>& undo;
+        bool dirCreated = false;
+    };
+    std::vector<OrderFile> storeFiles(const std::vector<OrderFile>& checkedFiles, int itemId, CommitContext& context);
+    void applyPlan(Plan& plan, const std::vector<OrderFile>& checkedFiles, CommitContext& context);
+    void sendCheckoutNotifications(int clientId, int orderId, double total, const std::vector<Plan>& plans,
+                                   std::vector<int>& created, std::vector<std::function<void()>>& undo);
+
     int requireClient(Permission permission) const;
     Plan validate(const OrderItemData& data, int clientId, const DateTime& now, std::vector<OrderFile>* checkedFiles) const;
     void validateDetails(const OrderItemData& data, const Service& service, const Plan& plan, int clientId,

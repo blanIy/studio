@@ -11,14 +11,15 @@ std::string toString(Role r);
 std::string roleLabel(Role r);
 Role roleFromString(const std::string& s);
 
+struct LoginSecurityState { int failedAttempts = 0; long long lockedUntilMinutes = 0; };
+
 class User {
 public:
     static constexpr int kMaxFailedAttempts = 5;
     static constexpr long long kLockDurationMinutes = 5;
 
     User() = default;
-    User(int id, const std::string& login, const std::string& salt, const std::string& passwordHash, Role role,
-        int linkedPersonId = 0, int failedAttempts = 0, long long lockedUntilMinutes = 0);
+    User(int id, const std::string& login, const std::string& salt, const std::string& passwordHash, Role role, int linkedPersonId = 0, LoginSecurityState security = {});
 
     int getId() const { return id_; }
     const std::string& getLogin() const { return login_; }

@@ -66,6 +66,17 @@ int chooseSlotEngineer(const Studio& studio, const OrderItemData& d, SessionType
     return engineerId;
 }
 
+void rollbackActions(const std::vector<std::function<void()>>& undo) noexcept {
+        for (auto it = undo.rbegin(); it != undo.rend(); ++it) {
+            try {
+                (*it)();
+            }
+            catch (...) {
+                std::fputs("core/src/CheckoutService.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
+            }
+        }
+}
+
 // Диагностика не должна препятствовать возврату или подменять исходную ошибку.
 void auditFailedCheckout(Studio& studio, int clientId, const char* outcome) noexcept {
     try {
@@ -374,16 +385,6 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
 
     // Фаза 2: фиксация. Журнал отката выполняется в обратном порядке при любом сбое.
     std::vector<std::function<void()>> undo;
-    const auto rollback = [&undo]() {
-        for (auto it = undo.rbegin(); it != undo.rend(); ++it) {
-            try {
-                (*it)();
-            }
-            catch (...) {
-                std::fputs("core/src/CheckoutService.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
-            }
-        }
-    };
     std::vector<int> created;  // созданные уведомления: нужны журналу отката
     try {
         OrderData od;
@@ -396,122 +397,16 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
         undo.emplace_back([this, orderId]() { studio_.removeOrder(orderId); });
 
         const fs::path orderDir = mediaDir_ / "orders" / std::to_string(orderId);
-        bool dirCreated = false;
+        CommitContext commit{clientId, now, orderId, orderDir, undo};
 
         for (std::size_t i = 0; i < plans.size(); ++i) {
-            Plan& plan = plans[i];
-            OrderItem& item = *plan.item;
-            const OrderItemData& d = item.data();
-            const OrderItem backup = item;
-            const int itemId = item.getId();
-
-            const auto text = [&d](const char* key) { return util::trim(d.details.contains(key) ? d.details.at(key) : std::string()); };
-
-            // Проект по названию трека (повторное название использует тот же проект)
-            int projectId = 0;
-            if (const bool needsProject = plan.service->model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING; needsProject) {
-                const std::string title = text(DetailKey::kTrackTitle);
-                const std::string lower = util::toLowerUtf8(title);
-                const bool needsRecordingStage =
-                    plan.service->model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::MIXING;
-                projectId = findProjectByTitle(studio_, clientId, lower);
-                if (projectId == 0) {
-                    const std::string genre = text(DetailKey::kGenre);
-                    projectId = studio_.createProject(Project(0, clientId, title, genre.empty() ? kDefaultGenre : genre));
-                    const int newProjectId = projectId;
-                    undo.emplace_back([this, newProjectId]() { studio_.removeProject(newProjectId); });
-                }
-                // Материал принят: проект переходит на этап записи (откатить этап нельзя, он только вперёд)
-                if (needsRecordingStage && studio_.projects().get(projectId).getStatus() < ProjectStatus::RECORDING)
-                    studio_.advanceProject(projectId, ProjectStatus::RECORDING);
-            }
-
-            // Сессия по оплаченному слоту
-            int sessionId = 0;
-            int engineerId = 0;
-            if (plan.slotType) {
-                const SessionType type = *plan.slotType;
-                engineerId = chooseSlotEngineer(studio_, d, type, plan.slotHours);
-                RequestData rd;
-                rd.clientId = clientId;
-                rd.projectId = requiresProject(type) ? projectId : 0;
-                rd.type = type;
-                rd.typeParam = type == SessionType::RENTAL ? 1 : std::max(1, d.params.tracksCount);
-                rd.desiredStart = d.slotStart;
-                rd.hours = plan.slotHours;
-                rd.preferredRoomId = d.params.roomId;
-                rd.preferredEngineerId = engineerId;
-                rd.comment = "Оплачено в «Мои покупки»: " + d.serviceName;
-                const int requestId = studio_.submitRequest(rd, now);
-                ApprovalData ap;
-                ap.roomId = d.params.roomId;
-                ap.engineerId = engineerId;
-                ap.producerId = d.params.producerId;
-                ap.rentedEquipmentIds = d.params.rentedEquipmentIds;
-                sessionId = approveRequestWithCleanup(studio_, requestId, ap, now);
-                undo.emplace_back([this, requestId]() { studio_.discardRequest(requestId); });
-            }
-
-            // Копирование файлов в media/orders/<orderId>/
-            std::vector<OrderFile> stored;
-            for (std::size_t k = 0; k < checkedFiles[i].size(); ++k) {
-                const OrderFile& src = checkedFiles[i][k];
-                std::error_code ec;
-                if (!dirCreated) {
-                    fs::create_directories(orderDir, ec);
-                    if (ec) throw FileException("не удалось создать каталог заказа");
-                    dirCreated = true;
-                    undo.emplace_back([orderDir]() {
-                        std::error_code e;
-                        fs::remove_all(orderDir, e);
-                    });
-                }
-                const std::string ext = pathFromUtf8(src.path).extension().string();
-                const std::string name = std::format("{}_{}_{}{}",
-                    std::to_string(itemId), std::to_string(k + 1), safeStem(pathFromUtf8(src.path).filename().string()), ext);
-                fs::copy_file(pathFromUtf8(src.path), orderDir / name, fs::copy_options::none, ec);
-                if (ec) throw FileException("не удалось скопировать файл: " + src.path);
-                OrderFile dst;
-                dst.role = src.role;
-                dst.path = std::format("orders/{}/{}", std::to_string(orderId), name);
-                dst.sizeBytes = src.sizeBytes;
-                stored.push_back(std::move(dst));
-            }
-
-            // Возврат позиции выполняется первым (последним добавлен): проект и сессия освобождаются после него
-            undo.emplace_back([this, itemId, backup]() { studio_.orderItemMutable(itemId) = backup; });
-            item.applyPayment(orderId, plan.price, engineerId, sessionId, projectId, std::move(stored));
+            applyPlan(plans[i], checkedFiles[i], commit);
         }
 
-        // Уведомления: клиенту, звукорежиссёрам и администраторам (откатываются вместе с оплатой)
-        const auto keep = [&created](const std::vector<int>& newIds) { created.insert(created.end(), newIds.begin(), newIds.end()); };
-        undo.emplace_back([this, &created]() {
-            for (int id : created) studio_.removeNotification(id);
-        });
-        keep(studio_.notifyClient(clientId, NotificationType::PAYMENT_CONFIRMED, "Оплата подтверждена",
-                                  std::format("Заказ #{} на сумму {} оплачен. Позиций: {}.",
-                                      std::to_string(orderId), util::formatMoney(total), std::to_string(plans.size())),
-                                  orderId));
-        for (const Plan& plan : plans) {
-            const OrderItemData& d = plan.item->data();
-            if (d.sessionId != 0) {
-                if (d.engineerId != 0)
-                    keep(studio_.notifyEngineer(d.engineerId, NotificationType::TASK_ASSIGNED, "Новый сеанс",
-                                                studio_.describeSession(*studio_.sessions().get(d.sessionId)), orderId,
-                                                d.sessionId));
-            }
-            else {
-                keep(studio_.notifyAdmins(NotificationType::NEW_QUEUE_ORDER, "Новый заказ в очереди",
-                                          std::format("«{}» (клиент #{}), заказ #{}.",
-                                              d.serviceName, std::to_string(clientId), std::to_string(orderId)),
-                                          orderId));
-            }
-        }
-        studio_.audit(AuditCategory::PAYMENT, std::format("Оплачен заказ #{} клиента #{} на {}, позиций: {}",
-            std::to_string(orderId), std::to_string(clientId), util::formatMoney(total), std::to_string(plans.size())));
+        sendCheckoutNotifications(clientId, orderId, total, plans, created, undo);
     }
     catch (...) {
-        rollback();
+        rollbackActions(undo);
         try {
             gateway.refund(paid.transactionId, total);
         }
@@ -534,4 +429,132 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
     result.itemIds = ids;
     result.orderId = plans.front().item->getOrderId();
     return result;
+}
+
+void CheckoutService::applyPlan(Plan& plan, const std::vector<OrderFile>& checkedFiles, CommitContext& context) {
+    const int clientId = context.clientId;
+    const DateTime& now = context.now;
+    const int orderId = context.orderId;
+    auto& undo = context.undo;
+    OrderItem& item = *plan.item;
+    const OrderItemData& d = item.data();
+    const OrderItem backup = item;
+    const int itemId = item.getId();
+
+    const auto text = [&d](const char* key) { return util::trim(d.details.contains(key) ? d.details.at(key) : std::string()); };
+
+    // Проект по названию трека (повторное название использует тот же проект)
+    int projectId = 0;
+    if (const bool needsProject = plan.service->model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::RECORDING; needsProject) {
+        const std::string title = text(DetailKey::kTrackTitle);
+        const std::string lower = util::toLowerUtf8(title);
+        const bool needsRecordingStage =
+            plan.service->model() == ServiceModel::PER_TRACK || plan.slotType == SessionType::MIXING;
+        projectId = findProjectByTitle(studio_, clientId, lower);
+        if (projectId == 0) {
+            const std::string genre = text(DetailKey::kGenre);
+            projectId = studio_.createProject(Project(0, clientId, title, genre.empty() ? kDefaultGenre : genre));
+            const int newProjectId = projectId;
+            undo.emplace_back([this, newProjectId]() { studio_.removeProject(newProjectId); });
+        }
+        // Материал принят: проект переходит на этап записи (откатить этап нельзя, он только вперёд)
+        if (needsRecordingStage && studio_.projects().get(projectId).getStatus() < ProjectStatus::RECORDING)
+            studio_.advanceProject(projectId, ProjectStatus::RECORDING);
+    }
+
+    // Сессия по оплаченному слоту
+    int sessionId = 0;
+    int engineerId = 0;
+    if (plan.slotType) {
+        const SessionType type = *plan.slotType;
+        engineerId = chooseSlotEngineer(studio_, d, type, plan.slotHours);
+        RequestData rd;
+        rd.clientId = clientId;
+        rd.projectId = requiresProject(type) ? projectId : 0;
+        rd.type = type;
+        rd.typeParam = type == SessionType::RENTAL ? 1 : std::max(1, d.params.tracksCount);
+        rd.desiredStart = d.slotStart;
+        rd.hours = plan.slotHours;
+        rd.preferredRoomId = d.params.roomId;
+        rd.preferredEngineerId = engineerId;
+        rd.comment = "Оплачено в «Мои покупки»: " + d.serviceName;
+        const int requestId = studio_.submitRequest(rd, now);
+        ApprovalData ap;
+        ap.roomId = d.params.roomId;
+        ap.engineerId = engineerId;
+        ap.producerId = d.params.producerId;
+        ap.rentedEquipmentIds = d.params.rentedEquipmentIds;
+        sessionId = approveRequestWithCleanup(studio_, requestId, ap, now);
+        undo.emplace_back([this, requestId]() { studio_.discardRequest(requestId); });
+    }
+
+    std::vector<OrderFile> stored = storeFiles(checkedFiles, itemId, context);
+
+    // Возврат позиции выполняется первым (последним добавлен): проект и сессия освобождаются после него
+    undo.emplace_back([this, itemId, backup]() { studio_.orderItemMutable(itemId) = backup; });
+    item.applyPayment(orderId, plan.price, engineerId, sessionId, projectId, std::move(stored));
+}
+
+void CheckoutService::sendCheckoutNotifications(int clientId, int orderId, double total,
+                                                const std::vector<Plan>& plans, std::vector<int>& created,
+                                                std::vector<std::function<void()>>& undo) {
+    // Уведомления: клиенту, звукорежиссёрам и администраторам (откатываются вместе с оплатой)
+    const auto keep = [&created](const std::vector<int>& newIds) { created.insert(created.end(), newIds.begin(), newIds.end()); };
+    undo.emplace_back([this, &created]() {
+        for (int id : created) studio_.removeNotification(id);
+    });
+    keep(studio_.notifyClient(clientId, NotificationType::PAYMENT_CONFIRMED, "Оплата подтверждена",
+                              std::format("Заказ #{} на сумму {} оплачен. Позиций: {}.",
+                                  std::to_string(orderId), util::formatMoney(total), std::to_string(plans.size())),
+                              NotificationLinks{orderId, 0, 0}));
+    for (const Plan& plan : plans) {
+        const OrderItemData& d = plan.item->data();
+        if (d.sessionId != 0) {
+            if (d.engineerId != 0)
+                keep(studio_.notifyEngineer(d.engineerId, NotificationType::TASK_ASSIGNED, "Новый сеанс",
+                                            studio_.describeSession(*studio_.sessions().get(d.sessionId)), NotificationLinks{orderId, d.sessionId, 0}));
+        }
+        else {
+            keep(studio_.notifyAdmins(NotificationType::NEW_QUEUE_ORDER, "Новый заказ в очереди",
+                                      std::format("«{}» (клиент #{}), заказ #{}.",
+                                          d.serviceName, std::to_string(clientId), std::to_string(orderId)),
+                                      NotificationLinks{orderId, 0, 0}));
+        }
+    }
+    studio_.audit(AuditCategory::PAYMENT, std::format("Оплачен заказ #{} клиента #{} на {}, позиций: {}",
+        std::to_string(orderId), std::to_string(clientId), util::formatMoney(total), std::to_string(plans.size())));
+}
+
+std::vector<OrderFile> CheckoutService::storeFiles(const std::vector<OrderFile>& checkedFiles, int itemId, CommitContext& context) {
+    const auto& orderDir = context.orderDir;
+    const int orderId = context.orderId;
+    auto& undo = context.undo;
+    bool& dirCreated = context.dirCreated;
+    // Копирование файлов в media/orders/<orderId>/
+    std::vector<OrderFile> stored;
+    for (std::size_t k = 0; k < checkedFiles.size(); ++k) {
+        const OrderFile& src = checkedFiles[k];
+        std::error_code ec;
+        if (!dirCreated) {
+            fs::create_directories(orderDir, ec);
+            if (ec) throw FileException("не удалось создать каталог заказа");
+            dirCreated = true;
+            undo.emplace_back([orderDir]() {
+                std::error_code e;
+                fs::remove_all(orderDir, e);
+            });
+        }
+        const std::string ext = pathFromUtf8(src.path).extension().string();
+        const std::string name = std::format("{}_{}_{}{}",
+            std::to_string(itemId), std::to_string(k + 1), safeStem(pathFromUtf8(src.path).filename().string()), ext);
+        fs::copy_file(pathFromUtf8(src.path), orderDir / name, fs::copy_options::none, ec);
+        if (ec) throw FileException("не удалось скопировать файл: " + src.path);
+        OrderFile dst;
+        dst.role = src.role;
+        dst.path = std::format("orders/{}/{}", std::to_string(orderId), name);
+        dst.sizeBytes = src.sizeBytes;
+        stored.push_back(std::move(dst));
+    }
+
+    return stored;
 }

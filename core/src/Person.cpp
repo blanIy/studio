@@ -40,8 +40,14 @@ void Person::setEmail(std::string email) {
 }
 
 std::string Person::baseRecord() const {
-    return std::to_string(id_) + "|" + util::escape(name_) + "|" + util::escape(phone_) + "|" +
-           util::escape(email_);
+    return util::buildRecord(
+        id_,
+        "|",
+        util::escape(name_),
+        "|",
+        util::escape(phone_),
+        "|",
+        util::escape(email_));
 }
 
 std::ostream& Person::writeTo(std::ostream& os) const {
@@ -101,12 +107,11 @@ std::istream& Client::readFrom(std::istream& is) {
     return is;
 }
 
-SoundEngineer::SoundEngineer(int id, std::string name, std::string phone, std::string email, SkillSet skills,
-                             double payRatePerHour, int experienceYears, double perTrackPercent)
+SoundEngineer::SoundEngineer(int id, std::string name, std::string phone, std::string email, SkillSet skills, EngineerRates rates, int experienceYears)
     : Person(id, std::move(name), std::move(phone), std::move(email)) {
     setSkills(skills);
-    setPayRatePerHour(payRatePerHour);
-    setPerTrackPercent(perTrackPercent);
+    setPayRatePerHour(rates.hourly);
+    setPerTrackPercent(rates.perTrack);
     setExperienceYears(experienceYears);
 }
 
@@ -137,17 +142,24 @@ void SoundEngineer::printInfo(std::ostream& os) const {
 }
 
 std::string SoundEngineer::toRecord() const {
-    return "ENGINEER|" + baseRecord() + "|" + std::to_string(skills_.bits()) + "|" + util::num(payRatePerHour_) +
-           "|" + util::num(perTrackPercent_) + "|" + std::to_string(experienceYears_);
+    return util::buildRecord(
+        "ENGINEER|",
+        baseRecord(),
+        "|",
+        skills_.bits(),
+        "|",
+        util::num(payRatePerHour_),
+        "|",
+        util::num(perTrackPercent_),
+        "|",
+        experienceYears_);
 }
 
 SoundEngineer SoundEngineer::fromFields(const std::vector<std::string>& f) {
     requireSize(f, 8, "ENGINEER");
     const int bits = util::parseInt(f[4], "умения");
     if (bits < 0) throw ValidationException("набор умений не может быть отрицательным");
-    return SoundEngineer(util::parseInt(f[0], "id"), f[1], f[2], f[3], SkillSet::fromBits(static_cast<unsigned>(bits)),
-                         util::parseDouble(f[5], "ставка оплаты"), util::parseInt(f[7], "стаж"),
-                         util::parseDouble(f[6], "процент за трек"));
+    return SoundEngineer(util::parseInt(f[0], "id"), f[1], f[2], f[3], SkillSet::fromBits(static_cast<unsigned>(bits)), EngineerRates{util::parseDouble(f[5], "ставка оплаты"), util::parseDouble(f[6], "процент за трек")}, util::parseInt(f[7], "стаж"));
 }
 
 std::istream& SoundEngineer::readFrom(std::istream& is) {

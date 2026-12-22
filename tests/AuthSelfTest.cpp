@@ -1,5 +1,6 @@
 ﻿#include <format>
 #include <cassert>
+#include "TestAssertions.h"
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -17,17 +18,7 @@
 
 namespace {
 
-    template <typename Ex, typename Fn>
-    void expectThrows(Fn&& fn) {
-        bool caught = false;
-        try {
-            fn();
-        }
-        catch (const Ex&) {
-            caught = true;
-        }
-        assert(caught);
-    }
+    using testsupport::expectThrows;
 
     void testSha256() {
         assert(sha256Hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");

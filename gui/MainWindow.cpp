@@ -76,7 +76,7 @@ MainWindow::MainWindow(AppContext& context, ThemeManager& themeManager, QWidget*
     rootLayout->setSpacing(0);
 
     setupTopHeader();
-    rootLayout->addWidget(headerLogoLabel_->parentWidget());
+    rootLayout->addWidget(header_.headerLogoLabel_->parentWidget());
 
     auto bodyOwner = std::make_unique<QHBoxLayout>();
     auto* body = bodyOwner.get();
@@ -111,7 +111,7 @@ MainWindow::MainWindow(AppContext& context, ThemeManager& themeManager, QWidget*
     sidebar_->setFixedWidth(0);
     sidebar_->hide();
 
-    connect(hamburger_, &QToolButton::clicked, this, [this]() { setSidebarOpen(!sidebarOpen_); });
+    connect(header_.hamburger_, &QToolButton::clicked, this, [this]() { setSidebarOpen(!sidebarOpen_); });
     connect(navTree_, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* item, int) {
         const QString key = item->data(0, Qt::UserRole).toString();
         if (item->childCount() > 0) item->setExpanded(!item->isExpanded());
@@ -132,53 +132,53 @@ void MainWindow::setupTopHeader() {
     layout->setContentsMargins(16, 10, 16, 10);
     layout->setSpacing(12);
 
-    hamburger_ = new QToolButton(header);
-    hamburger_->setObjectName(QStringLiteral("HamburgerButton"));
-    hamburger_->setToolTip(Format::ru("Меню"));
-    hamburger_->setCursor(Qt::PointingHandCursor);
-    hamburger_->setIconSize(QSize(20, 20));
-    layout->addWidget(hamburger_);
+    header_.hamburger_ = new QToolButton(header);
+    header_.hamburger_->setObjectName(QStringLiteral("HamburgerButton"));
+    header_.hamburger_->setToolTip(Format::ru("Меню"));
+    header_.hamburger_->setCursor(Qt::PointingHandCursor);
+    header_.hamburger_->setIconSize(QSize(20, 20));
+    layout->addWidget(header_.hamburger_);
 
-    headerLogoLabel_ = new QLabel(header);
-    headerLogoLabel_->setFixedSize(28, 28);
-    headerLogoLabel_->setAlignment(Qt::AlignCenter);
-    layout->addWidget(headerLogoLabel_);
+    header_.headerLogoLabel_ = new QLabel(header);
+    header_.headerLogoLabel_->setFixedSize(28, 28);
+    header_.headerLogoLabel_->setAlignment(Qt::AlignCenter);
+    layout->addWidget(header_.headerLogoLabel_);
 
     auto* brandLabel = new QLabel(brand(), header);
     brandLabel->setProperty("role", QStringLiteral("h2"));
     layout->addWidget(brandLabel);
 
-    headerSectionLabel_ = new QLabel(header);
-    headerSectionLabel_->setProperty("role", QStringLiteral("caption"));
-    layout->addWidget(headerSectionLabel_);
+    header_.headerSectionLabel_ = new QLabel(header);
+    header_.headerSectionLabel_->setProperty("role", QStringLiteral("caption"));
+    layout->addWidget(header_.headerSectionLabel_);
     layout->addStretch(1);
 
-    bell_ = new NotificationBell(themeManager_, header);
-    bell_->hide();
-    connect(bell_, &QToolButton::clicked, this, [this]() { navigate(QStringLiteral("notifications")); });
-    layout->addWidget(bell_);
+    header_.bell_ = new NotificationBell(themeManager_, header);
+    header_.bell_->hide();
+    connect(header_.bell_, &QToolButton::clicked, this, [this]() { navigate(QStringLiteral("notifications")); });
+    layout->addWidget(header_.bell_);
 
-    themeToggle_ = new ThemeToggleButton(themeManager_, header);
-    layout->addWidget(themeToggle_);
+    header_.themeToggle_ = new ThemeToggleButton(themeManager_, header);
+    layout->addWidget(header_.themeToggle_);
 
-    headerLoginBtn_ = new QPushButton(Format::ru("Войти"), header);
-    headerLoginBtn_->setProperty("variant", QStringLiteral("primary"));
-    connect(headerLoginBtn_, &QPushButton::clicked, this, &MainWindow::onHeaderLoginClicked);
-    layout->addWidget(headerLoginBtn_);
+    header_.headerLoginBtn_ = new QPushButton(Format::ru("Войти"), header);
+    header_.headerLoginBtn_->setProperty("variant", QStringLiteral("primary"));
+    connect(header_.headerLoginBtn_, &QPushButton::clicked, this, &MainWindow::onHeaderLoginClicked);
+    layout->addWidget(header_.headerLoginBtn_);
 
-    userChip_ = new UserChip(QString(), QString(), themeManager_, header);
-    connect(userChip_, &UserChip::profileRequested, this, &MainWindow::onProfileAction);
-    connect(userChip_, &UserChip::aboutRequested, this, &MainWindow::onAboutAction);
-    connect(userChip_, &UserChip::logoutRequested, this, &MainWindow::onLogoutAction);
-    userChip_->hide();
-    layout->addWidget(userChip_);
+    header_.userChip_ = new UserChip(QString(), QString(), themeManager_, header);
+    connect(header_.userChip_, &UserChip::profileRequested, this, &MainWindow::onProfileAction);
+    connect(header_.userChip_, &UserChip::aboutRequested, this, &MainWindow::onAboutAction);
+    connect(header_.userChip_, &UserChip::logoutRequested, this, &MainWindow::onLogoutAction);
+    header_.userChip_->hide();
+    layout->addWidget(header_.userChip_);
 }
 
 void MainWindow::applyThemeIcons() {
-    headerLogoLabel_->setPixmap(Icons::get(QStringLiteral("logo"), themeManager_.color(QStringLiteral("accent")), 24).pixmap(24, 24));
-    hamburger_->setIcon(Icons::get(QStringLiteral("menu"), themeManager_.color(QStringLiteral("text")), 20));
-    headerLoginBtn_->setIcon(Icons::get(QStringLiteral("user"), themeManager_.color(QStringLiteral("on_accent")), 16));
-    headerLoginBtn_->setIconSize(QSize(16, 16));
+    header_.headerLogoLabel_->setPixmap(Icons::get(QStringLiteral("logo"), themeManager_.color(QStringLiteral("accent")), 24).pixmap(24, 24));
+    header_.hamburger_->setIcon(Icons::get(QStringLiteral("menu"), themeManager_.color(QStringLiteral("text")), 20));
+    header_.headerLoginBtn_->setIcon(Icons::get(QStringLiteral("user"), themeManager_.color(QStringLiteral("on_accent")), 16));
+    header_.headerLoginBtn_->setIconSize(QSize(16, 16));
 
     const QTreeWidgetItem* current = navTree_->currentItem();
     for (auto it = items_.begin(); it != items_.end(); ++it) {
@@ -339,9 +339,9 @@ void MainWindow::showGuestMode() {
     guestMode_ = true;
     context_.auth().logout();
     clearPages();
-    userChip_->hide();
-    bell_->hide();
-    headerLoginBtn_->show();
+    header_.userChip_->hide();
+    header_.bell_->hide();
+    header_.headerLoginBtn_->show();
     buildGuestMenu();
     finishMenu(QStringLiteral("about"));
 }
@@ -355,12 +355,12 @@ void MainWindow::rebuildForCurrentUser() {
     guestMode_ = false;
     context_.onLoggedIn();
     clearPages();
-    headerLoginBtn_->hide();
-    userChip_->show();
-    bell_->show();
+    header_.headerLoginBtn_->hide();
+    header_.userChip_->show();
+    header_.bell_->show();
 
     const Role role = user->getRole();
-    userChip_->setUserInfo(context_.currentUserDisplayName(), Format::roleName(role));
+    header_.userChip_->setUserInfo(context_.currentUserDisplayName(), Format::roleName(role));
     switch (role) {
         using enum Role;
     case CLIENT: buildClientMenu(); break;
@@ -393,7 +393,7 @@ void MainWindow::navigate(const QString& key) {
     if (auto* p = qobject_cast<PageBase*>(page)) p->refresh();
     if (QTreeWidgetItem* item = items_.value(key, nullptr)) {
         navTree_->setCurrentItem(item);
-        headerSectionLabel_->setText(QStringLiteral("/  ") + item->text(0));
+        header_.headerSectionLabel_->setText(QStringLiteral("/  ") + item->text(0));
     }
     if (serviceId != 0 && catalogPage_ != nullptr) catalogPage_->scrollToService(serviceId);
     applyThemeIcons();
@@ -428,10 +428,10 @@ void MainWindow::updateSidebarWidth() {
 void MainWindow::updateBell() {
     if (!context_.loggedIn()) return;
     try {
-        bell_->setUnread(context_.notifications().unreadCount());
+        header_.bell_->setUnread(context_.notifications().unreadCount());
     }
     catch (const StudioException&) {
-        bell_->setUnread(0);
+        header_.bell_->setUnread(0);
     }
 }
 

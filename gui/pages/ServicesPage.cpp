@@ -15,6 +15,7 @@
 #include <QVBoxLayout>
 
 #include "AppContext.h"
+#include "UiKit.h"
 #include "Branding.h"
 #include "EmptyState.h"
 #include "Exceptions.h"
@@ -51,22 +52,9 @@ ServicesPage::ServicesPage(AppContext& context,
     : QWidget(parent), context_(context), themeManager_(themeManager) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(0, 0, 0, 0);
-
-    auto* scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setFrameShape(QFrame::NoFrame);
-    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    rootLayout->addWidget(scrollArea);
-
-    auto* container = new QWidget(scrollArea);
-    container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    scrollArea->setWidget(container);
-
-    auto* mainLayout = new QVBoxLayout(container);
-    mainLayout->setContentsMargins(24, 24, 24, 24);
-    mainLayout->setSpacing(16);
+    const auto page = ui::scrollPage(this);
+    auto* container = page.container;
+    auto* mainLayout = page.layout;
 
     auto* header = new PageHeader(
         QString::fromUtf8("Услуги и цены"),
@@ -258,15 +246,7 @@ void ServicesPage::recalculateCalculator() {
     }
 
     try {
-        const double cost = context_.studio().estimateCost(
-            t,
-            calcParamSpin_->value(),
-            calcHoursSpin_->value(),
-            roomId,
-            engId,
-            0,
-            0,
-            {});
+        const double cost = context_.studio().estimateCost(t, calcParamSpin_->value(), calcHoursSpin_->value(), CostParticipants{roomId, engId, 0, 0}, {});
         calcResultLabel_->setText(QString::fromUtf8("Итого: %1")
             .arg(QString::fromStdString(util::formatMoney(cost))));
         calcSubLabel_->setText(QString::fromUtf8("Базовый расчёт без скидки клиента, аренды оборудования и продюсера."));

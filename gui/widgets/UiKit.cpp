@@ -4,6 +4,7 @@
 #include <exception>
 
 #include <QAbstractItemView>
+#include <QDateEdit>
 #include <QFrame>
 #include <QHeaderView>
 #include <QLabel>
@@ -17,10 +18,71 @@
 #include <QVBoxLayout>
 
 #include "Format.h"
+#include "PageHeader.h"
 #include "Icons.h"
 #include "ThemeManager.h"
 
 namespace ui {
+
+QVBoxLayout* pageLayout(QWidget* parent, const QString& title, const QString& subtitle) {
+    auto* root = new QVBoxLayout(parent);
+    root->setContentsMargins(24, 20, 24, 20);
+    root->setSpacing(12);
+    root->addWidget(new PageHeader(title, subtitle, nullptr, parent));
+    return root;
+}
+
+DateRangeEditors dateRangeEditors(QWidget* parent) {
+    const QDate today = QDate::currentDate();
+    auto* from = new QDateEdit(QDate(today.year(), today.month(), 1), parent);
+    auto* to = new QDateEdit(today, parent);
+    for (QDateEdit* e : { from, to }) {
+        e->setCalendarPopup(true);
+        e->setDisplayFormat(QStringLiteral("dd.MM.yyyy"));
+    }
+    return {from, to};
+}
+
+ScrollPage scrollPage(QWidget* parent) {
+    auto* rootLayout = new QVBoxLayout(parent);
+    rootLayout->setContentsMargins(0, 0, 0, 0);
+
+    auto* scrollArea = new QScrollArea(parent);
+    scrollArea->setWidgetResizable(true);
+    scrollArea->setFrameShape(QFrame::NoFrame);
+    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    rootLayout->addWidget(scrollArea);
+
+    auto* container = new QWidget(scrollArea);
+    container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    scrollArea->setWidget(container);
+
+    auto* mainLayout = new QVBoxLayout(container);
+    mainLayout->setContentsMargins(24, 24, 24, 24);
+    mainLayout->setSpacing(16);
+    return {container, mainLayout};
+}
+
+
+
+ScrollPage scrollPageWithHeader(QWidget* parent, const QString& title, const QString& subtitle) {
+    auto page = scrollPage(parent);
+    page.layout->addWidget(new PageHeader(title, subtitle, nullptr, page.container));
+    return page;
+}
+
+QScrollArea* dialogScroll(QWidget* parent) {
+    auto* rootLayout = new QVBoxLayout(parent);
+    rootLayout->setContentsMargins(16, 16, 16, 16);
+    rootLayout->setSpacing(0);
+
+    auto* scrollArea = new QScrollArea(parent);
+    scrollArea->setWidgetResizable(true);
+    scrollArea->setFrameShape(QFrame::NoFrame);
+    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    rootLayout->addWidget(scrollArea);
+    return scrollArea;
+}
 
 void setProp(QWidget* w, const char* name, const QVariant& value) {
     w->setProperty(name, value);
@@ -104,6 +166,12 @@ QScrollArea* scroll(QWidget* content, QWidget* parent) {
     return area;
 }
 
+void detachLayoutItems(QLayout* layout) {
+    while (std::unique_ptr<QLayoutItem> item{layout->takeAt(0)}) {
+        // Destroy the detached item, retaining the widget for reflow or deferred deletion.
+    }
+}
+
 void clearLayout(QLayout* layout) {
     while (std::unique_ptr<QLayoutItem> item{layout->takeAt(0)}) {
         if (QWidget* w = item->widget()) {
@@ -131,15 +199,8 @@ bool confirm(QWidget* parent, const QString& title, const QString& message) {
            QMessageBox::Yes;
 }
 
-bool guarded(QWidget* parent, const std::function<void()>& action) {
-    try {
-        action();
-        return true;
-    }
-    catch (const std::exception& e) {
-        error(parent, Format::qs(e.what()));
-    }
-    return false;
+void reportException(QWidget* parent, const std::exception& error) {
+    ui::error(parent, Format::qs(error.what()));
 }
 
 }  // namespace ui

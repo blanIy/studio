@@ -159,86 +159,9 @@ FailureReport EquipmentFailureService::handle(int equipmentId, const DateTime& n
 
     // Запасного нет: решаем по каждой сессии
     std::string summary;
+    FailureContext context{eq, name, roomId, roomDown, now, report, summary};
     for (int sid : affected) {
-        Session& s = studio_.sessionMutable(sid);
-        const OrderItem* item = studio_.orderItemOfSession(sid);
-        const int orderId = item ? item->getOrderId() : 0;
-        FailureAction action;
-        action.sessionId = sid;
-
-        if (!(roomDown && s.roomId() == roomId)) {
-            // Уровень 2а: неисправная арендованная позиция снимается с условным возвратом
-            s.removeRentedEquipment(equipmentId);
-            action.kind = FailureAction::Kind::RENTAL_REMOVED;
-            action.refund = refundShare(s, eq.getRentalFee(), "снята арендованная позиция «" + name + "»");
-            std::string text = "Арендованное оборудование «" + name + "» неисправно и снято с аренды.";
-            if (action.refund > 0.0) text += " Возвращено " + util::formatMoney(action.refund) + ".";
-            studio_.notifyClient(s.clientId(), NotificationType::REFUND, "Изменение в вашей записи",
-                                 text, orderId, sid);
-            action.text = text;
-            report.actions.push_back(action);
-            summary += std::format("\n- сессия #{}: снята арендованная позиция", std::to_string(sid));
-            continue;
-        }
-
-        // Уровень 2б: свободный зал на то же время
-        int newRoom = 0;
-        for (const auto& room : studio_.rooms()) {
-            if (room.getId() == roomId || !studio_.roomIsUsable(room.getId())) continue;
-            if (!studio_.slotIsFree(room.getId(), 0, s.start(), s.durationHours())) continue;
-            newRoom = room.getId();
-            break;
-        }
-        if (newRoom != 0) {
-            const std::vector<int> dropped = studio_.moveSession(
-                sid, newRoom, s.start(), AdminAction::ROOM_CHANGED, "неисправно оборудование «" + name + "»");
-            double refund = refundShare(s, roomPriceDifference(s, roomId, newRoom), "разница в цене зала");
-            for (int eqId : dropped)
-                refund += refundShare(s, studio_.equipment().get(eqId).getRentalFee(), "оборудование недоступно в новом зале");
-            action.kind = FailureAction::Kind::ROOM_CHANGED;
-            action.roomId = newRoom;
-            action.refund = roundMoney(refund);
-            std::string text = "Из-за неисправности оборудования ваша запись перенесена в «" +
-                               studio_.rooms().get(newRoom).getName() + "» на то же время.";
-            if (action.refund > 0.0) text += " Возвращено " + util::formatMoney(action.refund) + ".";
-            studio_.notifySessionChange(s, NotificationType::ROOM_CHANGED, "Замена зала", text, now);
-            action.text = text;
-            report.actions.push_back(action);
-            summary += std::format("\n- сессия #{}: перенесена в зал #{}", std::to_string(sid), std::to_string(newRoom));
-            continue;
-        }
-
-        // Уровень 3: предложение клиенту
-        RescheduleOfferData d;
-        d.sessionId = sid;
-        d.itemId = item ? item->getId() : 0;
-        d.clientId = s.clientId();
-        d.createdAt = now;
-        d.options = findWindows(s, roomId, now);
-        d.reason = "Неисправно оборудование «" + name + "», зал недоступен";
-        const int offerId = studio_.addOffer(RescheduleOffer(std::move(d)));
-        if (item && studio_.orderItems().get(item->getId()).status() == OrderItemStatus::PAID)
-            studio_.orderItemMutable(item->getId()).markAwaitingClient();
-        const RescheduleOffer& offer = studio_.offers().get(offerId);
-        std::string text = "К сожалению, зал на ваше время недоступен: неисправно оборудование «" + name + "».";
-        if (offer.data().options.empty()) {
-            text += " Свободных окон в ближайшие дни не нашлось: вы можете вернуть деньги.";
-        }
-        else {
-            text += " Выберите новое время:";
-            for (const OfferOption& o : offer.data().options)
-                text += "\n" + o.start.toString() + ", " + studio_.rooms().get(o.roomId).getName();
-            text += "\nили верните деньги. Ответьте до начала сеанса.";
-        }
-        studio_.notifyClient(s.clientId(), NotificationType::RESCHEDULE_OFFER, "Нужно ваше решение", text, orderId, sid,
-                             offerId);
-        action.kind = FailureAction::Kind::OFFER_CREATED;
-        action.offerId = offerId;
-        action.text = text;
-        report.actions.push_back(action);
-        summary += std::format("\n- сессия #{}: клиенту отправлено предложение", std::to_string(sid));
-        studio_.audit(AuditCategory::FAILURE, std::format("Сессия #{}: клиенту #{} отправлено предложение #{}",
-            std::to_string(sid), std::to_string(s.clientId()), std::to_string(offerId)));
+        handleSession(sid, equipmentId, context);
     }
     studio_.notifyAdmins(NotificationType::EQUIPMENT_FAILURE, "Поломка: " + name,
                          std::format("Запасного оборудования нет. Затронуто сессий: {}.{}", std::to_string(affected.size()), summary));
@@ -291,10 +214,10 @@ void EquipmentFailureService::cancelWithRefund(Session& s, const std::string& no
     }
     std::string text = clientText;
     if (refunded > 0.0) text += " Возвращено " + util::formatMoney(refunded) + ".";
-    studio_.notifyClient(s.clientId(), NotificationType::REFUND, "Возврат средств", text, orderId, s.getId());
+    studio_.notifyClient(s.clientId(), NotificationType::REFUND, "Возврат средств", text, NotificationLinks{orderId, s.getId(), 0});
     if (s.engineerId() != 0)
         studio_.notifyEngineer(s.engineerId(), NotificationType::SESSION_CANCELLED, "Сеанс отменён",
-                               studio_.describeSession(s) + ": " + note, orderId, s.getId());
+                               studio_.describeSession(s) + ": " + note, NotificationLinks{orderId, s.getId(), 0});
     (void)now;
 }
 
@@ -321,10 +244,10 @@ void EquipmentFailureService::acceptOffer(int offerId, int optionIndex, const Da
         std::to_string(offerId), std::to_string(s.getId()), option.start.toString()));
     studio_.notifyAdmins(NotificationType::OFFER_ANSWERED, "Клиент выбрал новое время",
                          std::format("Сессия #{} перенесена: {}.", std::to_string(s.getId()), studio_.describeSession(s)),
-                         0, s.getId(), offerId);
+                         NotificationLinks{0, s.getId(), offerId});
     if (s.engineerId() != 0)
         studio_.notifyEngineer(s.engineerId(), NotificationType::SESSION_RESCHEDULED, "Сеанс перенесён",
-                               studio_.describeSession(s), 0, s.getId());
+                               studio_.describeSession(s), NotificationLinks{0, s.getId(), 0});
 }
 
 void EquipmentFailureService::declineOffer(int offerId, const DateTime& now) {
@@ -337,7 +260,7 @@ void EquipmentFailureService::declineOffer(int offerId, const DateTime& now) {
     studio_.audit(AuditCategory::FAILURE, std::format("Клиент отказался от переноса по предложению #{}: сессия #{} отменена, деньги возвращены",
         std::to_string(offerId), std::to_string(s.getId())));
     studio_.notifyAdmins(NotificationType::OFFER_ANSWERED, "Клиент вернул деньги",
-                         std::format("Сессия #{} отменена по решению клиента.", std::to_string(s.getId())), 0, s.getId(), offerId);
+                         std::format("Сессия #{} отменена по решению клиента.", std::to_string(s.getId())), NotificationLinks{0, s.getId(), offerId});
 }
 
 int EquipmentFailureService::processExpiredOffers(const DateTime& now) {
@@ -356,9 +279,107 @@ int EquipmentFailureService::processExpiredOffers(const DateTime& now) {
         offer.expire();
         studio_.audit(AuditCategory::FAILURE, std::format("Предложение #{} истекло: сессия #{} отменена, деньги возвращены", std::to_string(id), std::to_string(s.getId())));
         studio_.notifyAdmins(NotificationType::OFFER_ANSWERED, "Предложение истекло",
-                             std::format("Клиент не ответил: сессия #{} отменена, возврат выполнен.", std::to_string(s.getId())), 0,
-                             s.getId(), id);
+                             std::format("Клиент не ответил: сессия #{} отменена, возврат выполнен.", std::to_string(s.getId())), NotificationLinks{0, s.getId(), id});
         ++closed;
     }
     return closed;
+}
+
+void EquipmentFailureService::handleSession(int sid, int equipmentId, FailureContext& context) {
+    const auto& eq = context.equipment;
+    const auto& name = context.name;
+    const int roomId = context.roomId;
+    const bool roomDown = context.roomDown;
+    const DateTime& now = context.now;
+    auto& report = context.report;
+    auto& summary = context.summary;
+    Session& s = studio_.sessionMutable(sid);
+    const OrderItem* item = studio_.orderItemOfSession(sid);
+    const int orderId = item ? item->getOrderId() : 0;
+    FailureAction action;
+    action.sessionId = sid;
+
+    if (!(roomDown && s.roomId() == roomId)) {
+        // Уровень 2а: неисправная арендованная позиция снимается с условным возвратом
+        s.removeRentedEquipment(equipmentId);
+        action.kind = FailureAction::Kind::RENTAL_REMOVED;
+        action.refund = refundShare(s, eq.getRentalFee(), "снята арендованная позиция «" + name + "»");
+        std::string text = "Арендованное оборудование «" + name + "» неисправно и снято с аренды.";
+        if (action.refund > 0.0) text += " Возвращено " + util::formatMoney(action.refund) + ".";
+        studio_.notifyClient(s.clientId(), NotificationType::REFUND, "Изменение в вашей записи",
+                             text, NotificationLinks{orderId, sid, 0});
+        action.text = text;
+        report.actions.push_back(action);
+        summary += std::format("\n- сессия #{}: снята арендованная позиция", std::to_string(sid));
+        return;
+    }
+
+    // Уровень 2б: свободный зал на то же время
+    int newRoom = 0;
+    for (const auto& room : studio_.rooms()) {
+        if (room.getId() == roomId || !studio_.roomIsUsable(room.getId())) continue;
+        if (!studio_.slotIsFree(room.getId(), 0, s.start(), s.durationHours())) continue;
+        newRoom = room.getId();
+        break;
+    }
+    if (newRoom != 0) {
+        const std::vector<int> dropped = studio_.moveSession(
+            sid, newRoom, s.start(), AdminAction::ROOM_CHANGED, "неисправно оборудование «" + name + "»");
+        double refund = refundShare(s, roomPriceDifference(s, roomId, newRoom), "разница в цене зала");
+        for (int eqId : dropped)
+            refund += refundShare(s, studio_.equipment().get(eqId).getRentalFee(), "оборудование недоступно в новом зале");
+        action.kind = FailureAction::Kind::ROOM_CHANGED;
+        action.roomId = newRoom;
+        action.refund = roundMoney(refund);
+        std::string text = "Из-за неисправности оборудования ваша запись перенесена в «" +
+                           studio_.rooms().get(newRoom).getName() + "» на то же время.";
+        if (action.refund > 0.0) text += " Возвращено " + util::formatMoney(action.refund) + ".";
+        studio_.notifySessionChange(s, NotificationType::ROOM_CHANGED, "Замена зала", text, now);
+        action.text = text;
+        report.actions.push_back(action);
+        summary += std::format("\n- сессия #{}: перенесена в зал #{}", std::to_string(sid), std::to_string(newRoom));
+        return;
+    }
+
+    offerSession(s, item, action, context);
+}
+
+void EquipmentFailureService::offerSession(Session& s, const OrderItem* item, FailureAction& action, FailureContext& context) {
+    const auto& name = context.name;
+    const int roomId = context.roomId;
+    const DateTime& now = context.now;
+    auto& report = context.report;
+    auto& summary = context.summary;
+    const int sid = s.getId();
+    const int orderId = item ? item->getOrderId() : 0;
+    // Уровень 3: предложение клиенту
+    RescheduleOfferData d;
+    d.sessionId = sid;
+    d.itemId = item ? item->getId() : 0;
+    d.clientId = s.clientId();
+    d.createdAt = now;
+    d.options = findWindows(s, roomId, now);
+    d.reason = "Неисправно оборудование «" + name + "», зал недоступен";
+    const int offerId = studio_.addOffer(RescheduleOffer(std::move(d)));
+    if (item && studio_.orderItems().get(item->getId()).status() == OrderItemStatus::PAID)
+        studio_.orderItemMutable(item->getId()).markAwaitingClient();
+    const RescheduleOffer& offer = studio_.offers().get(offerId);
+    std::string text = "К сожалению, зал на ваше время недоступен: неисправно оборудование «" + name + "».";
+    if (offer.data().options.empty()) {
+        text += " Свободных окон в ближайшие дни не нашлось: вы можете вернуть деньги.";
+    }
+    else {
+        text += " Выберите новое время:";
+        for (const OfferOption& o : offer.data().options)
+            text += "\n" + o.start.toString() + ", " + studio_.rooms().get(o.roomId).getName();
+        text += "\nили верните деньги. Ответьте до начала сеанса.";
+    }
+    studio_.notifyClient(s.clientId(), NotificationType::RESCHEDULE_OFFER, "Нужно ваше решение", text, NotificationLinks{orderId, sid, offerId});
+    action.kind = FailureAction::Kind::OFFER_CREATED;
+    action.offerId = offerId;
+    action.text = text;
+    report.actions.push_back(action);
+    summary += std::format("\n- сессия #{}: клиенту отправлено предложение", std::to_string(sid));
+    studio_.audit(AuditCategory::FAILURE, std::format("Сессия #{}: клиенту #{} отправлено предложение #{}",
+        std::to_string(sid), std::to_string(s.clientId()), std::to_string(offerId)));
 }

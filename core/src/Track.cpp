@@ -1,5 +1,7 @@
 ﻿#include "Track.h"
 
+#include <locale>
+#include <format>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -95,14 +97,13 @@ TrackVersion trackVersionFromString(const std::string& s) {
     throw ValidationException("неизвестная версия трека: " + s);
 }
 
-Track::Track(int id, int projectId, const std::string& title, TrackVersion version, const std::string& relativePath,
-    int durationSeconds, DateTime addedAt, int uploadedByUserId, const std::string& note)
-    : projectId_(projectId),
+Track::Track(int id, TrackOwnership ownership, const std::string& title, TrackVersion version, const std::string& relativePath, TrackTiming timing, const std::string& note)
+    : projectId_(ownership.projectId),
     title_(util::trim(title)),
     version_(version),
     relativePath_(util::trim(relativePath)),
-    addedAt_(addedAt),
-    uploadedByUserId_(uploadedByUserId),
+    addedAt_(timing.addedAt),
+    uploadedByUserId_(ownership.uploadedByUserId),
     note_(util::trim(note)) {
     setId(id);
     if (projectId_ <= 0) {
@@ -115,7 +116,7 @@ Track::Track(int id, int projectId, const std::string& title, TrackVersion versi
         throw ValidationException("название трека должно содержать от 1 до 100 символов");
     }
     validateRelativeAudioPath(relativePath_);
-    setDuration(durationSeconds);
+    setDuration(timing.durationSeconds);
     if (note_.size() > 500) {
         throw ValidationException("примечание к треку не должно превышать 500 символов");
     }
@@ -136,28 +137,34 @@ void Track::setDuration(int seconds) {
 std::string Track::formatDuration() const {
     const int mins = durationSeconds_ / 60;
     const int secs = durationSeconds_ % 60;
-    std::ostringstream oss;
-    oss << mins << ':' << std::setfill('0') << std::setw(2) << secs;
-    return oss.str();
+    return std::format(std::locale(), "{:L}:{:02L}", mins, secs);
 }
 
 std::string Track::toRecord() const {
-    return "TRACK|" + std::to_string(id_) + "|" + std::to_string(projectId_) + "|" + util::escape(title_) + "|" +
-        toString(version_) + "|" + util::escape(relativePath_) + "|" + std::to_string(durationSeconds_) + "|" +
-        addedAt_.toString() + "|" + std::to_string(uploadedByUserId_) + "|" + util::escape(note_);
+    return util::buildRecord(
+        "TRACK|",
+        id_,
+        "|",
+        projectId_,
+        "|",
+        util::escape(title_),
+        "|",
+        toString(version_),
+        "|",
+        util::escape(relativePath_),
+        "|",
+        durationSeconds_,
+        "|",
+        addedAt_.toString(),
+        "|",
+        uploadedByUserId_,
+        "|",
+        util::escape(note_));
 }
 
 Track Track::fromFields(const std::vector<std::string>& f) {
     if (f.size() != 9) throw ValidationException("запись «TRACK» должна содержать 9 полей");
-    return Track(util::parseInt(f[0], "id"),
-        util::parseInt(f[1], "проект"),
-        f[2],
-        trackVersionFromString(f[3]),
-        f[4],
-        util::parseInt(f[5], "длительность"),
-        DateTime::parse(f[6]),
-        util::parseInt(f[7], "пользователь"),
-        f[8]);
+    return Track(util::parseInt(f[0], "id"), TrackOwnership{util::parseInt(f[1], "проект"), util::parseInt(f[7], "пользователь")}, f[2], trackVersionFromString(f[3]), f[4], TrackTiming{util::parseInt(f[5], "длительность"), DateTime::parse(f[6])}, f[8]);
 }
 
 std::ostream& Track::writeTo(std::ostream& os) const {

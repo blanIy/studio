@@ -1,5 +1,7 @@
 ﻿#include "Notification.h"
 
+#include <string_view>
+#include <format>
 #include <array>
 #include <ostream>
 
@@ -15,46 +17,43 @@ const std::array<NotificationType, 14> kAll = {{
     NotificationType::EQUIPMENT_FAILURE,  NotificationType::OFFER_ANSWERED}};
 }
 
-std::string toString(NotificationType t) {
-    switch (t) {
-        using enum NotificationType;
-        case PAYMENT_CONFIRMED: return "PAYMENT_CONFIRMED";
-        case ORDER_IN_PROGRESS: return "ORDER_IN_PROGRESS";
-        case ORDER_DONE: return "ORDER_DONE";
-        case SESSION_REMINDER: return "SESSION_REMINDER";
-        case SESSION_RESCHEDULED: return "SESSION_RESCHEDULED";
-        case SESSION_CANCELLED: return "SESSION_CANCELLED";
-        case SESSION_REASSIGNED: return "SESSION_REASSIGNED";
-        case ROOM_CHANGED: return "ROOM_CHANGED";
-        case REFUND: return "REFUND";
-        case RESCHEDULE_OFFER: return "RESCHEDULE_OFFER";
-        case TASK_ASSIGNED: return "TASK_ASSIGNED";
-        case NEW_QUEUE_ORDER: return "NEW_QUEUE_ORDER";
-        case EQUIPMENT_FAILURE: return "EQUIPMENT_FAILURE";
-        case OFFER_ANSWERED: return "OFFER_ANSWERED";
-    }
-    return "?";
+namespace {
+struct NotificationText { NotificationType type; std::string_view code; std::string_view label; };
+constexpr std::array<NotificationText, 14> kNotificationText{{
+    {NotificationType::PAYMENT_CONFIRMED, "PAYMENT_CONFIRMED", "Оплата"},
+    {NotificationType::ORDER_IN_PROGRESS, "ORDER_IN_PROGRESS", "Заказ в работе"},
+    {NotificationType::ORDER_DONE, "ORDER_DONE", "Заказ готов"},
+    {NotificationType::SESSION_REMINDER, "SESSION_REMINDER", "Напоминание"},
+    {NotificationType::SESSION_RESCHEDULED, "SESSION_RESCHEDULED", "Сеанс перенесён"},
+    {NotificationType::SESSION_CANCELLED, "SESSION_CANCELLED", "Сеанс отменён"},
+    {NotificationType::SESSION_REASSIGNED, "SESSION_REASSIGNED", "Смена звукорежиссёра"},
+    {NotificationType::ROOM_CHANGED, "ROOM_CHANGED", "Замена зала"},
+    {NotificationType::REFUND, "REFUND", "Возврат"},
+    {NotificationType::RESCHEDULE_OFFER, "RESCHEDULE_OFFER", "Предложение переноса"},
+    {NotificationType::TASK_ASSIGNED, "TASK_ASSIGNED", "Новое задание"},
+    {NotificationType::NEW_QUEUE_ORDER, "NEW_QUEUE_ORDER", "Новый заказ в очереди"},
+    {NotificationType::EQUIPMENT_FAILURE, "EQUIPMENT_FAILURE", "Поломка оборудования"},
+    {NotificationType::OFFER_ANSWERED, "OFFER_ANSWERED", "Ответ на предложение"}
+}};
+static_assert([] {
+    for (std::size_t i = 0; i < kNotificationText.size(); ++i)
+        if (static_cast<std::size_t>(kNotificationText[i].type) != i) return false;
+    return true;
+}());
+const NotificationText* notificationText(NotificationType type) {
+    const auto index = static_cast<std::size_t>(type);
+    return index < kNotificationText.size() ? &kNotificationText[index] : nullptr;
+}
+}  // namespace
+
+std::string toString(NotificationType type) {
+    const auto* text = notificationText(type);
+    return text ? std::string(text->code) : "?";
 }
 
-std::string notificationTypeLabel(NotificationType t) {
-    switch (t) {
-        using enum NotificationType;
-        case PAYMENT_CONFIRMED: return "Оплата";
-        case ORDER_IN_PROGRESS: return "Заказ в работе";
-        case ORDER_DONE: return "Заказ готов";
-        case SESSION_REMINDER: return "Напоминание";
-        case SESSION_RESCHEDULED: return "Сеанс перенесён";
-        case SESSION_CANCELLED: return "Сеанс отменён";
-        case SESSION_REASSIGNED: return "Смена звукорежиссёра";
-        case ROOM_CHANGED: return "Замена зала";
-        case REFUND: return "Возврат";
-        case RESCHEDULE_OFFER: return "Предложение переноса";
-        case TASK_ASSIGNED: return "Новое задание";
-        case NEW_QUEUE_ORDER: return "Новый заказ в очереди";
-        case EQUIPMENT_FAILURE: return "Поломка оборудования";
-        case OFFER_ANSWERED: return "Ответ на предложение";
-    }
-    return "?";
+std::string notificationTypeLabel(NotificationType type) {
+    const auto* text = notificationText(type);
+    return text ? std::string(text->label) : "?";
 }
 
 NotificationType notificationTypeFromString(const std::string& s) {
@@ -81,10 +80,29 @@ void Notification::setId(int id) {
 }
 
 std::string Notification::toRecord() const {
-    return "NOTIFICATION|" + std::to_string(d_.id) + "|" + std::to_string(d_.userId) + "|" + d_.createdAt.toString() + "|" +
-           toString(d_.type) + "|" + util::escape(d_.title) + "|" + util::escape(d_.text) + "|" +
-           std::to_string(d_.orderId) + "|" + std::to_string(d_.sessionId) + "|" + std::to_string(d_.offerId) + "|" +
-           (d_.read ? "1" : "0") + "|" + util::escape(d_.key);
+    return util::buildRecord(
+        "NOTIFICATION|",
+        d_.id,
+        "|",
+        d_.userId,
+        "|",
+        d_.createdAt.toString(),
+        "|",
+        toString(d_.type),
+        "|",
+        util::escape(d_.title),
+        "|",
+        util::escape(d_.text),
+        "|",
+        d_.orderId,
+        "|",
+        d_.sessionId,
+        "|",
+        d_.offerId,
+        "|",
+        (d_.read ? "1" : "0"),
+        "|",
+        util::escape(d_.key));
 }
 
 Notification Notification::fromFields(const std::vector<std::string>& f) {

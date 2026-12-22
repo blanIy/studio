@@ -60,7 +60,7 @@ void OrderService::assignExecutor(int itemId, int engineerId) {
     studio_.audit(AuditCategory::ORDERS, std::format("Позиция #{} «{}»: назначен исполнитель {}", std::to_string(itemId), item.data().serviceName, eng.getName()));
     studio_.notifyEngineer(engineerId, NotificationType::TASK_ASSIGNED, "Новое задание",
                            std::format("«{}», заказ #{}.", item.data().serviceName, std::to_string(item.getOrderId())),
-                           item.getOrderId());
+                           NotificationLinks{item.getOrderId(), 0, 0});
 }
 
 void OrderService::adminFinish(int itemId, const DateTime& now) {
@@ -71,7 +71,7 @@ void OrderService::adminFinish(int itemId, const DateTime& now) {
     item.finish(now);
     studio_.audit(AuditCategory::ORDERS, std::format("Администратор завершил позицию #{} «{}»", std::to_string(itemId), item.data().serviceName));
     studio_.notifyClient(item.getClientId(), NotificationType::ORDER_DONE, "Заказ готов",
-                         "Услуга «" + item.data().serviceName + "» выполнена.", item.getOrderId());
+                         "Услуга «" + item.data().serviceName + "» выполнена.", NotificationLinks{item.getOrderId(), 0, 0});
 }
 
 int OrderService::requireEngineer() const {
@@ -107,7 +107,7 @@ void OrderService::startWork(int itemId) {
     item.start();
     studio_.audit(AuditCategory::ORDERS, std::format("Позиция #{} «{}» взята в работу", std::to_string(itemId), item.data().serviceName));
     studio_.notifyClient(item.getClientId(), NotificationType::ORDER_IN_PROGRESS, "Заказ в работе",
-                         "Услуга «" + item.data().serviceName + "» взята в работу.", item.getOrderId());
+                         "Услуга «" + item.data().serviceName + "» взята в работу.", NotificationLinks{item.getOrderId(), 0, 0});
 }
 
 void OrderService::finishWork(int itemId, const DateTime& now) {
@@ -116,7 +116,7 @@ void OrderService::finishWork(int itemId, const DateTime& now) {
     item.finish(now);
     studio_.audit(AuditCategory::ORDERS, std::format("Позиция #{} «{}» выполнена", std::to_string(itemId), item.data().serviceName));
     studio_.notifyClient(item.getClientId(), NotificationType::ORDER_DONE, "Заказ готов",
-                         "Услуга «" + item.data().serviceName + "» выполнена.", item.getOrderId());
+                         "Услуга «" + item.data().serviceName + "» выполнена.", NotificationLinks{item.getOrderId(), 0, 0});
 }
 
 std::string OrderService::statusText(const OrderItem& item, const DateTime& now) const {

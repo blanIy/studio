@@ -13,6 +13,7 @@
 #include <QVBoxLayout>
 
 #include "AppContext.h"
+#include "UiKit.h"
 #include "Format.h"
 #include "ImagePanel.h"
 #include "EmptyState.h"
@@ -28,29 +29,10 @@ RoomsPage::RoomsPage(AppContext& context,
     : PageBase(parent), context_(context), themeManager_(themeManager) {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
-    auto* rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(0, 0, 0, 0);
-
-    auto* scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setFrameShape(QFrame::NoFrame);
-    scrollArea->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    rootLayout->addWidget(scrollArea);
-
-    auto* container = new QWidget(scrollArea);
-    container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    scrollArea->setWidget(container);
-
-    auto* mainLayout = new QVBoxLayout(container);
-    mainLayout->setContentsMargins(24, 24, 24, 24);
-    mainLayout->setSpacing(16);
-
-    auto* header = new PageHeader(
-        QString::fromUtf8("Залы и оборудование"),
-        QString::fromUtf8("Акустические залы, установленное оборудование и позиции для аренды"),
-        nullptr,
-        container);
-    mainLayout->addWidget(header);
+    const auto page = ui::scrollPageWithHeader(this, QString::fromUtf8("Залы и оборудование"),
+                                               QString::fromUtf8("Акустические залы, установленное оборудование и позиции для аренды"));
+    auto* container = page.container;
+    auto* mainLayout = page.layout;
 
     contentContainer_ = new QWidget(container);
     contentContainer_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
@@ -105,36 +87,15 @@ void RoomsPage::resizeEvent(QResizeEvent* event) {
 }
 
 void RoomsPage::clearRoomCards() {
-    while (std::unique_ptr<QLayoutItem> item{roomsGrid_->takeAt(0)}) {
-        // Destruction of the detached layout item is the work of this iteration.
-    }
-    for (QWidget* card : roomCards_) {
-        card->hide();
-        card->deleteLater();
-    }
-    roomCards_.clear();
+    ui::clearCards(roomsGrid_, roomCards_);
 }
 
 void RoomsPage::relayoutRoomCards() {
-    if (roomCards_.empty()) {
-        return;
-    }
-    while (std::unique_ptr<QLayoutItem> item{roomsGrid_->takeAt(0)}) {
-        // Destruction of the detached layout item is the work of this iteration.
-    }
-
-    int cols = 1;
-    if (width() >= 900) {
-        cols = 3;
-    }
-    else if (width() >= 560) {
-        cols = 2;
-    }
-
-    for (std::size_t i = 0; i < roomCards_.size(); ++i) {
-        const auto idx = static_cast<int>(i);
-        roomsGrid_->addWidget(roomCards_[i], idx / cols, idx % cols);
-    }
+    if (roomCards_.empty()) return;
+    int columns = 1;
+    if (width() >= 900) columns = 3;
+    else if (width() >= 560) columns = 2;
+    ui::arrangeCards(roomsGrid_, roomCards_, columns);
 }
 
 void RoomsPage::refresh() {
