@@ -47,6 +47,17 @@ namespace {
         }
     }
 
+    void registerFirstAdministrator(AppContext& context, ThemeManager& themeManager, MainWindow& mainWindow) {
+        RegisterDialog regDlg(context, themeManager, true, &mainWindow);
+        if (regDlg.exec() == QDialog::Accepted) {
+            LoginDialog loginDlg(context, themeManager, &mainWindow);
+            loginDlg.setInitialRole(Role::ADMIN);
+            if (loginDlg.exec() == QDialog::Accepted) {
+                mainWindow.rebuildForCurrentUser();
+            }
+        }
+    }
+
     bool loadInitialDatabase(AppContext& context) {
         if (!context.dataFileExists()) {
             context.resetEmpty();
@@ -126,14 +137,7 @@ int main(int argc, char* argv[]) {
                     QMessageBox::critical(&mainWindow, QString::fromUtf8("Демонстрационные данные"), QString::fromUtf8(e.what()));
                 }
             }
-            RegisterDialog regDlg(context, themeManager, true, &mainWindow);
-            if (regDlg.exec() == QDialog::Accepted) {
-                LoginDialog loginDlg(context, themeManager, &mainWindow);
-                loginDlg.setInitialRole(Role::ADMIN);
-                if (loginDlg.exec() == QDialog::Accepted) {
-                    mainWindow.rebuildForCurrentUser();
-                }
-            }
+            registerFirstAdministrator(context, themeManager, mainWindow);
         }
     }
 

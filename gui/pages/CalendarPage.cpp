@@ -251,97 +251,9 @@ void WeekScheduleGrid::paintEvent(QPaintEvent* event) {
         }
     }
 
-    if (highlightFree_) {
-        QColor freeFill = successCol;
-        freeFill.setAlpha(themeManager_.mode() == ThemeMode::Dark ? 55 : 42);
-        QPen freePen(successCol, 1.5, Qt::DashLine);
+    if (highlightFree_) drawFreeSlots(painter, gridLeft, gridTop, colWidth, successCol);
 
-        const auto durMins = static_cast<int>(std::llround(freeHours_ * 60.0));
-        for (auto& fs : freeSlots_) {
-            const auto dIdx = static_cast<int>(weekStart_.daysTo(fs.day));
-            if (dIdx < 0 || dIdx >= 7) continue;
-            const qreal x0 = gridLeft + dIdx * colWidth + 3.0;
-            const qreal w = std::max(20.0, colWidth - 6.0);
-            const qreal y0 = gridTop + ((fs.startMinutes - kStartMinutes) / static_cast<qreal>(kStepMinutes)) * kSlotHeight + 1.0;
-            const qreal h = std::max(14.0, (durMins / static_cast<qreal>(kStepMinutes)) * kSlotHeight - 2.0);
-            QRectF r(x0, y0, w, h);
-            fs.rect = r;
-
-            painter.setPen(freePen);
-            painter.setBrush(freeFill);
-            painter.drawRoundedRect(r, 6.0, 6.0);
-
-            painter.setPen(successCol);
-            QFont sf = font();
-            sf.setPointSize(8);
-            sf.setBold(true);
-            painter.setFont(sf);
-            painter.drawText(r.adjusted(4.0, 2.0, -4.0, -2.0), Qt::AlignTop | Qt::AlignLeft,
-                QString::fromUtf8("Свободно"));
-        }
-    }
-
-    const Studio& st = context_.studio();
-    QFont blockTitleFont = font();
-    blockTitleFont.setPointSize(8);
-    blockTitleFont.setBold(true);
-
-    QFont blockSubFont = font();
-    blockSubFont.setPointSize(8);
-
-    for (const Session* s : visibleSessions_) {
-        const QDate sDate(s->start().year(), s->start().month(), s->start().day());
-        const auto dIdx = static_cast<int>(weekStart_.daysTo(sDate));
-        if (dIdx < 0 || dIdx >= 7) continue;
-
-        const int startM = s->start().minuteOfDay();
-        const int endM = s->end().minuteOfDay();
-        const int clampedStart = std::max(startM, kStartMinutes);
-        const int clampedEnd = std::min(endM, kEndMinutes);
-        if (clampedEnd <= clampedStart) continue;
-
-        const qreal x0 = gridLeft + dIdx * colWidth + 3.0;
-        const qreal w = std::max(24.0, colWidth - 6.0);
-        const qreal y0 = gridTop + ((clampedStart - kStartMinutes) / static_cast<qreal>(kStepMinutes)) * kSlotHeight + 1.0;
-        const qreal h = std::max(18.0, ((clampedEnd - clampedStart) / static_cast<qreal>(kStepMinutes)) * kSlotHeight - 2.0);
-
-        QRectF r(x0, y0, w, h);
-        blocks_.emplace_back(s, r);
-
-        QColor fill = sessionFillColor(*s);
-        fill.setAlpha(225);
-
-        painter.setPen(QPen(fill.darker(125), 1.0));
-        painter.setBrush(fill);
-        painter.drawRoundedRect(r, 6.0, 6.0);
-
-        painter.setPen(onAccentCol);
-        painter.setFont(blockTitleFont);
-        const QString title = QString::fromUtf8("#%1 %2")
-            .arg(s->getId())
-            .arg(QString::fromUtf8(s->typeName().c_str()));
-
-        const StudioRoom* room = st.rooms().find(s->roomId());
-        const QString roomName = room ? QString::fromStdString(room->getName())
-            : QString::fromUtf8("Зал #%1").arg(s->roomId());
-        const int startMinute = s->start().minuteOfDay();
-        const QString startText = QString::fromUtf8("%1:%2")
-            .arg(startMinute / 60, 2, 10, QChar('0'))
-            .arg(startMinute % 60, 2, 10, QChar('0'));
-        const QString sub = QString::fromUtf8("%1 • %2").arg(startText, roomName);
-
-        const QRectF textRect = r.adjusted(6.0, 3.0, -6.0, -3.0);
-        const QFontMetrics fmTitle(blockTitleFont);
-        painter.drawText(QRectF(textRect.left(), textRect.top(), textRect.width(), fmTitle.height()),
-            Qt::AlignLeft | Qt::AlignVCenter, fmTitle.elidedText(title, Qt::ElideRight, static_cast<int>(textRect.width())));
-
-        if (textRect.height() >= fmTitle.height() + 14.0) {
-            painter.setFont(blockSubFont);
-            const QFontMetrics fmSub(blockSubFont);
-            painter.drawText(QRectF(textRect.left(), textRect.top() + fmTitle.height() + 1.0, textRect.width(), fmSub.height()),
-                Qt::AlignLeft | Qt::AlignVCenter, fmSub.elidedText(sub, Qt::ElideRight, static_cast<int>(textRect.width())));
-        }
-    }
+    drawSessionBlocks(painter, gridLeft, gridTop, colWidth, onAccentCol);
 
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(borderCol, 1.0));
@@ -707,4 +619,99 @@ void CalendarPage::editSession(const Session* session) {
         refresh();
         emit dataChanged();
     }
+}
+
+void WeekScheduleGrid::drawFreeSlots(QPainter& painter, qreal gridLeft, qreal gridTop, qreal colWidth, const QColor& successCol) {
+    QColor freeFill = successCol;
+    freeFill.setAlpha(themeManager_.mode() == ThemeMode::Dark ? 55 : 42);
+    QPen freePen(successCol, 1.5, Qt::DashLine);
+
+    const auto durMins = static_cast<int>(std::llround(freeHours_ * 60.0));
+    for (auto& fs : freeSlots_) {
+        const auto dIdx = static_cast<int>(weekStart_.daysTo(fs.day));
+        if (dIdx < 0 || dIdx >= 7) continue;
+        const qreal x0 = gridLeft + dIdx * colWidth + 3.0;
+        const qreal w = std::max(20.0, colWidth - 6.0);
+        const qreal y0 = gridTop + ((fs.startMinutes - kStartMinutes) / static_cast<qreal>(kStepMinutes)) * kSlotHeight + 1.0;
+        const qreal h = std::max(14.0, (durMins / static_cast<qreal>(kStepMinutes)) * kSlotHeight - 2.0);
+        QRectF r(x0, y0, w, h);
+        fs.rect = r;
+
+        painter.setPen(freePen);
+        painter.setBrush(freeFill);
+        painter.drawRoundedRect(r, 6.0, 6.0);
+
+        painter.setPen(successCol);
+        QFont sf = font();
+        sf.setPointSize(8);
+        sf.setBold(true);
+        painter.setFont(sf);
+        painter.drawText(r.adjusted(4.0, 2.0, -4.0, -2.0), Qt::AlignTop | Qt::AlignLeft,
+            QString::fromUtf8("Свободно"));
+    }
+}
+
+void WeekScheduleGrid::drawSessionBlocks(QPainter& painter, qreal gridLeft, qreal gridTop, qreal colWidth, const QColor& onAccentCol) {
+    const Studio& st = context_.studio();
+    QFont blockTitleFont = font();
+    blockTitleFont.setPointSize(8);
+    blockTitleFont.setBold(true);
+
+    QFont blockSubFont = font();
+    blockSubFont.setPointSize(8);
+
+    for (const Session* s : visibleSessions_) {
+        const QDate sDate(s->start().year(), s->start().month(), s->start().day());
+        const auto dIdx = static_cast<int>(weekStart_.daysTo(sDate));
+        if (dIdx < 0 || dIdx >= 7) continue;
+
+        const int startM = s->start().minuteOfDay();
+        const int endM = s->end().minuteOfDay();
+        const int clampedStart = std::max(startM, kStartMinutes);
+        const int clampedEnd = std::min(endM, kEndMinutes);
+        if (clampedEnd <= clampedStart) continue;
+
+        const qreal x0 = gridLeft + dIdx * colWidth + 3.0;
+        const qreal w = std::max(24.0, colWidth - 6.0);
+        const qreal y0 = gridTop + ((clampedStart - kStartMinutes) / static_cast<qreal>(kStepMinutes)) * kSlotHeight + 1.0;
+        const qreal h = std::max(18.0, ((clampedEnd - clampedStart) / static_cast<qreal>(kStepMinutes)) * kSlotHeight - 2.0);
+
+        QRectF r(x0, y0, w, h);
+        blocks_.emplace_back(s, r);
+
+        QColor fill = sessionFillColor(*s);
+        fill.setAlpha(225);
+
+        painter.setPen(QPen(fill.darker(125), 1.0));
+        painter.setBrush(fill);
+        painter.drawRoundedRect(r, 6.0, 6.0);
+
+        painter.setPen(onAccentCol);
+        painter.setFont(blockTitleFont);
+        const QString title = QString::fromUtf8("#%1 %2")
+            .arg(s->getId())
+            .arg(QString::fromUtf8(s->typeName().c_str()));
+
+        const StudioRoom* room = st.rooms().find(s->roomId());
+        const QString roomName = room ? QString::fromStdString(room->getName())
+            : QString::fromUtf8("Зал #%1").arg(s->roomId());
+        const int startMinute = s->start().minuteOfDay();
+        const QString startText = QString::fromUtf8("%1:%2")
+            .arg(startMinute / 60, 2, 10, QChar('0'))
+            .arg(startMinute % 60, 2, 10, QChar('0'));
+        const QString sub = QString::fromUtf8("%1 • %2").arg(startText, roomName);
+
+        const QRectF textRect = r.adjusted(6.0, 3.0, -6.0, -3.0);
+        const QFontMetrics fmTitle(blockTitleFont);
+        painter.drawText(QRectF(textRect.left(), textRect.top(), textRect.width(), fmTitle.height()),
+            Qt::AlignLeft | Qt::AlignVCenter, fmTitle.elidedText(title, Qt::ElideRight, static_cast<int>(textRect.width())));
+
+        if (textRect.height() >= fmTitle.height() + 14.0) {
+            painter.setFont(blockSubFont);
+            const QFontMetrics fmSub(blockSubFont);
+            painter.drawText(QRectF(textRect.left(), textRect.top() + fmTitle.height() + 1.0, textRect.width(), fmSub.height()),
+                Qt::AlignLeft | Qt::AlignVCenter, fmSub.elidedText(sub, Qt::ElideRight, static_cast<int>(textRect.width())));
+        }
+    }
+
 }

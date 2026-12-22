@@ -116,11 +116,11 @@ namespace {
             auth.login("ivan_k", "Client@2026", t0.plusMinutes(7));
             });
 
-        const std::string tmpFile = "auth_selftest_tmp.txt";
+        const std::filesystem::path tmpFile = "auth_selftest_tmp.txt";
         Storage::save(studio, tmpFile);
 
         Studio loaded;
-        Storage::load(loaded, tmpFile);
+        Storage::load(loaded, tmpFile.string());
         std::filesystem::remove(tmpFile);
 
         AuthService loadedAuth(loaded);

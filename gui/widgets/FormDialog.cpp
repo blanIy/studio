@@ -1,4 +1,5 @@
 ﻿#include "FormDialog.h"
+#include "OperationBoundary.h"
 
 #include <memory>
 #include <exception>
@@ -110,14 +111,12 @@ void FormDialog::addNote(const QString& text) {
 void FormDialog::onOk() {
     error_->hide();
     if (applier_) {
-        try {
+        if (!operation::run([this]() {
             applier_();
-        }
-        catch (const std::exception& e) {
+        }, [this](const std::exception& e) {
             error_->setText(Format::qs(e.what()));
             error_->show();
-            return;
-        }
+        })) return;
     }
     accept();
 }

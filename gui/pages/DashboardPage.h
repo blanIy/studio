@@ -17,6 +17,7 @@ class EmptyState;
 class ImagePanel;
 class MetricCard;
 class Session;
+class DateTime;
 class ThemeManager;
 
 class DashboardPage : public PageBase {
@@ -37,6 +38,10 @@ private slots:
     void refreshTableTheme() const;
 
 private:
+    void addMetricCard(const QString& icon, const QString& caption, const QString& value, const QString& token, const QString& navigateKey);
+    std::vector<const Session*> adminCards(const DateTime& now, std::size_t unread);
+    std::vector<const Session*> clientCards(int personId, const DateTime& now, std::size_t unread);
+    std::vector<const Session*> engineerCards(int personId, const DateTime& now, std::size_t unread);
     void clearCards();
     void relayoutCards();
     void populateSessionsTable(const std::vector<const Session*>& shownSessions);

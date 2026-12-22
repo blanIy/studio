@@ -200,7 +200,6 @@ void DashboardPage::refresh() {
         return;
     }
 
-    const Studio& st = context_.studio();
     const Role role = user->getRole();
     const DateTime nowDt = context_.now();
     const QDateTime qNow = AppContext::toQDateTime(nowDt);
@@ -211,17 +210,6 @@ void DashboardPage::refresh() {
     roleMetaLabel_->setText(QString::fromUtf8("%1 • %2").arg(QString::fromUtf8(roleLabel(role).c_str()), formattedDate));
 
     const int personId = user->getLinkedPersonId();
-    const auto addCard = [this](const QString& icon, const QString& caption, const QString& value, const QString& token, const QString& navigateKey) {
-        auto* card = new MetricCard(icon, caption, value, themeManager_, token, this);
-        if (!navigateKey.isEmpty()) {
-            card->setCursor(Qt::PointingHandCursor);
-            card->installEventFilter(this);
-            card->setProperty("navigateKey", navigateKey);
-        }
-        metricCards_.push_back(card);
-    };
-    const auto accent = QStringLiteral("accent");
-    const auto warning = QStringLiteral("warning");
     std::size_t unread = 0;
     try {
         unread = context_.notifications().unreadCount();
@@ -229,53 +217,11 @@ void DashboardPage::refresh() {
     catch (const StudioException&) {
         std::fputs("gui/pages/DashboardPage.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
     }
-    const QString unreadToken = unread > 0 ? warning : accent;
 
     std::vector<const Session*> upcoming;
-    if (role == Role::ADMIN) {
-        for (const auto& s : st.sessions())
-            if (s->status() != SessionStatus::CANCELLED && s->start() > nowDt) upcoming.push_back(s.get());
-        std::ranges::sort(upcoming, [](const Session* a, const Session* b) { return a->start() < b->start(); });
-
-        const StudioStats stats = st.statistics();
-        double monthRevenue = 0.0;
-        try {
-            const DateTime from(nowDt.year(), nowDt.month(), 1, 0, 0);
-            monthRevenue = context_.reports().revenue(from, nowDt).net;
-        }
-        catch (const StudioException&) {
-            std::fputs("gui/pages/DashboardPage.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
-        }
-        const std::size_t queue = context_.orders().queue().size();
-        const std::size_t offers = context_.failures().openOffers().size();
-        addCard(QStringLiteral("wallet"), QString::fromUtf8("Выручка за месяц"), Format::money(monthRevenue), accent, QStringLiteral("reports"));
-        addCard(QStringLiteral("clipboard"), QString::fromUtf8("Очередь заказов"), QString::number(queue), queue > 0 ? warning : accent, QStringLiteral("orders"));
-        addCard(QStringLiteral("calendar"), QString::fromUtf8("Сеансов впереди"), QString::number(upcoming.size()), accent, QStringLiteral("calendar"));
-        addCard(QStringLiteral("alert"), QString::fromUtf8("Ждут ответа клиента"), QString::number(offers), offers > 0 ? warning : accent, QString());
-        addCard(QStringLiteral("users"), QString::fromUtf8("Клиенты"), QString::number(stats.clients), accent, QStringLiteral("staff"));
-        addCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
-    }
-    else if (role == Role::CLIENT) {
-        upcoming = st.upcomingSessionsOfClient(personId, nowDt, 0);
-        const std::size_t unpaid = context_.checkout().unpaidItems().size();
-        const Client* c = st.clients().find(personId);
-        addCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайшие записи"), QString::number(upcoming.size()), accent, QStringLiteral("bookings"));
-        addCard(QStringLiteral("bag"), QString::fromUtf8("Ждут оплаты"), QString::number(unpaid), unpaid > 0 ? warning : accent, QStringLiteral("purchases"));
-        addCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.projectsOfClient(personId).size()), accent, QStringLiteral("projects"));
-        addCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
-        if (c != nullptr && c->getDiscountPercent() > 0.0)
-            addCard(QStringLiteral("dollar"), QString::fromUtf8("Ваша скидка"), Format::percent(c->getDiscountPercent()), accent, QString());
-    }
-    else {
-        upcoming = st.upcomingSessionsOfEngineer(personId, nowDt, 0);
-        std::size_t active = 0;
-        for (const OrderItem* item : context_.orders().myTasks())
-            if (item->status() != OrderItemStatus::DONE) ++active;
-        addCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайшие сеансы"), QString::number(upcoming.size()), accent, QStringLiteral("calendar"));
-        addCard(QStringLiteral("clipboard"), QString::fromUtf8("Задания в работе"), QString::number(active), active > 0 ? warning : accent, QStringLiteral("tasks"));
-        addCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.projectsOfEngineer(personId).size()), accent, QStringLiteral("projects"));
-        addCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
-    }
+    if (role == Role::ADMIN) upcoming = adminCards(nowDt, unread);
+    else if (role == Role::CLIENT) upcoming = clientCards(personId, nowDt, unread);
+    else upcoming = engineerCards(personId, nowDt, unread);
     relayoutCards();
 
     tableTitleLabel_->show();
@@ -299,4 +245,79 @@ bool DashboardPage::eventFilter(QObject* watched, QEvent* event) {
         return true;
     }
     return QWidget::eventFilter(watched, event);
+}
+
+void DashboardPage::addMetricCard(const QString& icon, const QString& caption, const QString& value, const QString& token, const QString& navigateKey) {
+    auto* card = new MetricCard(icon, caption, value, themeManager_, token, this);
+    if (!navigateKey.isEmpty()) {
+        card->setCursor(Qt::PointingHandCursor);
+        card->installEventFilter(this);
+        card->setProperty("navigateKey", navigateKey);
+    }
+    metricCards_.push_back(card);
+}
+
+std::vector<const Session*> DashboardPage::adminCards(const DateTime& nowDt, std::size_t unread) {
+    const Studio& st = context_.studio();
+    const auto accent = QStringLiteral("accent");
+    const auto warning = QStringLiteral("warning");
+    const QString unreadToken = unread > 0 ? warning : accent;
+    std::vector<const Session*> upcoming;
+    for (const auto& s : st.sessions())
+        if (s->status() != SessionStatus::CANCELLED && s->start() > nowDt) upcoming.push_back(s.get());
+    std::ranges::sort(upcoming, [](const Session* a, const Session* b) { return a->start() < b->start(); });
+
+    const StudioStats stats = st.statistics();
+    double monthRevenue = 0.0;
+    try {
+        const DateTime from(nowDt.year(), nowDt.month(), 1, 0, 0);
+        monthRevenue = context_.reports().revenue(from, nowDt).net;
+    }
+    catch (const StudioException&) {
+        std::fputs("gui/pages/DashboardPage.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
+    }
+    const std::size_t queue = context_.orders().queue().size();
+    const std::size_t offers = context_.failures().openOffers().size();
+    addMetricCard(QStringLiteral("wallet"), QString::fromUtf8("Выручка за месяц"), Format::money(monthRevenue), accent, QStringLiteral("reports"));
+    addMetricCard(QStringLiteral("clipboard"), QString::fromUtf8("Очередь заказов"), QString::number(queue), queue > 0 ? warning : accent, QStringLiteral("orders"));
+    addMetricCard(QStringLiteral("calendar"), QString::fromUtf8("Сеансов впереди"), QString::number(upcoming.size()), accent, QStringLiteral("calendar"));
+    addMetricCard(QStringLiteral("alert"), QString::fromUtf8("Ждут ответа клиента"), QString::number(offers), offers > 0 ? warning : accent, QString());
+    addMetricCard(QStringLiteral("users"), QString::fromUtf8("Клиенты"), QString::number(stats.clients), accent, QStringLiteral("staff"));
+    addMetricCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
+    return upcoming;
+}
+
+std::vector<const Session*> DashboardPage::clientCards(int personId, const DateTime& nowDt, std::size_t unread) {
+    const Studio& st = context_.studio();
+    const auto accent = QStringLiteral("accent");
+    const auto warning = QStringLiteral("warning");
+    const QString unreadToken = unread > 0 ? warning : accent;
+    std::vector<const Session*> upcoming;
+    upcoming = st.upcomingSessionsOfClient(personId, nowDt, 0);
+    const std::size_t unpaid = context_.checkout().unpaidItems().size();
+    const Client* c = st.clients().find(personId);
+    addMetricCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайшие записи"), QString::number(upcoming.size()), accent, QStringLiteral("bookings"));
+    addMetricCard(QStringLiteral("bag"), QString::fromUtf8("Ждут оплаты"), QString::number(unpaid), unpaid > 0 ? warning : accent, QStringLiteral("purchases"));
+    addMetricCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.projectsOfClient(personId).size()), accent, QStringLiteral("projects"));
+    addMetricCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
+    if (c != nullptr && c->getDiscountPercent() > 0.0)
+        addMetricCard(QStringLiteral("dollar"), QString::fromUtf8("Ваша скидка"), Format::percent(c->getDiscountPercent()), accent, QString());
+    return upcoming;
+}
+
+std::vector<const Session*> DashboardPage::engineerCards(int personId, const DateTime& nowDt, std::size_t unread) {
+    const Studio& st = context_.studio();
+    const auto accent = QStringLiteral("accent");
+    const auto warning = QStringLiteral("warning");
+    const QString unreadToken = unread > 0 ? warning : accent;
+    std::vector<const Session*> upcoming;
+    upcoming = st.upcomingSessionsOfEngineer(personId, nowDt, 0);
+    std::size_t active = 0;
+    for (const OrderItem* item : context_.orders().myTasks())
+        if (item->status() != OrderItemStatus::DONE) ++active;
+    addMetricCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайшие сеансы"), QString::number(upcoming.size()), accent, QStringLiteral("calendar"));
+    addMetricCard(QStringLiteral("clipboard"), QString::fromUtf8("Задания в работе"), QString::number(active), active > 0 ? warning : accent, QStringLiteral("tasks"));
+    addMetricCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.projectsOfEngineer(personId).size()), accent, QStringLiteral("projects"));
+    addMetricCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
+    return upcoming;
 }

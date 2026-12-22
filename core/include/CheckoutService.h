@@ -72,7 +72,7 @@ private:
         std::vector<std::function<void()>>& undo;
         bool dirCreated = false;
     };
-    std::vector<OrderFile> storeFiles(const std::vector<OrderFile>& checkedFiles, int itemId, CommitContext& context);
+    static std::vector<OrderFile> storeFiles(const std::vector<OrderFile>& checkedFiles, int itemId, CommitContext& context);
     void applyPlan(Plan& plan, const std::vector<OrderFile>& checkedFiles, CommitContext& context);
     void sendCheckoutNotifications(int clientId, int orderId, double total, const std::vector<Plan>& plans,
                                    std::vector<int>& created, std::vector<std::function<void()>>& undo);

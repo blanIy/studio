@@ -49,7 +49,7 @@ QHash<QString, QColor> ThemeManager::tokensFor(ThemeMode m) const {
         {QStringLiteral("muted"), QColor(dark ? QStringLiteral("#9b97ad") : QStringLiteral("#635e75"))},
         {QStringLiteral("accent"), QColor(dark ? QStringLiteral("#9b6dff") : QStringLiteral("#6d3df2"))},
         {QStringLiteral("accent_hover"), QColor(dark ? QStringLiteral("#b18cff") : QStringLiteral("#5828dc"))},
-        {QStringLiteral("on_accent"), QColor(dark ? QStringLiteral("#ffffff") : QStringLiteral("#ffffff"))},
+        {QStringLiteral("on_accent"), QColor(QStringLiteral("#ffffff"))},
         {QStringLiteral("success"), QColor(dark ? QStringLiteral("#3ecf8e") : QStringLiteral("#1b8a5a"))},
         {QStringLiteral("warning"), QColor(dark ? QStringLiteral("#f5a524") : QStringLiteral("#b7791f"))},
         {QStringLiteral("danger"), QColor(dark ? QStringLiteral("#f0506e") : QStringLiteral("#c92a4a"))},

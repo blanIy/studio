@@ -147,30 +147,7 @@ void RoomsPage::refresh() {
         rateLbl->setProperty("role", QStringLiteral("caption"));
         cardLayout->addWidget(rateLbl);
 
-        if (const auto& eqIds = room.equipmentIds(); eqIds.empty()) {
-            auto* noneLbl = new QLabel(QString::fromUtf8("• Оборудование не закреплено"), card);
-            noneLbl->setProperty("role", QStringLiteral("caption"));
-            noneLbl->setWordWrap(true);
-            cardLayout->addWidget(noneLbl);
-        }
-        else {
-            for (int eqId : eqIds) {
-                const Equipment* eq = eqRepo.find(eqId);
-                if (!eq) {
-                    continue;
-                }
-                const QString condText = eq->isWorking()
-                    ? QString::fromUtf8("исправно")
-                    : QString::fromUtf8("на ремонте");
-                auto* eqLbl = new QLabel(
-                    QString::fromUtf8("• %1 (%2)")
-                    .arg(QString::fromStdString(eq->getModel()), condText),
-                    card);
-                eqLbl->setProperty("role", QStringLiteral("caption"));
-                eqLbl->setWordWrap(true);
-                cardLayout->addWidget(eqLbl);
-            }
-        }
+        appendEquipment(cardLayout, card, room);
 
         roomCards_.push_back(card);
     }
@@ -184,5 +161,32 @@ void RoomsPage::refresh() {
         const Equipment* eq = rentalItems[static_cast<std::size_t>(i)];
         rentalTable_->setItem(i, 0, new QTableWidgetItem(QString::fromStdString(eq->getModel())));
         rentalTable_->setItem(i, 1, new QTableWidgetItem(QString::number(eq->getRentalFee(), 'f', 2)));
+    }
+}
+void RoomsPage::appendEquipment(QVBoxLayout* cardLayout, QWidget* card, const StudioRoom& room) const {
+    const auto& eqRepo = context_.studio().equipment();
+    if (const auto& eqIds = room.equipmentIds(); eqIds.empty()) {
+        auto* noneLbl = new QLabel(QString::fromUtf8("• Оборудование не закреплено"), card);
+        noneLbl->setProperty("role", QStringLiteral("caption"));
+        noneLbl->setWordWrap(true);
+        cardLayout->addWidget(noneLbl);
+    }
+    else {
+        for (int eqId : eqIds) {
+            const Equipment* eq = eqRepo.find(eqId);
+            if (!eq) {
+                continue;
+            }
+            const QString condText = eq->isWorking()
+                ? QString::fromUtf8("исправно")
+                : QString::fromUtf8("на ремонте");
+            auto* eqLbl = new QLabel(
+                QString::fromUtf8("• %1 (%2)")
+                .arg(QString::fromStdString(eq->getModel()), condText),
+                card);
+            eqLbl->setProperty("role", QStringLiteral("caption"));
+            eqLbl->setWordWrap(true);
+            cardLayout->addWidget(eqLbl);
+        }
     }
 }

@@ -1,4 +1,5 @@
 ﻿#include "RegisterDialog.h"
+#include "OperationBoundary.h"
 
 #include <memory>
 #include <QFormLayout>
@@ -218,7 +219,7 @@ void RegisterDialog::onSubmitClicked() {
     const std::string pass = passwordEdit_->text().toStdString();
     const std::string confirm = confirmEdit_->text().toStdString();
 
-    try {
+    if (!operation::run([this, &login, &pass, &confirm]() {
         if (bootstrapMode_) {
             context_.auth().bootstrapAdmin(login, pass, confirm);
         }
@@ -231,43 +232,31 @@ void RegisterDialog::onSubmitClicked() {
                 0.0);
             context_.auth().registerClientAccount(login, pass, confirm, std::move(cl));
         }
-    }
-    catch (const WeakPasswordException& e) {
-        QString msg = QString::fromUtf8("Пароль не соответствует требованиям:");
-        for (const auto& v : e.violations()) {
-            msg += QString::fromUtf8("\n• ") + QString::fromUtf8(v.c_str());
+    }, [this](const std::exception& e) {
+        if (const auto* weak = dynamic_cast<const WeakPasswordException*>(&e)) {
+            QString msg = QString::fromUtf8("Пароль не соответствует требованиям:");
+            for (const auto& v : weak->violations()) {
+                msg += QString::fromUtf8("\n• ") + QString::fromUtf8(v.c_str());
+            }
+            errorLabel_->setText(msg);
+            errorLabel_->show();
+        } else if (dynamic_cast<const StudioException*>(&e) != nullptr) {
+            errorLabel_->setText(QString::fromUtf8(e.what()));
+            errorLabel_->show();
+        } else {
+            QMessageBox::critical(this, QString::fromUtf8("Ошибка"), QString::fromUtf8(e.what()));
         }
-        errorLabel_->setText(msg);
-        errorLabel_->show();
-        return;
-    }
-    catch (const StudioException& e) {
-        errorLabel_->setText(QString::fromUtf8(e.what()));
-        errorLabel_->show();
-        return;
-    }
-    catch (const std::exception& e) {
-        QMessageBox::critical(this, QString::fromUtf8("Ошибка"), QString::fromUtf8(e.what()));
-        return;
-    }
+    })) return;
 
-    try {
+    operation::run([this]() {
         context_.save();
-    }
-    catch (const StudioException& e) {
+    }, [this](const std::exception& e) {
         QMessageBox::warning(
             this,
             QString::fromUtf8("Предупреждение"),
             QString::fromUtf8("Учётная запись создана, но данные не удалось записать на диск: %1. Они будут сохранены при выходе из программы")
             .arg(QString::fromUtf8(e.what())));
-    }
-    catch (const std::exception& e) {
-        QMessageBox::warning(
-            this,
-            QString::fromUtf8("Предупреждение"),
-            QString::fromUtf8("Учётная запись создана, но данные не удалось записать на диск: %1. Они будут сохранены при выходе из программы")
-            .arg(QString::fromUtf8(e.what())));
-    }
+    });
 
     createdLogin_ = loginQ;
     accept();

@@ -5,6 +5,8 @@
 #include <vector>
 
 class QGridLayout;
+class QVBoxLayout;
+class StudioRoom;
 class QLabel;
 class QResizeEvent;
 class QTableWidget;
@@ -26,6 +28,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    void appendEquipment(QVBoxLayout* cardLayout, QWidget* card, const StudioRoom& room) const;
     void clearRoomCards();
     void relayoutRoomCards();
 

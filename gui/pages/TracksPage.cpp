@@ -137,15 +137,16 @@ void TracksPage::removeTrack() {
     if (ui::guarded(this, [this, &id]() { context_.tracks().deleteTrack(id); })) emit dataChanged();
 }
 
-void TracksPage::togglePlay() {
+void TracksPage::togglePlay() const {
 #ifdef STUDIO_HAS_MULTIMEDIA
+    auto* const messageParent = qobject_cast<QWidget*>(player_->parent());
     if (player_->playbackState() == QMediaPlayer::PlayingState) {
         player_->pause();
         return;
     }
     const int id = selectedId();
-    if (id == 0) return ui::info(this, Format::ru("Треки"), Format::ru("Выберите трек в таблице."));
-    ui::guarded(this, [&]() {
+    if (id == 0) return ui::info(messageParent, Format::ru("Треки"), Format::ru("Выберите трек в таблице."));
+    ui::guarded(messageParent, [this, id]() {
         const auto path = context_.tracks().audioFilePath(id);
         player_->setSource(QUrl::fromLocalFile(QString::fromStdWString(path.wstring())));
         nowPlaying_->setText(Format::qs(context_.studio().tracks().get(id).getTitle()));

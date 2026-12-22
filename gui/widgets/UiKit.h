@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <utility>
+#include "OperationBoundary.h"
 #include <exception>
 #include <vector>
 #include <memory>
@@ -82,13 +83,9 @@ bool confirm(QWidget* parent, const QString& title, const QString& message);
 void reportException(QWidget* parent, const std::exception& error);
 template <typename Action>
 bool guarded(QWidget* parent, Action&& action) {
-    try {
-        std::forward<Action>(action)();
-        return true;
-    } catch (const std::exception& error) {
+    return operation::run(std::forward<Action>(action), [parent](const std::exception& error) {
         reportException(parent, error);
-    }
-    return false;
+    });
 }
 
 }  // namespace ui

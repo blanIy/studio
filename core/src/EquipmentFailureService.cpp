@@ -344,7 +344,7 @@ void EquipmentFailureService::handleSession(int sid, int equipmentId, FailureCon
     offerSession(s, item, action, context);
 }
 
-void EquipmentFailureService::offerSession(Session& s, const OrderItem* item, FailureAction& action, FailureContext& context) {
+void EquipmentFailureService::offerSession(const Session& s, const OrderItem* item, FailureAction& action, FailureContext& context) {
     const auto& name = context.name;
     const int roomId = context.roomId;
     const DateTime& now = context.now;

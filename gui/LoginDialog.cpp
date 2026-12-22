@@ -1,4 +1,5 @@
 ﻿#include "LoginDialog.h"
+#include "OperationBoundary.h"
 
 #include <memory>
 #include <QButtonGroup>
@@ -303,7 +304,7 @@ void LoginDialog::onLoginClicked() {
         return;
     }
 
-    try {
+    operation::run([this, &loginText, &passText]() {
         context_.auth().login(loginText.toStdString(), passText.toStdString(), context_.now());
 
         const User* loggedUser = context_.auth().currentUser();
@@ -319,23 +320,10 @@ void LoginDialog::onLoginClicked() {
         statusLabel_->hide();
         passwordEdit_->clear();
         accept();
-    }
-    catch (const AccountLockedException& e) {
+    }, [this](const std::exception& e) {
         context_.saveQuietly();
         showError(QString::fromUtf8(e.what()));
-    }
-    catch (const AuthenticationException& e) {
-        context_.saveQuietly();
-        showError(QString::fromUtf8(e.what()));
-    }
-    catch (const StudioException& e) {
-        context_.saveQuietly();
-        showError(QString::fromUtf8(e.what()));
-    }
-    catch (const std::exception& e) {
-        context_.saveQuietly();
-        showError(QString::fromUtf8(e.what()));
-    }
+    });
 }
 
 void LoginDialog::onRegisterClicked() {

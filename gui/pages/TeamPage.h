@@ -12,7 +12,7 @@ class AppContext;
 class EmptyState;
 class ThemeManager;
 
-class TeamPage : public PageBase {
+class TeamPage final : public PageBase {
     Q_OBJECT
 public:
     explicit TeamPage(AppContext& context,

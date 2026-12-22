@@ -13,6 +13,7 @@ class QComboBox;
 class QLabel;
 class QMouseEvent;
 class QPaintEvent;
+class QPainter;
 class QPushButton;
 class QScrollArea;
 class AppContext;
@@ -50,6 +51,8 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
 
 private:
+    void drawFreeSlots(QPainter& painter, qreal gridLeft, qreal gridTop, qreal colWidth, const QColor& color);
+    void drawSessionBlocks(QPainter& painter, qreal gridLeft, qreal gridTop, qreal colWidth, const QColor& color);
     QColor sessionFillColor(const Session& s) const;
     void recomputeFreeSlots();
 

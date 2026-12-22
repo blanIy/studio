@@ -1,4 +1,5 @@
 ﻿#include "ConsoleUI.h"
+#include "OperationBoundary.h"
 
 #include <cstdio>
 #include <format>
@@ -16,47 +17,67 @@
 
 namespace {
 
-    template <typename F>
-    void guarded(F&& action) {
-        try {
-            action();
-        }
-        catch (const AuthenticationException& e) {
+    void reportConsoleException(const std::exception& error) {
+        if (const auto* typed = dynamic_cast<const AuthenticationException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Вход] " << e.what() << '\n';
+            return;
         }
-        catch (const AccountLockedException& e) {
+        if (const auto* typed = dynamic_cast<const AccountLockedException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Блокировка] " << e.what() << '\n';
+            return;
         }
-        catch (const WeakPasswordException& e) {
+        if (const auto* typed = dynamic_cast<const WeakPasswordException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Слабый пароль]\n";
             for (const auto& v : e.violations()) {
                 std::cout << "  - " << v << '\n';
             }
+            return;
         }
-        catch (const PermissionDeniedException& e) {
+        if (const auto* typed = dynamic_cast<const PermissionDeniedException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Доступ запрещён] " << e.what() << '\n';
+            return;
         }
-        catch (const ScheduleConflictException& e) {
+        if (const auto* typed = dynamic_cast<const ScheduleConflictException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Конфликт] " << e.what() << "\n  Подсказка: воспользуйтесь поиском свободного окна в меню «Сессии».\n";
+            return;
         }
-        catch (const EquipmentUnavailableException& e) {
+        if (const auto* typed = dynamic_cast<const EquipmentUnavailableException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Оборудование] " << e.what() << "\n  Подсказка: отметьте прибор исправным или уберите его из зала.\n";
+            return;
         }
-        catch (const NotFoundException& e) {
+        if (const auto* typed = dynamic_cast<const NotFoundException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Не найдено] " << e.what() << "\n  Подсказка: проверьте введённый ID в списке.\n";
+            return;
         }
-        catch (const ValidationException& e) {
+        if (const auto* typed = dynamic_cast<const ValidationException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Ввод] " << e.what() << "\n  Повторите операцию.\n";
+            return;
         }
-        catch (const FileException& e) {
+        if (const auto* typed = dynamic_cast<const FileException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Файл] " << e.what() << '\n';
+            return;
         }
-        catch (const StudioException& e) {
+        if (const auto* typed = dynamic_cast<const StudioException*>(&error)) {
+            const auto& e = *typed;
             std::cout << "[Ошибка] " << e.what() << '\n';
+            return;
         }
-        catch (const std::exception& e) {
-            std::cout << "[Системная ошибка] " << e.what() << '\n';
-        }
+        const auto& e = error;
+        std::cout << "[Системная ошибка] " << e.what() << '\n';
+    }
+
+    template <typename F>
+    void guarded(F&& action) {
+        operation::run(std::forward<F>(action), reportConsoleException);
     }
 
     DateTime askDateTime(const std::string& prompt) {

@@ -1,4 +1,5 @@
 ﻿#include "ContactsPage.h"
+#include "UiKit.h"
 
 #include <memory>
 #include <QFrame>
@@ -32,12 +33,12 @@ ContactsPage::ContactsPage(ThemeManager& themeManager, QWidget* parent)
     auto* container = page.container;
     auto* mainLayout = page.layout;
 
-    auto* header = new PageHeader(
+    auto headerOwner = std::make_unique<PageHeader>(
         QString::fromUtf8("Контакты"),
         sv(branding::kStudioName),
         nullptr,
         container);
-    mainLayout->addWidget(header);
+    mainLayout->addWidget(headerOwner.release());
 
     auto gridOwner = std::make_unique<QGridLayout>();
     grid_ = gridOwner.get();
@@ -58,39 +59,46 @@ ContactsPage::ContactsPage(ThemeManager& themeManager, QWidget* parent)
     };
 
     for (const auto& sp : specs) {
-        auto* card = new QFrame(container);
+        auto cardOwner = std::make_unique<QFrame>(container);
+        auto* card = cardOwner.get();
         card->setObjectName(QStringLiteral("CardFrame"));
         card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
-        auto* row = new QHBoxLayout(card);
+        auto rowOwner = std::make_unique<QHBoxLayout>(card);
+        auto* row = rowOwner.get();
         row->setContentsMargins(16, 16, 16, 16);
         row->setSpacing(12);
 
-        auto* iconLbl = new QLabel(card);
+        auto iconOwner = std::make_unique<QLabel>(card);
+        auto* iconLbl = iconOwner.get();
         iconLbl->setFixedSize(36, 36);
         iconLbl->setAlignment(Qt::AlignCenter);
-        row->addWidget(iconLbl, 0, Qt::AlignVCenter);
+        row->addWidget(iconOwner.release(), 0, Qt::AlignVCenter);
 
         auto textColOwner = std::make_unique<QVBoxLayout>();
         auto* textCol = textColOwner.get();
         textCol->setContentsMargins(0, 0, 0, 0);
         textCol->setSpacing(4);
 
-        auto* capLbl = new QLabel(sp.label, card);
+        auto capOwner = std::make_unique<QLabel>(sp.label, card);
+        auto* capLbl = capOwner.get();
         capLbl->setProperty("role", QStringLiteral("caption"));
         capLbl->setWordWrap(true);
-        textCol->addWidget(capLbl);
+        textCol->addWidget(capOwner.release());
 
-        auto* valLbl = new QLabel(sp.value, card);
+        auto valOwner = std::make_unique<QLabel>(sp.value, card);
+        auto* valLbl = valOwner.get();
         valLbl->setProperty("role", QStringLiteral("h2"));
         valLbl->setWordWrap(true);
-        textCol->addWidget(valLbl);
+        textCol->addWidget(valOwner.release());
 
         row->addLayout(textColOwner.release(), 1);
 
         cards_.push_back(card);
         iconLabels_.push_back(iconLbl);
         iconNames_.push_back(sp.icon);
+        rowOwner.release();
+        cardOwner.release();
     }
 
     mainLayout->addStretch(1);

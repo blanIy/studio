@@ -24,7 +24,7 @@ private:
     int selectedId() const;
     void upload();
     void removeTrack();
-    void togglePlay();
+    void togglePlay() const;
 
     AppContext& context_;
     ThemeManager& themeManager_;

@@ -60,7 +60,7 @@ private:
         std::string& summary;
     };
     void handleSession(int sessionId, int equipmentId, FailureContext& context);
-    void offerSession(Session& session, const OrderItem* item, FailureAction& action, FailureContext& context);
+    void offerSession(const Session& session, const OrderItem* item, FailureAction& action, FailureContext& context);
 
     std::vector<OfferOption> findWindows(const Session& s, int brokenRoomId, const DateTime& now) const;
     int findSpare(const Equipment& broken) const;

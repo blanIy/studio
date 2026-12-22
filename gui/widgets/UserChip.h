@@ -6,7 +6,7 @@
 class QMenu;
 class ThemeManager;
 
-class UserChip : public QToolButton {
+class UserChip final : public QToolButton {
     Q_OBJECT
 public:
     UserChip(const QString& displayName,

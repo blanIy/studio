@@ -1,5 +1,7 @@
 ﻿#include "CheckoutService.h"
+#include "OperationBoundary.h"
 
+#include <cstddef>
 #include <cstdio>
 #include <string_view>
 #include <format>
@@ -30,7 +32,13 @@ bool hasRole(const std::vector<OrderFile>& files, const char* role) {
 std::string safeStem(const std::string& fileName) {
     std::string stem = fs::path(fileName).stem().string();
     std::string out;
-    for (unsigned char c : stem) out += (std::isalnum(c) || c == '-' || c == '_' || c >= 0x80) ? static_cast<char>(c) : '_';
+    for (char c : stem) {
+        const auto byte = static_cast<std::byte>(c);
+        const bool keep = std::isalnum(std::to_integer<unsigned char>(byte)) ||
+                          byte == static_cast<std::byte>('-') || byte == static_cast<std::byte>('_') ||
+                          byte >= std::byte{0x80};
+        out += keep ? c : '_';
+    }
     if (out.size() > 60) {
         out.resize(60);
         while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
@@ -68,12 +76,9 @@ int chooseSlotEngineer(const Studio& studio, const OrderItemData& d, SessionType
 
 void rollbackActions(const std::vector<std::function<void()>>& undo) noexcept {
         for (auto it = undo.rbegin(); it != undo.rend(); ++it) {
-            try {
+            operation::cleanup([&it]() {
                 (*it)();
-            }
-            catch (...) {
-                std::fputs("core/src/CheckoutService.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
-            }
+            }, "core/src/CheckoutService.cpp: best-effort operation failed; continuing without replacing the original result.\n");
         }
 }
 
