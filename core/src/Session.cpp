@@ -117,7 +117,7 @@ SessionStatus sessionStatusFromString(const std::string& s) {
     throw ValidationException("неизвестный статус сессии: " + s);
 }
 
-Session::Session(SessionData data, bool engineerRequired) : d_(std::move(data)) {
+Session::Session(SessionData data, bool engineerRequired) : SessionState(std::move(data)) {
     if (d_.id < 0) throw ValidationException("id не может быть отрицательным");
     if (d_.clientId <= 0 || d_.roomId <= 0) throw ValidationException("в сессии должны быть указаны клиент и зал");
     if (d_.engineerId < 0 || (engineerRequired && d_.engineerId == 0))

@@ -110,13 +110,11 @@ void FormDialog::addNote(const QString& text) {
 
 void FormDialog::onOk() {
     error_->hide();
-    if (applier_) {
-        if (!operation::run([this]() {
+    if (applier_ && !operation::run([this]() {
             applier_();
         }, [this](const std::exception& e) {
             error_->setText(Format::qs(e.what()));
             error_->show();
         })) return;
-    }
     accept();
 }

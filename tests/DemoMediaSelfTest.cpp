@@ -1,0 +1,77 @@
+#include <array>
+#include <cassert>
+#include <filesystem>
+#include <iostream>
+#include <set>
+#include <string_view>
+
+#include "AuthService.h"
+#include "DemoData.h"
+#include "DemoMedia.h"
+#include "Storage.h"
+#include "TrackService.h"
+#include "WavInfo.h"
+
+namespace {
+const std::filesystem::path kMediaDirectory = std::filesystem::path(__FILE__).parent_path().parent_path() / "demo-media";
+constexpr std::array<std::string_view, 7> kClients{
+    "ivan_petrov", "anna_sokolova", "artem_kuznetsov", "alexey_gromov",
+    "polina_novikova", "victoria_morozova", "timur_akhmedov"
+};
+
+void checkAudioRecords(Studio& studio) {
+    assert(studio.tracks().size() == 7);
+    std::set<int> owners;
+    int masters = 0;
+    for (const Track& track : studio.tracks()) {
+        const Project& project = studio.projects().get(track.getProjectId());
+        owners.insert(project.getClientId());
+        const auto duration = wavDurationSeconds(kMediaDirectory / track.getRelativePath());
+        assert(duration && *duration == track.getDurationSeconds());
+        assert(*duration >= 114 && *duration <= 157);
+        if (track.getVersion() == TrackVersion::MASTER) ++masters;
+    }
+    assert(owners.size() == kClients.size() && masters == 3);
+    AuthService auth(studio);
+    TrackService tracks(studio, auth, kMediaDirectory);
+    for (const auto login : kClients) {
+        auth.login(std::string(login), kDemoAccountSecret, studio.currentTime());
+        const auto visible = tracks.visibleTracks();
+        assert(visible.size() == 1);
+        const int projectId = visible.front()->getProjectId();
+        assert(studio.projects().get(projectId).getClientId() == auth.currentUser()->getLinkedPersonId());
+        assert(std::filesystem::is_regular_file(tracks.audioFilePath(visible.front()->getId())));
+        auth.logout();
+    }
+}
+
+void checkDemoMedia() {
+    Studio studio;
+    assert(seedDemoMedia(studio, kMediaDirectory) == 0);
+    seedDemoData(studio);
+    seedDemoAccounts(studio);
+    seedExtendedDemo(studio);
+    const auto projectsBefore = studio.projects().size();
+    assert(seedDemoMedia(studio, kMediaDirectory / "missing") == 0);
+    assert(studio.projects().size() == projectsBefore);
+    assert(seedDemoMedia(studio, kMediaDirectory) == 7);
+    checkAudioRecords(studio);
+    assert(studio.projects().size() == projectsBefore + 7);
+    assert(seedDemoMedia(studio, kMediaDirectory) == 0);
+    assert(studio.projects().size() == projectsBefore + 7);
+
+    const auto db = std::filesystem::current_path() / "demo_media_selftest.txt";
+    Storage::save(studio, db);
+    Studio loaded;
+    Storage::load(loaded, db.string());
+    assert(loaded.tracks().size() == 7);
+    assert(seedDemoMedia(loaded, kMediaDirectory) == 0);
+    std::filesystem::remove(db);
+}
+}
+
+int main() {
+    checkDemoMedia();
+    std::cout << "DemoMediaSelfTest: OK\n";
+    return 0;
+}

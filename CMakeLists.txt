@@ -58,6 +58,13 @@ if(Qt6_FOUND AND GUI_SOURCES)
     add_executable(StudioGui WIN32 ${GUI_SOURCES})
     target_include_directories(StudioGui PRIVATE gui gui/pages gui/widgets gui/theme)
     target_link_libraries(StudioGui PRIVATE StudioCore Qt6::Widgets Qt6::Svg)
+    # Bundled demonstration audio is external to the executable and stays under the media root.
+    add_custom_command(TARGET StudioGui POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/demo-media/demo_audio"
+            "$<TARGET_FILE_DIR:StudioGui>/media/demo_audio"
+        VERBATIM)
+
     if(TARGET Qt6::Multimedia)
         # Плеер треков: если модуль Multimedia не установлен, программа собирается без него
         target_link_libraries(StudioGui PRIVATE Qt6::Multimedia)

@@ -1,4 +1,5 @@
 ﻿#include "LoginDialog.h"
+#include "ImagePanel.h"
 #include "OperationBoundary.h"
 
 #include <memory>
@@ -80,6 +81,11 @@ LoginDialog::LoginDialog(AppContext& context, ThemeManager& themeManager, QWidge
     auto* cardLayout = new QVBoxLayout(card);
     cardLayout->setContentsMargins(20, 20, 20, 20);
     cardLayout->setSpacing(12);
+
+    auto* hero = new ImagePanel(QStringLiteral("login_hero.jpg"), themeManager_, card);
+    hero->setAspectRatio(2.5);
+    hero->setFixedHeight(140);
+    cardLayout->addWidget(hero);
 
     auto* titleLabel = new QLabel(QString::fromUtf8("Вход в систему"), card);
     titleLabel->setObjectName(QStringLiteral("TitleLabel"));

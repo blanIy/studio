@@ -41,8 +41,8 @@ std::string safeStem(const std::string& fileName) {
     }
     if (out.size() > 60) {
         out.resize(60);
-        while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
-        if (!out.empty() && static_cast<unsigned char>(out.back()) >= 0xC0) out.pop_back();
+        while (!out.empty() && (static_cast<std::byte>(out.back()) & std::byte{0xC0}) == std::byte{0x80}) out.pop_back();
+        if (!out.empty() && static_cast<std::byte>(out.back()) >= std::byte{0xC0}) out.pop_back();
     }
     return out.empty() ? "file" : out;
 }

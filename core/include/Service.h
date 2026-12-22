@@ -46,7 +46,25 @@ struct Tariff {
 // поэтому администратор может добавлять новые услуги без нового кода.
 struct ServicePosition { int id; int sortOrder; };
 
-class Service {
+// Полиморфный контракт расчёта; метаданные и тарифы остаются в Service.
+class ServicePricing {
+public:
+    virtual ~ServicePricing() = default;
+    // Полиморфный интерфейс по модели расчёта
+    virtual ServiceModel model() const = 0;
+    virtual bool usesTariffs() const = 0;
+    // Проверка выбора клиента (ValidationException / NotFoundException)
+    virtual void validateParams(const ServiceParams& p) const = 0;
+    // Итоговая цена позиции со скидкой, округлена до 0.01
+    virtual double price(const ServiceParams& p, const PricingContext& ctx) const = 0;
+    // Нужен ли слот в расписании; nullopt для услуг без слота
+    virtual std::optional<SessionType> slotType(const ServiceParams& p) const = 0;
+    virtual double slotHours(const ServiceParams& p) const = 0;
+    virtual std::string extraField() const { return ""; }
+
+};
+
+class Service : public ServicePricing {
 public:
     static constexpr std::size_t kMaxNameLength = 80;
     static constexpr std::size_t kMaxShortLength = 200;
@@ -54,7 +72,7 @@ public:
     static constexpr std::size_t kMaxImageKeyLength = 40;
     static constexpr std::size_t kMaxTariffs = 12;
 
-    virtual ~Service() = default;
+    ~Service() override = default;
     Service(const Service&) = delete;
     Service& operator=(const Service&) = delete;
 
@@ -88,17 +106,6 @@ public:
     bool isSellable() const { return active_ && isComplete(); }
     bool isComplete() const;
 
-    // Полиморфный интерфейс по модели расчёта
-    virtual ServiceModel model() const = 0;
-    virtual bool usesTariffs() const = 0;
-    // Проверка выбора клиента (ValidationException / NotFoundException)
-    virtual void validateParams(const ServiceParams& p) const = 0;
-    // Итоговая цена позиции со скидкой, округлена до 0.01
-    virtual double price(const ServiceParams& p, const PricingContext& ctx) const = 0;
-    // Нужен ли слот в расписании; nullopt для услуг без слота
-    virtual std::optional<SessionType> slotType(const ServiceParams& p) const = 0;
-    virtual double slotHours(const ServiceParams& p) const = 0;
-    virtual std::string extraField() const { return ""; }
 
     std::string toRecord() const;
     std::vector<std::string> tariffRecords() const;

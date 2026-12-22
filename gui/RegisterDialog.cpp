@@ -217,9 +217,8 @@ void RegisterDialog::onSubmitClicked() {
     const QString loginQ = loginEdit_->text().trimmed();
     const std::string login = loginQ.toStdString();
     const std::string pass = passwordEdit_->text().toStdString();
-    const std::string confirm = confirmEdit_->text().toStdString();
-
-    if (!operation::run([this, &login, &pass, &confirm]() {
+    if (const std::string confirm = confirmEdit_->text().toStdString();
+        !operation::run([this, &login, &pass, &confirm]() {
         if (bootstrapMode_) {
             context_.auth().bootstrapAdmin(login, pass, confirm);
         }

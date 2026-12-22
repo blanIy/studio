@@ -14,6 +14,15 @@ public:
     HandlerError() : std::runtime_error("handler") {}
 };
 
+void failWithCompensation() {
+    try {
+        throw ActionError();
+    } catch (const ActionError&) {
+        operation::cleanup([]() { throw HandlerError(); }, "expected secondary cleanup failure\n");
+        throw;
+    }
+}
+
 bool checkBoundaries() {
     int actions = 0;
     int errors = 0;
@@ -47,12 +56,7 @@ bool checkBoundaries() {
     operation::cleanup([]() { throw 9; }, "expected cleanup failure (foreign)\n");
     bool originalPreserved = false;
     try {
-        try {
-            throw ActionError();
-        } catch (const ActionError&) {
-            operation::cleanup([]() { throw HandlerError(); }, "expected secondary cleanup failure\n");
-            throw;
-        }
+        failWithCompensation();
     } catch (const ActionError&) {
         originalPreserved = true;
     }

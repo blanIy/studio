@@ -12,6 +12,7 @@
 #include <QTime>
 
 #include "DemoData.h"
+#include "DemoMedia.h"
 #include "Exceptions.h"
 #include "Person.h"
 #include "Storage.h"
@@ -50,6 +51,7 @@ bool AppContext::dataFileExists() const {
 
 void AppContext::load() {
     Storage::load(studio_, dataFilePath_.string());
+    seedDemoMedia(studio_, dataFilePath_.parent_path() / kDefaultMediaDirName);
     auth_.logout();
 }
 
@@ -172,9 +174,12 @@ void AppContext::onLoggedIn() {
 void AppContext::seedDemo() {
     seedDemoData(studio_);
     seedDemoAccounts(studio_);
-    ::seedExtendedDemo(studio_);
+    ::seedExtendedDemo(studio_, dataFilePath_.parent_path() / kDefaultMediaDirName);
+    seedDemoMedia(studio_, dataFilePath_.parent_path() / kDefaultMediaDirName);
 }
 
 ExtendedSeedResult AppContext::seedExtendedDemo() {
-    return ::seedExtendedDemo(studio_);
+    const auto result = ::seedExtendedDemo(studio_, dataFilePath_.parent_path() / kDefaultMediaDirName);
+    seedDemoMedia(studio_, dataFilePath_.parent_path() / kDefaultMediaDirName);
+    return result;
 }

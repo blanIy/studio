@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <utility>
 
 #include "DateTime.h"
 #include "Skills.h"
@@ -50,17 +51,9 @@ struct SessionData {
     std::string adminNote;  // причина вмешательства администратора
 };
 
-// Абстрактная сессия (лаб. 3, 4). Наследники: Recording, Mixing, Mastering, Rehearsal, Rental.
-class Session {
+// Доступ к данным сессии без операций расписания и расчёта стоимости.
+class SessionState {
 public:
-    static constexpr double kMinHours = 0.5;
-    static constexpr double kMaxHours = 12.0;
-    static constexpr std::size_t kMaxAdminNoteLength = 300;
-
-    virtual ~Session() = default;
-    Session(const Session&) = delete;
-    Session& operator=(const Session&) = delete;
-
     int getId() const { return d_.id; }
     int clientId() const { return d_.clientId; }
     int engineerId() const { return d_.engineerId; }
@@ -73,6 +66,26 @@ public:
     SessionStatus status() const { return d_.status; }
     AdminAction adminAction() const { return d_.adminAction; }
     const std::string& adminNote() const { return d_.adminNote; }
+protected:
+    explicit SessionState(SessionData&& data) : d_(std::move(data)) {}
+    ~SessionState() = default;
+
+private:
+    friend class Session;
+    SessionData d_;
+};
+
+// Абстрактная сессия (лаб. 3, 4). Наследники: Recording, Mixing, Mastering, Rehearsal, Rental.
+class Session : public SessionState {
+public:
+    static constexpr double kMinHours = 0.5;
+    static constexpr double kMaxHours = 12.0;
+    static constexpr std::size_t kMaxAdminNoteLength = 300;
+
+    virtual ~Session() = default;
+    Session(const Session&) = delete;
+    Session& operator=(const Session&) = delete;
+
     DateTime end() const;
 
     void setId(int id) { d_.id = id; }
@@ -105,9 +118,6 @@ protected:
     Session(SessionData data, bool engineerRequired);
     // Скидка клиента применяется к итогу позиции, округление до 0.01.
     static double applyDiscount(double sum, double discountPercent);
-
-private:
-    SessionData d_;
 
 private:
     std::ostream& writeTo(std::ostream& os) const;

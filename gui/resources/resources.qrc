@@ -50,5 +50,18 @@
         <file>icons/headphones.svg</file>
         <file>icons/dollar.svg</file>
         <file>icons/settings.svg</file>
+        <file>images/login_hero.jpg</file>
+        <file>images/dashboard_banner.jpg</file>
+        <file>images/services/recording.jpg</file>
+        <file>images/services/rental.jpg</file>
+        <file>images/services/mixing.jpg</file>
+        <file>images/services/lyrics.jpg</file>
+        <file>images/services/beats.jpg</file>
+        <file>images/services/turnkey.jpg</file>
+        <file>images/services/distribution.jpg</file>
+        <file>images/rooms/room_1.jpg</file>
+        <file>images/rooms/room_2.jpg</file>
+        <file>images/rooms/room_3.jpg</file>
+        <file alias="images/logo.svg">icons/logo.svg</file>
     </qresource>
 </RCC>

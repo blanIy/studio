@@ -26,22 +26,14 @@ namespace {
 
     using testsupport::expectThrows;
 
-    void writeU32LE(std::ofstream& out, std::uint32_t v) {
-        const std::array<char, 4> bytes = {{
-            static_cast<char>(v & 0xFFU),
-            static_cast<char>((v >> 8U) & 0xFFU),
-            static_cast<char>((v >> 16U) & 0xFFU),
-            static_cast<char>((v >> 24U) & 0xFFU)
-        }};
-        out.write(bytes.data(), 4);
-    }
-
-    void writeU16LE(std::ofstream& out, std::uint16_t v) {
-        const std::array<char, 2> bytes = {{
-            static_cast<char>(v & 0xFFU),
-            static_cast<char>((v >> 8U) & 0xFFU)
-        }};
-        out.write(bytes.data(), 2);
+    template <std::size_t ByteCount>
+    void writeLittleEndian(std::ofstream& out, std::uint32_t value) {
+        static_assert(ByteCount == 2 || ByteCount == 4);
+        std::array<char, ByteCount> bytes{};
+        for (std::size_t i = 0; i < ByteCount; ++i) {
+            bytes[i] = static_cast<char>((value >> (8U * i)) & 0xFFU);
+        }
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
     }
 
     void createTestWav(const std::filesystem::path& path, std::uint32_t sampleRate = 8000, int seconds = 1) {
@@ -55,20 +47,20 @@ namespace {
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
         assert(out.is_open());
         out.write("RIFF", 4);
-        writeU32LE(out, riffSize);
+        writeLittleEndian<4>(out, riffSize);
         out.write("WAVE", 4);
 
         out.write("fmt ", 4);
-        writeU32LE(out, 16U);
-        writeU16LE(out, 1U);
-        writeU16LE(out, numChannels);
-        writeU32LE(out, sampleRate);
-        writeU32LE(out, byteRate);
-        writeU16LE(out, blockAlign);
-        writeU16LE(out, bitsPerSample);
+        writeLittleEndian<4>(out, 16U);
+        writeLittleEndian<2>(out, 1U);
+        writeLittleEndian<2>(out, numChannels);
+        writeLittleEndian<4>(out, sampleRate);
+        writeLittleEndian<4>(out, byteRate);
+        writeLittleEndian<2>(out, blockAlign);
+        writeLittleEndian<2>(out, bitsPerSample);
 
         out.write("data", 4);
-        writeU32LE(out, dataSize);
+        writeLittleEndian<4>(out, dataSize);
         std::vector<char> silence(dataSize, 0);
         out.write(silence.data(), static_cast<std::streamsize>(silence.size()));
         out.close();
@@ -113,6 +105,13 @@ namespace {
         assert(!wavDurationSeconds(brokenFile).has_value());
 
         std::filesystem::remove_all(tmpDir);
+    }
+
+    void expectTrackHidden(TrackService& tracks, int trackId) {
+        expectThrows<PermissionDeniedException>([&tracks, trackId] {
+            tracks.audioFilePath(trackId);
+        });
+        assert(tracks.visibleTracks().empty());
     }
 
     void testServicePermissionsAndPersistence() {
@@ -196,10 +195,7 @@ namespace {
         expectThrows<PermissionDeniedException>([&trackSvc, &wavSrc, &proj1, &now] {
             trackSvc.importTrack(wavSrc, proj1, "Чужой трек", TrackVersion::DEMO, "", now);
             });
-        expectThrows<PermissionDeniedException>([&trackSvc, &tr1] {
-            trackSvc.audioFilePath(tr1);
-            });
-        assert(trackSvc.visibleTracks().empty());
+        expectTrackHidden(trackSvc, tr1);
         auth.logout();
 
         auth.login("volkov", "Eng1@2026", now);
@@ -222,10 +218,7 @@ namespace {
         auth.logout();
 
         auth.login("artist2", "Client2@2026", now);
-        assert(trackSvc.visibleTracks().empty());
-        expectThrows<PermissionDeniedException>([&trackSvc, &tr1] {
-            trackSvc.audioFilePath(tr1);
-            });
+        expectTrackHidden(trackSvc, tr1);
         auth.logout();
 
         // Путь с ".." отвергается уже при создании записи (в том числе при чтении испорченного файла)
