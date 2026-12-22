@@ -62,6 +62,9 @@ public:
 
 private:
     NotificationData d_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const Notification& n) { return n.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const Notification& n);

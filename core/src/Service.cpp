@@ -253,7 +253,8 @@ std::vector<std::string> Service::tariffRecords() const {
     return out;
 }
 
-std::ostream& operator<<(std::ostream& os, const Service& s) {
+std::ostream& Service::writeTo(std::ostream& os) const {
+    const auto& s = *this;
     os << "[Услуга #" << s.getId() << "] " << s.getName() << (s.isActive() ? "" : " (отключена)") << " | "
        << wizardLabel(s.wizardTemplate()) << " | умения: " << s.requiredSkills().label();
     for (const Tariff& t : s.tariffs()) os << "\n    - " << t.name << ": " << util::formatMoney(t.price);

@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <functional>
 #include <iosfwd>
 #include <map>
 #include <string>
@@ -63,7 +64,7 @@ struct OrderItemData {
     int engineerId = 0;           // исполнитель
     int sessionId = 0;            // созданная при оплате сессия
     int projectId = 0;
-    std::map<std::string, std::string> details;
+    std::map<std::string, std::string, std::less<>> details;
     std::vector<OrderFile> files;
     OrderItemStatus status = OrderItemStatus::UNPAID;
     DateTime createdAt;
@@ -106,12 +107,16 @@ public:
     static OrderItem fromFields(const std::vector<std::string>& f);
     bool operator==(const OrderItem& o) const { return d_.id == o.d_.id; }
 
-    static void validateDetails(const std::map<std::string, std::string>& details);
+    static void validateDetails(const std::map<std::string, std::string, std::less<>>& details);
     static void validateFiles(const std::vector<OrderFile>& files);
 
 private:
     void validate() const;
     OrderItemData d_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const OrderItem& item) { return item.writeTo(os); }
 };
 
 struct OrderData {
@@ -143,7 +148,9 @@ public:
 
 private:
     OrderData d_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const Order& order) { return order.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const OrderItem& item);
-std::ostream& operator<<(std::ostream& os, const Order& order);

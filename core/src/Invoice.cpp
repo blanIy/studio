@@ -45,7 +45,8 @@ Invoice Invoice::fromFields(const std::vector<std::string>& f) {
                    util::parseDouble(f[3], "сумма"), util::parseBool(f[4]), f[5]);
 }
 
-std::ostream& operator<<(std::ostream& os, const Invoice& i) {
+std::ostream& Invoice::writeTo(std::ostream& os) const {
+    const auto& i = *this;
     return os << "[Счёт #" << i.getId() << "] сессия #" << i.getSessionId() << " | клиент #" << i.getClientId()
               << " | " << util::formatMoney(i.getAmount()) << " | "
               << (i.isPaid() ? "оплачен " + i.getPaymentDate() : "не оплачен");

@@ -1,5 +1,6 @@
 ﻿#include "AppContext.h"
 
+#include <format>
 #include <cstdio>
 #include <chrono>
 #include <ctime>
@@ -74,7 +75,7 @@ bool AppContext::saveQuietly() const noexcept {
     }
 }
 
-QString AppContext::backupDataFile() {
+QString AppContext::backupDataFile() const {
     std::error_code ec;
     if (!std::filesystem::exists(dataFilePath_, ec) || ec) {
         throw FileException("исходный файл данных не найден: " + dataFilePath_.string());
@@ -95,7 +96,7 @@ QString AppContext::backupDataFile() {
     int suffix = 1;
     while (std::filesystem::exists(backupPath, ec) && !ec) {
         backupPath = dataFilePath_.parent_path() /
-            (dataFilePath_.filename().string() + ".bak-" + stamp.str() + "-" + std::to_string(suffix++));
+            std::format("{}.bak-{}-{}", dataFilePath_.filename().string(), stamp.str(), suffix++);
     }
 
     std::filesystem::rename(dataFilePath_, backupPath, ec);

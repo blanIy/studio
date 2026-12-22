@@ -40,7 +40,7 @@ QPushButton* button(const QString& text, const char* variant, QWidget* parent) {
     return b;
 }
 
-QPushButton* iconButton(const QString& text, const QString& iconName, const char* variant, ThemeManager& themeManager,
+QPushButton* iconButton(const QString& text, const QString& iconName, const char* variant, const ThemeManager& themeManager,
                         QWidget* parent) {
     QPushButton* b = button(text, variant, parent);
     const QString token = (QString::fromLatin1(variant) == QLatin1String("primary") ||

@@ -31,7 +31,7 @@ protected:
 
 private:
     void clearMetricCards();
-    void relayoutCards(QGridLayout* grid, const std::vector<QWidget*>& items);
+    void relayoutCards(QGridLayout* grid, const std::vector<QWidget*>& items) const;
 
     AppContext& context_;
     ThemeManager& themeManager_;

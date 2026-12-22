@@ -212,7 +212,8 @@ std::string Session::toRecord() const {
            toString(d_.adminAction) + "|" + util::escape(d_.adminNote);
 }
 
-std::ostream& operator<<(std::ostream& os, const Session& s) {
+std::ostream& Session::writeTo(std::ostream& os) const {
+    const auto& s = *this;
     s.printInfo(os);
     return os;
 }

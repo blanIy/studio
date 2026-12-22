@@ -33,6 +33,9 @@ private:
     double amount_ = 0.0;
     bool paid_ = false;
     std::string paymentDate_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const Invoice& i) { return i.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const Invoice& i);

@@ -53,7 +53,7 @@ AuditCategory auditCategoryFromString(const std::string& s) {
     throw ValidationException("неизвестная категория журнала: " + s);
 }
 
-AuditEntry::AuditEntry(int id, const DateTime& time, std::string actor, AuditCategory category, std::string text)
+AuditEntry::AuditEntry(int id, const DateTime& time, const std::string& actor, AuditCategory category, const std::string& text)
     : id_(id), time_(time), actor_(util::trim(actor)), category_(category), text_(util::trim(text)) {
     if (id_ < 0) throw ValidationException("id не может быть отрицательным");
     if (actor_.empty() || util::utf8Length(actor_) > kMaxActorLength) throw ValidationException("автор действия указан неверно");
@@ -87,6 +87,7 @@ AuditEntry AuditEntry::fromFields(const std::vector<std::string>& f) {
     return AuditEntry(util::parseInt(f[0], "id"), DateTime::parse(f[1]), f[2], auditCategoryFromString(f[3]), f[4]);
 }
 
-std::ostream& operator<<(std::ostream& os, const AuditEntry& e) {
+std::ostream& AuditEntry::writeTo(std::ostream& os) const {
+    const auto& e = *this;
     return os << e.getTime() << " | " << e.getActor() << " | " << auditCategoryLabel(e.getCategory()) << " | " << e.getText();
 }

@@ -1,5 +1,7 @@
 ﻿#include "Studio.h"
 
+#include <string_view>
+#include <functional>
 #include <format>
 #include <algorithm>
 #include <cctype>
@@ -421,9 +423,9 @@ std::vector<int> Studio::notifyUser(int userId, NotificationData data) {
     return {id};
 }
 
-std::vector<int> Studio::notifyClient(int clientId, NotificationType type, const std::string& title,
-                                      const std::string& text, int orderId, int sessionId, int offerId,
-                                      const std::string& key) {
+std::vector<int> Studio::notifyClient(int clientId, NotificationType type, std::string_view title,
+                                      std::string_view text, int orderId, int sessionId, int offerId,
+                                      std::string_view key) {
     std::vector<int> ids;
     for (const auto& u : users_) {
         if (u.getRole() != Role::CLIENT || u.getLinkedPersonId() != clientId) continue;
@@ -435,9 +437,9 @@ std::vector<int> Studio::notifyClient(int clientId, NotificationType type, const
     return ids;
 }
 
-std::vector<int> Studio::notifyEngineer(int engineerId, NotificationType type, const std::string& title,
-                                        const std::string& text, int orderId, int sessionId, int offerId,
-                                        const std::string& key) {
+std::vector<int> Studio::notifyEngineer(int engineerId, NotificationType type, std::string_view title,
+                                        std::string_view text, int orderId, int sessionId, int offerId,
+                                        std::string_view key) {
     std::vector<int> ids;
     for (const auto& u : users_) {
         if (u.getRole() != Role::ENGINEER || u.getLinkedPersonId() != engineerId) continue;
@@ -449,8 +451,8 @@ std::vector<int> Studio::notifyEngineer(int engineerId, NotificationType type, c
     return ids;
 }
 
-std::vector<int> Studio::notifyAdmins(NotificationType type, const std::string& title, const std::string& text,
-                                      int orderId, int sessionId, int offerId, const std::string& key) {
+std::vector<int> Studio::notifyAdmins(NotificationType type, std::string_view title, std::string_view text,
+                                      int orderId, int sessionId, int offerId, std::string_view key) {
     std::vector<int> ids;
     for (const auto& u : users_) {
         if (u.getRole() != Role::ADMIN) continue;
@@ -1263,8 +1265,8 @@ std::map<EquipmentType, std::vector<const Equipment*>> Studio::equipmentByType()
     return m;
 }
 
-std::map<std::string, int> Studio::sessionCountByType() const {
-    std::map<std::string, int> m;
+std::map<std::string, int, std::less<>> Studio::sessionCountByType() const {
+    std::map<std::string, int, std::less<>> m;
     for (const auto& s : sessions_) ++m[s->typeName()];
     return m;
 }
@@ -1285,8 +1287,8 @@ std::unordered_map<int, double> Studio::revenueByClient() const {
     return m;
 }
 
-std::set<std::string> Studio::projectGenres() const {
-    std::set<std::string> g;
+std::set<std::string, std::less<>> Studio::projectGenres() const {
+    std::set<std::string, std::less<>> g;
     for (const auto& p : projects_) g.insert(p.getGenre());
     return g;
 }

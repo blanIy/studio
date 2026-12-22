@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -35,7 +36,7 @@ private slots:
     void onChooseSlot();
     void onRoomChanged();
     void onAddAudio();
-    void onRemoveAudio();
+    void onRemoveAudio() const;
     void onChooseReference();
     void onChooseCover();
     void onSubmit();
@@ -58,7 +59,7 @@ private:
     const Tariff* currentTariff() const;
     ServiceParams currentParams() const;
     NewOrderItem buildItem() const;
-    std::map<std::string, std::string> buildDetails() const;
+    std::map<std::string, std::string, std::less<>> buildDetails() const;
     std::vector<OrderFile> buildFiles() const;
     std::optional<SessionType> slotType() const;
     QStringList selectedPlatforms() const;

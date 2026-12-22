@@ -99,7 +99,8 @@ std::string DateTime::toString() const {
     return o.str();
 }
 
-std::ostream& operator<<(std::ostream& os, const DateTime& dt) { return os << dt.toString(); }
+std::ostream& DateTime::writeTo(std::ostream& os) const {
+    const auto& dt = *this; return os << dt.toString(); }
 
 DateTime DateTime::now() {
     const std::time_t raw = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());

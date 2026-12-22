@@ -1,5 +1,6 @@
 ﻿#include "Utils.h"
 
+#include <string_view>
 #include <cstdio>
 #include <stdexcept>
 #include <cctype>
@@ -10,12 +11,12 @@
 
 namespace util {
 
-std::string trim(const std::string& s) {
+std::string trim(std::string_view s) {
     const char* ws = " \t\r\n";
     const auto b = s.find_first_not_of(ws);
     if (b == std::string::npos) return "";
     const auto e = s.find_last_not_of(ws);
-    return s.substr(b, e - b + 1);
+    return std::string(s.substr(b, e - b + 1));
 }
 
 // Приведение к нижнему регистру с учётом кириллицы (русский, белорусский, украинский алфавиты).

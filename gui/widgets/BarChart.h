@@ -10,7 +10,7 @@ class ThemeManager;
 class BarChart : public QWidget {
     Q_OBJECT
 public:
-    BarChart(ThemeManager& themeManager, QWidget* parent = nullptr);
+    explicit BarChart(ThemeManager& themeManager, QWidget* parent = nullptr);
     void setData(std::vector<std::pair<QString, double>> data, const QString& unit);
     QSize sizeHint() const override;
 

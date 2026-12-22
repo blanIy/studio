@@ -211,7 +211,7 @@ void PublicHomePage::clearMetricCards() {
     metricCards_.clear();
 }
 
-void PublicHomePage::relayoutCards(QGridLayout* grid, const std::vector<QWidget*>& items) {
+void PublicHomePage::relayoutCards(QGridLayout* grid, const std::vector<QWidget*>& items) const {
     if (!grid || items.empty()) {
         return;
     }

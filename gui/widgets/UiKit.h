@@ -20,7 +20,7 @@ class ThemeManager;
 namespace ui {
 
 QPushButton* button(const QString& text, const char* variant, QWidget* parent = nullptr);
-QPushButton* iconButton(const QString& text, const QString& iconName, const char* variant, ThemeManager& themeManager,
+QPushButton* iconButton(const QString& text, const QString& iconName, const char* variant, const ThemeManager& themeManager,
                         QWidget* parent = nullptr);
 void setVariant(QWidget* w, const char* variant);
 void setProp(QWidget* w, const char* name, const QVariant& value);  // динамическое свойство + перерисовка стиля

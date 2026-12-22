@@ -7,7 +7,7 @@
 // Иерархия исключений предметной области.
 class StudioException : public std::runtime_error {
 public:
-    explicit StudioException(const std::string& msg) : std::runtime_error(msg) {}
+    using std::runtime_error::runtime_error;
 };
 
 class ValidationException : public StudioException {

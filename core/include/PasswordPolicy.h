@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <string_view>
 #include <string>
 #include <vector>
 
@@ -7,6 +8,6 @@ public:
     static std::vector<std::string> validateLogin(const std::string& login);
     static std::vector<std::string> validatePassword(const std::string& login,
         const std::string& password,
-        const std::string& confirm);
+        std::string_view confirm);
     static int strengthScore(const std::string& password);
 };

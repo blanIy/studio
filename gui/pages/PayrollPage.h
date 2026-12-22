@@ -10,7 +10,7 @@ class AppContext;
 class PayrollPage : public PageBase {
     Q_OBJECT
 public:
-    PayrollPage(AppContext& context, QWidget* parent = nullptr);
+    explicit PayrollPage(AppContext& context, QWidget* parent = nullptr);
     void refresh() override;
 
 private:

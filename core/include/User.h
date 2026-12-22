@@ -17,7 +17,7 @@ public:
     static constexpr long long kLockDurationMinutes = 5;
 
     User() = default;
-    User(int id, std::string login, std::string salt, std::string passwordHash, Role role,
+    User(int id, const std::string& login, const std::string& salt, const std::string& passwordHash, Role role,
         int linkedPersonId = 0, int failedAttempts = 0, long long lockedUntilMinutes = 0);
 
     int getId() const { return id_; }
@@ -51,6 +51,9 @@ private:
     int linkedPersonId_ = 0;
     int failedAttempts_ = 0;
     long long lockedUntilMinutes_ = 0;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const User& u) { return u.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const User& u);

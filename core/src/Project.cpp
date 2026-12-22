@@ -34,7 +34,7 @@ ProjectStatus projectStatusFromString(const std::string& s) {
     throw ValidationException("неизвестный статус проекта: " + s);
 }
 
-Project::Project(int id, int clientId, std::string title, std::string genre, ProjectStatus status)
+Project::Project(int id, int clientId, const std::string& title, const std::string& genre, ProjectStatus status)
     : clientId_(clientId), title_(util::trim(title)), genre_(util::trim(genre)), status_(status) {
     setId(id);
     if (clientId_ <= 0) throw ValidationException("у проекта должен быть клиент");
@@ -64,12 +64,14 @@ Project Project::fromFields(const std::vector<std::string>& f) {
                    projectStatusFromString(f[4]));
 }
 
-std::ostream& operator<<(std::ostream& os, const Project& p) {
+std::ostream& Project::writeTo(std::ostream& os) const {
+    const auto& p = *this;
     return os << "[Проект #" << p.getId() << "] «" << p.getTitle() << "» | жанр: " << p.getGenre()
               << " | клиент #" << p.getClientId() << " | этап: " << statusLabel(p.getStatus());
 }
 
-std::istream& operator>>(std::istream& is, Project& p) {
+std::istream& Project::readFrom(std::istream& is) {
+    auto& p = *this;
     const int clientId = util::readInt(is, "ID клиента");
     const std::string title = util::readLine(is, "Название проекта");
     const std::string genre = util::readLine(is, "Жанр");

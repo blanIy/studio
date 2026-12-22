@@ -12,7 +12,7 @@ ProjectStatus projectStatusFromString(const std::string& s);
 class Project {
 public:
     Project() = default;
-    Project(int id, int clientId, std::string title, std::string genre, ProjectStatus status = ProjectStatus::DEMO);
+    Project(int id, int clientId, const std::string& title, const std::string& genre, ProjectStatus status = ProjectStatus::DEMO);
 
     int getId() const { return id_; }
     int getClientId() const { return clientId_; }
@@ -35,7 +35,13 @@ private:
     std::string title_;
     std::string genre_;
     ProjectStatus status_ = ProjectStatus::DEMO;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const Project& p) { return p.writeTo(os); }
+
+private:
+    std::istream& readFrom(std::istream& is);
+    friend std::istream& operator>>(std::istream& is, Project& p) { return p.readFrom(is); }
 };
 
-std::ostream& operator<<(std::ostream& os, const Project& p);
-std::istream& operator>>(std::istream& is, Project& p);

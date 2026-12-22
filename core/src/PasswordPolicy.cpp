@@ -76,7 +76,7 @@ std::vector<std::string> PasswordPolicy::validateLogin(const std::string& login)
 
 std::vector<std::string> PasswordPolicy::validatePassword(const std::string& login,
     const std::string& password,
-    const std::string& confirm) {
+    std::string_view confirm) {
     std::vector<std::string> violations;
 
     if (password.size() < 8 || password.size() > 64) {

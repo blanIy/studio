@@ -25,7 +25,7 @@ constexpr std::size_t kNearestCount = 5;
 
 }  // namespace
 
-SlotPickerDialog::SlotPickerDialog(AppContext& context, ThemeManager& themeManager, const SlotQuery& query,
+SlotPickerDialog::SlotPickerDialog(AppContext& context, const ThemeManager& themeManager, const SlotQuery& query,
                                    QWidget* parent)
     : QDialog(parent), context_(context), query_(query) {
     Q_UNUSED(themeManager)

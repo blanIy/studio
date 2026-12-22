@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <string_view>
 #include <string>
 
 #include <QDate>
@@ -15,7 +16,7 @@ class Studio;
 namespace Format {
 
 QString ru(const char* utf8);
-QString qs(const std::string& s);
+QString qs(std::string_view s);
 std::string std8(const QString& s);
 
 QString money(double value);  // единственный форматтер денег (валюта из Branding.h)

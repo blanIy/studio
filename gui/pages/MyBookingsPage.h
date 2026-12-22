@@ -8,7 +8,7 @@ class AppContext;
 class MyBookingsPage : public PageBase {
     Q_OBJECT
 public:
-    MyBookingsPage(AppContext& context, QWidget* parent = nullptr);
+    explicit MyBookingsPage(AppContext& context, QWidget* parent = nullptr);
     void refresh() override;
 
 private:

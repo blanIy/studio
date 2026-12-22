@@ -14,8 +14,8 @@ TrackVersion trackVersionFromString(const std::string& s);
 class Track {
 public:
     Track() = default;
-    Track(int id, int projectId, std::string title, TrackVersion version, std::string relativePath,
-        int durationSeconds, DateTime addedAt, int uploadedByUserId, std::string note = "");
+    Track(int id, int projectId, const std::string& title, TrackVersion version, const std::string& relativePath,
+        int durationSeconds, DateTime addedAt, int uploadedByUserId, const std::string& note = "");
 
     int getId() const { return id_; }
     int getProjectId() const { return projectId_; }
@@ -46,6 +46,9 @@ private:
     DateTime addedAt_;
     int uploadedByUserId_ = 0;
     std::string note_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const Track& t) { return t.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const Track& t);

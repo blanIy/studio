@@ -6,7 +6,7 @@
 #include "Exceptions.h"
 #include "Utils.h"
 
-StudioRoom::StudioRoom(int id, std::string name, double recordingRatePerHour, double rentalRatePerHour)
+StudioRoom::StudioRoom(int id, const std::string& name, double recordingRatePerHour, double rentalRatePerHour)
     : name_(util::trim(name)) {
     setId(id);
     setRecordingRate(recordingRatePerHour);
@@ -55,13 +55,15 @@ StudioRoom StudioRoom::fromFields(const std::vector<std::string>& f) {
     return r;
 }
 
-std::ostream& operator<<(std::ostream& os, const StudioRoom& r) {
+std::ostream& StudioRoom::writeTo(std::ostream& os) const {
+    const auto& r = *this;
     os << "[Зал #" << r.getId() << "] " << r.getName() << " | запись: " << util::formatMoney(r.getRecordingRatePerHour())
        << "/ч | аренда: " << util::formatMoney(r.getRentalRatePerHour()) << "/ч | оборудование: " << (r.equipmentIds().empty() ? "нет" : util::joinInts(r.equipmentIds()));
     return os;
 }
 
-std::istream& operator>>(std::istream& is, StudioRoom& r) {
+std::istream& StudioRoom::readFrom(std::istream& is) {
+    auto& r = *this;
     const std::string name = util::readLine(is, "Название зала");
     const double recordingRate = util::readDouble(is, "Цена часа записи, BYN");
     const double rentalRate = util::readDouble(is, "Цена часа аренды, BYN");

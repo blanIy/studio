@@ -119,9 +119,12 @@ private:
     WizardTemplate template_;
     SkillSet requiredSkills_;
     std::vector<Tariff> tariffs_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const Service& s) { return s.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const Service& s);
 std::unique_ptr<Service> serviceFromFields(const std::vector<std::string>& f);
 
 // Цена часа берётся у зала (запись или аренда). Тарифов нет.

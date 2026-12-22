@@ -30,7 +30,6 @@ public:
     virtual double hourlyCost() const = 0;               // стоимость часа работы (0 для клиента)
     virtual std::string toRecord() const = 0;            // строка для файла
 
-    friend std::ostream& operator<<(std::ostream& os, const Person& p);
 
 protected:
     Person() = default;
@@ -48,6 +47,10 @@ private:
     std::string name_;
     std::string phone_;
     std::string email_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const Person& p) { return p.writeTo(os); }
 };
 
 class Client : public Person {
@@ -74,11 +77,14 @@ public:
         return discountPercent_ <=> other.discountPercent_;
     }
 
-    friend std::istream& operator>>(std::istream& is, Client& c);
 
 private:
     std::string bandName_;
     double discountPercent_ = 0.0;
+
+private:
+    std::istream& readFrom(std::istream& is);
+    friend std::istream& operator>>(std::istream& is, Client& c) { return c.readFrom(is); }
 };
 
 class SoundEngineer : public Person {
@@ -115,6 +121,10 @@ private:
     double payRatePerHour_ = kDefaultPayRatePerHour;
     double perTrackPercent_ = kDefaultPerTrackPercent;
     int experienceYears_ = 0;
+
+private:
+    std::istream& readFrom(std::istream& is);
+    friend std::istream& operator>>(std::istream& is, SoundEngineer& e) { return e.readFrom(is); }
 };
 
 class Producer : public Person {
@@ -138,7 +148,9 @@ public:
 private:
     std::string genreFocus_;
     double hourlyRate_ = 0.0;
+
+private:
+    std::istream& readFrom(std::istream& is);
+    friend std::istream& operator>>(std::istream& is, Producer& p) { return p.readFrom(is); }
 };
 
-std::istream& operator>>(std::istream& is, SoundEngineer& e);
-std::istream& operator>>(std::istream& is, Producer& p);

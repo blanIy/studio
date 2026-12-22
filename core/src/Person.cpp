@@ -44,7 +44,8 @@ std::string Person::baseRecord() const {
            util::escape(email_);
 }
 
-std::ostream& operator<<(std::ostream& os, const Person& p) {
+std::ostream& Person::writeTo(std::ostream& os) const {
+    const auto& p = *this;
     p.printInfo(os);
     return os;
 }
@@ -87,7 +88,8 @@ Client Client::fromFields(const std::vector<std::string>& f) {
     return Client(util::parseInt(f[0], "id"), f[1], f[2], f[3], f[4], util::parseDouble(f[5], "скидка"));
 }
 
-std::istream& operator>>(std::istream& is, Client& c) {
+std::istream& Client::readFrom(std::istream& is) {
+    auto& c = *this;
     Client tmp = c; 
     tmp.setName(util::readLine(is, "ФИО"));
     tmp.setPhone(util::readLine(is, "Телефон"));
@@ -148,7 +150,8 @@ SoundEngineer SoundEngineer::fromFields(const std::vector<std::string>& f) {
                          util::parseDouble(f[6], "процент за трек"));
 }
 
-std::istream& operator>>(std::istream& is, SoundEngineer& e) {
+std::istream& SoundEngineer::readFrom(std::istream& is) {
+    auto& e = *this;
     SoundEngineer tmp = e;
     tmp.setName(util::readLine(is, "ФИО"));
     tmp.setPhone(util::readLine(is, "Телефон"));
@@ -195,7 +198,8 @@ Producer Producer::fromFields(const std::vector<std::string>& f) {
     return Producer(util::parseInt(f[0], "id"), f[1], f[2], f[3], f[4], util::parseDouble(f[5], "ставка"));
 }
 
-std::istream& operator>>(std::istream& is, Producer& p) {
+std::istream& Producer::readFrom(std::istream& is) {
+    auto& p = *this;
     Producer tmp = p;
     tmp.setName(util::readLine(is, "ФИО"));
     tmp.setPhone(util::readLine(is, "Телефон"));

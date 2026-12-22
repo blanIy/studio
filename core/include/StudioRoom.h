@@ -15,7 +15,7 @@ public:
     StudioRoom& operator=(const StudioRoom&) = default;
     StudioRoom& operator=(StudioRoom&&) noexcept = default;
     ~StudioRoom() = default;
-    StudioRoom(int id, std::string name, double recordingRatePerHour, double rentalRatePerHour);
+    StudioRoom(int id, const std::string& name, double recordingRatePerHour, double rentalRatePerHour);
 
     int getId() const { return id_; }
     const std::string& getName() const { return name_; }
@@ -37,7 +37,6 @@ public:
 
     bool operator==(const StudioRoom& o) const { return id_ == o.id_; }
 
-    friend std::istream& operator>>(std::istream& is, StudioRoom& r);
 
 private:
     int id_ = 0;
@@ -45,7 +44,13 @@ private:
     double recordingRatePerHour_ = 1.0;
     double rentalRatePerHour_ = 1.0;
     std::set<int> equipmentIds_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const StudioRoom& r) { return r.writeTo(os); }
+
+private:
+    std::istream& readFrom(std::istream& is);
+    friend std::istream& operator>>(std::istream& is, StudioRoom& r) { return r.readFrom(is); }
 };
 
-std::ostream& operator<<(std::ostream& os, const StudioRoom& r);
-std::istream& operator>>(std::istream& is, StudioRoom& r);

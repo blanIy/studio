@@ -18,7 +18,7 @@ public:
     static constexpr std::size_t kMaxActorLength = 100;
 
     AuditEntry() = default;
-    AuditEntry(int id, const DateTime& time, std::string actor, AuditCategory category, std::string text);
+    AuditEntry(int id, const DateTime& time, const std::string& actor, AuditCategory category, const std::string& text);
 
     int getId() const { return id_; }
     const DateTime& getTime() const { return time_; }
@@ -37,6 +37,9 @@ private:
     std::string actor_;
     AuditCategory category_ = AuditCategory::OTHER;
     std::string text_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const AuditEntry& e) { return e.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const AuditEntry& e);

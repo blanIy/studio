@@ -58,7 +58,7 @@ struct World {
 
     int addClient() {
         ++phoneCounter;
-        return studio.registerClient(Client(0, "Клиент " + std::to_string(phoneCounter), "+3752900001" + std::to_string(10 + phoneCounter),
+        return studio.registerClient(Client(0, std::format("Клиент {}", phoneCounter), std::format("+3752900001{}", 10 + phoneCounter),
                                             std::format("c{}@t.by", std::to_string(phoneCounter)), "Группа", 0.0));
     }
 

@@ -29,7 +29,7 @@ private slots:
     void onCancelClicked();
     void onApproveClicked();
     void onRejectClicked();
-    void refreshThemeColors();
+    void refreshThemeColors() const;
 
 private:
     void populateClientTable(const std::vector<const BookingRequest*>& items);

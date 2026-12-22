@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <string_view>
 #include <cstddef>
 #include <deque>
 #include <functional>
@@ -160,12 +161,12 @@ public:
     // Уведомления создаёт ядро. Возвращают id созданных записей (дубликат по ключу не создаётся).
     const Repository<Notification>& notifications() const { return notifications_; }
     Notification& notificationMutable(int id) { return notifications_.get(id); }
-    std::vector<int> notifyClient(int clientId, NotificationType type, const std::string& title, const std::string& text,
-                                  int orderId = 0, int sessionId = 0, int offerId = 0, const std::string& key = "");
-    std::vector<int> notifyEngineer(int engineerId, NotificationType type, const std::string& title, const std::string& text,
-                                    int orderId = 0, int sessionId = 0, int offerId = 0, const std::string& key = "");
-    std::vector<int> notifyAdmins(NotificationType type, const std::string& title, const std::string& text,
-                                  int orderId = 0, int sessionId = 0, int offerId = 0, const std::string& key = "");
+    std::vector<int> notifyClient(int clientId, NotificationType type, std::string_view title, std::string_view text,
+                                  int orderId = 0, int sessionId = 0, int offerId = 0, std::string_view key = "");
+    std::vector<int> notifyEngineer(int engineerId, NotificationType type, std::string_view title, std::string_view text,
+                                    int orderId = 0, int sessionId = 0, int offerId = 0, std::string_view key = "");
+    std::vector<int> notifyAdmins(NotificationType type, std::string_view title, std::string_view text,
+                                  int orderId = 0, int sessionId = 0, int offerId = 0, std::string_view key = "");
     std::vector<int> notifyUser(int userId, NotificationData data);
     void removeNotification(int id);
 
@@ -266,10 +267,10 @@ public:
     std::vector<Assignment> availableAssignments(int requestId) const;
     std::vector<const Equipment*> brokenEquipment() const;
     std::map<EquipmentType, std::vector<const Equipment*>> equipmentByType() const;
-    std::map<std::string, int> sessionCountByType() const;
+    std::map<std::string, int, std::less<>> sessionCountByType() const;
     std::map<int, double> engineerHours() const;
     std::unordered_map<int, double> revenueByClient() const;
-    std::set<std::string> projectGenres() const;
+    std::set<std::string, std::less<>> projectGenres() const;
     const Client* topClient() const;
     StudioStats statistics() const;
     const std::deque<std::string>& recentActivity() const { return activity_; }

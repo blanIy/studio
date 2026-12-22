@@ -1,5 +1,6 @@
 ﻿#include "Format.h"
 
+#include <string_view>
 #include <QLocale>
 
 #include "Branding.h"
@@ -13,7 +14,7 @@ QString ru(const char* utf8) {
     return QString::fromUtf8(utf8);
 }
 
-QString qs(const std::string& s) {
+QString qs(std::string_view s) {
     return QString::fromUtf8(s.data(), static_cast<int>(s.size()));
 }
 

@@ -35,7 +35,7 @@ struct SlotChoice {
 class SlotPickerDialog : public QDialog {
     Q_OBJECT
 public:
-    SlotPickerDialog(AppContext& context, ThemeManager& themeManager, const SlotQuery& query, QWidget* parent = nullptr);
+    SlotPickerDialog(AppContext& context, const ThemeManager& themeManager, const SlotQuery& query, QWidget* parent = nullptr);
 
     std::optional<SlotChoice> choice() const { return choice_; }
 

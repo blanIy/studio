@@ -47,7 +47,7 @@ Role roleFromString(const std::string& s) {
     throw ValidationException("неизвестная роль пользователя: " + s);
 }
 
-User::User(int id, std::string login, std::string salt, std::string passwordHash, Role role,
+User::User(int id, const std::string& login, const std::string& salt, const std::string& passwordHash, Role role,
     int linkedPersonId, int failedAttempts, long long lockedUntilMinutes)
     : login_(util::trim(login)),
     salt_(util::trim(salt)),
@@ -148,7 +148,8 @@ User User::fromFields(const std::vector<std::string>& f) {
     return User(id, f[1], f[2], f[3], role, linkedId, failed, lockedUntil);
 }
 
-std::ostream& operator<<(std::ostream& os, const User& u) {
+std::ostream& User::writeTo(std::ostream& os) const {
+    const auto& u = *this;
     os << "[Пользователь #" << u.getId() << "] " << u.getLogin() << " | роль: " << roleLabel(u.getRole());
     if (u.getLinkedPersonId() > 0) {
         os << " | профиль #" << u.getLinkedPersonId();

@@ -201,7 +201,7 @@ QColor RequestsPage::statusColorFor(RequestStatus st) const {
     }
 }
 
-void RequestsPage::refreshThemeColors() {
+void RequestsPage::refreshThemeColors() const {
     auto applyCol = [this](const QTableWidget* tbl, int col) {
         if (!tbl) return;
         for (int r = 0; r < tbl->rowCount(); ++r) {

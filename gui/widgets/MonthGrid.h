@@ -17,7 +17,7 @@ class MonthGrid : public QWidget {
 public:
     using Availability = std::function<bool(const QDate&)>;
 
-    MonthGrid(const QDate& today, QWidget* parent = nullptr);
+    explicit MonthGrid(const QDate& today, QWidget* parent = nullptr);
 
     void setAvailability(Availability fn);
     void setMonth(const QDate& anyDayOfMonth);

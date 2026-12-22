@@ -459,7 +459,7 @@ void ConsoleUI::printStatistics() const {
     if (const Client* top = studio_.topClient()) std::cout << "Клиент с наибольшей выручкой: " << top->getName() << '\n';
 }
 
-void ConsoleUI::reportsMenu() {
+void ConsoleUI::reportsMenu() const {
     while (true) {
         const int c = choose("ОТЧЁТЫ", { "Общая статистика", "Сессии по типам", "Загрузка звукорежиссёров (часы)", "Оборудование по типам",
                                         "Неисправное оборудование", "Жанры проектов", "Последние события", "Сформировать текстовый отчёт в файл" });
@@ -732,7 +732,7 @@ void ConsoleUI::handleSessionChoice(int code, const User* user, Role role) {
     }
 }
 
-void ConsoleUI::handleReportChoice(int c) {
+void ConsoleUI::handleReportChoice(int c) const {
 
     auth_.require(Permission::ViewReports);
     switch (c) {

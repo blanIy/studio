@@ -34,7 +34,7 @@ EquipmentType equipmentTypeFromString(const std::string& s) {
     throw ValidationException("неизвестный тип оборудования: " + s);
 }
 
-Equipment::Equipment(int id, std::string model, EquipmentType type, double rentalFee, bool critical, bool working)
+Equipment::Equipment(int id, const std::string& model, EquipmentType type, double rentalFee, bool critical, bool working)
     : model_(util::trim(model)), type_(type), rentalFee_(rentalFee), critical_(critical), working_(working) {
     setId(id);
     if (model_.empty()) throw ValidationException("модель оборудования не может быть пустой");
@@ -57,7 +57,8 @@ Equipment Equipment::fromFields(const std::vector<std::string>& f) {
                      util::parseDouble(f[3], "надбавка"), util::parseBool(f[4]), util::parseBool(f[5]));
 }
 
-std::ostream& operator<<(std::ostream& os, const Equipment& e) {
+std::ostream& Equipment::writeTo(std::ostream& os) const {
+    const auto& e = *this;
     os << "[Оборудование #" << e.getId() << "] " << e.getModel() << " | " << typeLabel(e.getType());
     if (e.getRentalFee() > 0) os << " | аренда: +" << util::formatMoney(e.getRentalFee());
     if (e.isCritical()) os << " | критичное";
@@ -65,7 +66,8 @@ std::ostream& operator<<(std::ostream& os, const Equipment& e) {
     return os;
 }
 
-std::istream& operator>>(std::istream& is, Equipment& e) {
+std::istream& Equipment::readFrom(std::istream& is) {
+    auto& e = *this;
     const std::string model = util::readLine(is, "Модель");
     const int t = util::readInt(is, "Тип (1-микрофон, 2-пульт, 3-инструмент, 4-мониторы)");
     if (t < 1 || t > 4) throw ValidationException("тип оборудования должен быть от 1 до 4");

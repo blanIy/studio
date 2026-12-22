@@ -1,5 +1,6 @@
 ﻿#include "Order.h"
 
+#include <functional>
 #include <algorithm>
 #include <cctype>
 #include <ostream>
@@ -50,7 +51,7 @@ std::vector<std::string> splitBy(const std::string& s, char sep) {
     return out;
 }
 
-std::string encodeDetails(const std::map<std::string, std::string>& details) {
+std::string encodeDetails(const std::map<std::string, std::string, std::less<>>& details) {
     std::string out;
     for (const auto& [k, v] : details) {
         if (!out.empty()) out += kPairSeparator;
@@ -61,8 +62,8 @@ std::string encodeDetails(const std::map<std::string, std::string>& details) {
     return out;
 }
 
-std::map<std::string, std::string> decodeDetails(const std::string& s) {
-    std::map<std::string, std::string> out;
+std::map<std::string, std::string, std::less<>> decodeDetails(const std::string& s) {
+    std::map<std::string, std::string, std::less<>> out;
     for (const std::string& pair : splitBy(s, kPairSeparator)) {
         const auto parts = splitBy(pair, kKeyValueSeparator);
         if (parts.size() != 2) throw ValidationException("повреждённое поле деталей заказа");
@@ -162,7 +163,7 @@ void OrderFile::validate() const {
 
 // ---------- OrderItem ----------
 
-void OrderItem::validateDetails(const std::map<std::string, std::string>& details) {
+void OrderItem::validateDetails(const std::map<std::string, std::string, std::less<>>& details) {
     if (details.size() > kMaxDetails) throw ValidationException("слишком много полей в описании заказа");
     for (const auto& [k, v] : details) {
         if (k.empty() || k.size() > 40 ||
@@ -376,7 +377,8 @@ Order Order::fromFields(const std::vector<std::string>& f) {
     return Order(std::move(d));
 }
 
-std::ostream& operator<<(std::ostream& os, const OrderItem& item) {
+std::ostream& OrderItem::writeTo(std::ostream& os) const {
+    const auto& item = *this;
     const OrderItemData& d = item.data();
     os << "[Позиция #" << d.id << " | " << statusLabel(d.status) << "] " << d.serviceName;
     if (!d.tariffName.empty()) os << " / " << d.tariffName;
@@ -385,7 +387,8 @@ std::ostream& operator<<(std::ostream& os, const OrderItem& item) {
     return os;
 }
 
-std::ostream& operator<<(std::ostream& os, const Order& order) {
+std::ostream& Order::writeTo(std::ostream& os) const {
+    const auto& order = *this;
     os << "[Заказ #" << order.getId() << " | " << (order.getStatus() == OrderStatus::OPEN ? "Мои покупки (не оплачено)" : "Оплачен")
        << "] клиент #" << order.getClientId() << " | " << order.getCreatedAt();
     if (order.getStatus() == OrderStatus::PAID) os << " | итого: " << util::formatMoney(order.getTotal());

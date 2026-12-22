@@ -204,7 +204,8 @@ BookingRequest BookingRequest::fromFields(const std::vector<std::string>& f) {
     return BookingRequest(std::move(d));
 }
 
-std::ostream& operator<<(std::ostream& os, const BookingRequest& r) {
+std::ostream& BookingRequest::writeTo(std::ostream& os) const {
+    const auto& r = *this;
     os << "[Заявка #" << r.getId() << " | " << statusLabel(r.getStatus()) << "] "
         << "желаемое время: " << r.getDesiredStart() << " (" << r.getHours() << " ч)"
         << " | тип: " << toString(r.getType()) << " (" << r.getTypeParam() << ")"

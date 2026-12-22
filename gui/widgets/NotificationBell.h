@@ -7,7 +7,7 @@ class ThemeManager;
 class NotificationBell : public QToolButton {
     Q_OBJECT
 public:
-    NotificationBell(ThemeManager& themeManager, QWidget* parent = nullptr);
+    explicit NotificationBell(ThemeManager& themeManager, QWidget* parent = nullptr);
     void setUnread(std::size_t count);
 
 private:

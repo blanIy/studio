@@ -35,7 +35,7 @@ public:
     void resetEmpty();
     void save() const;
     bool saveQuietly() const noexcept;
-    QString backupDataFile();
+    QString backupDataFile() const;
 
     DateTime now() const;
     static DateTime toCoreDateTime(const QDateTime& qdt);

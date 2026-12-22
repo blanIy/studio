@@ -31,6 +31,9 @@ private:
     int day_ = 1;
     int hour_ = 0;
     int minute_ = 0;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const DateTime& dt) { return dt.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const DateTime& dt);

@@ -8,7 +8,7 @@ class AppContext;
 class OrdersHistoryPage : public PageBase {
     Q_OBJECT
 public:
-    OrdersHistoryPage(AppContext& context, QWidget* parent = nullptr);
+    explicit OrdersHistoryPage(AppContext& context, QWidget* parent = nullptr);
     void refresh() override;
 
 private:

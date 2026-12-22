@@ -15,6 +15,26 @@ namespace {
             (static_cast<std::uint32_t>(p[3]) << 24U);
     }
 
+    bool readRiffHeader(std::istream& in) {
+    std::array<std::uint8_t, 12> riffHeader{};
+    in.read(reinterpret_cast<char*>(riffHeader.data()), static_cast<std::streamsize>(riffHeader.size()));
+    if (in.gcount() != 12) {
+        return false;
+    }
+    if (std::memcmp(riffHeader.data(), "RIFF", 4) != 0 || std::memcmp(riffHeader.data() + 8, "WAVE", 4) != 0) {
+        return false;
+    }
+
+        return true;
+    }
+
+    std::optional<std::array<std::uint8_t, 8>> readChunkHeader(std::istream& in) {
+        std::array<std::uint8_t, 8> header{};
+        in.read(reinterpret_cast<char*>(header.data()), static_cast<std::streamsize>(header.size()));
+        if (in.gcount() != 8) return std::nullopt;
+        return header;
+    }
+
     std::optional<std::uint32_t> readFormatChunk(std::istream& in, std::uint32_t chunkSize, std::uint64_t paddedSkip) {
         if (chunkSize < 16U) {
             return std::nullopt;
@@ -66,27 +86,15 @@ std::optional<int> wavDurationSeconds(const std::filesystem::path& file) {
         return std::nullopt;
     }
 
-    std::array<std::uint8_t, 12> riffHeader{};
-    in.read(reinterpret_cast<char*>(riffHeader.data()), static_cast<std::streamsize>(riffHeader.size()));
-    if (in.gcount() != 12) {
-        return std::nullopt;
-    }
-    if (std::memcmp(riffHeader.data(), "RIFF", 4) != 0 || std::memcmp(riffHeader.data() + 8, "WAVE", 4) != 0) {
-        return std::nullopt;
-    }
+    if (!readRiffHeader(in)) return std::nullopt;
 
     std::optional<std::uint32_t> byteRate;
     std::optional<std::uint32_t> dataSize;
 
     while (in && (!byteRate.has_value() || !dataSize.has_value())) {
-        std::array<std::uint8_t, 8> chunkHeader{};
-        in.read(reinterpret_cast<char*>(chunkHeader.data()), static_cast<std::streamsize>(chunkHeader.size()));
-        if (in.gcount() == 0) {
-            break;
-        }
-        if (in.gcount() != 8) {
-            return std::nullopt;
-        }
+        const auto header = readChunkHeader(in);
+        if (!header.has_value()) return std::nullopt;
+        const auto& chunkHeader = *header;
 
         const std::uint32_t chunkSize = readU32LE(chunkHeader.data() + 4);
         const std::uint64_t paddedSkip = static_cast<std::uint64_t>(chunkSize) + (chunkSize & 1U);

@@ -12,7 +12,7 @@ class AppContext;
 class NotificationsPage : public PageBase {
     Q_OBJECT
 public:
-    NotificationsPage(AppContext& context, QWidget* parent = nullptr);
+    explicit NotificationsPage(AppContext& context, QWidget* parent = nullptr);
     void refresh() override;
 
 private:

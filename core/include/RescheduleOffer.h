@@ -50,6 +50,9 @@ public:
 
 private:
     RescheduleOfferData d_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const RescheduleOffer& o) { return o.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const RescheduleOffer& o);

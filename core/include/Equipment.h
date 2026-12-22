@@ -12,7 +12,7 @@ EquipmentType equipmentTypeFromString(const std::string& s);
 class Equipment {
 public:
     Equipment() = default;
-    Equipment(int id, std::string model, EquipmentType type, double rentalFee = 0.0, bool critical = false,
+    Equipment(int id, const std::string& model, EquipmentType type, double rentalFee = 0.0, bool critical = false,
               bool working = true);
 
     int getId() const { return id_; }
@@ -38,7 +38,13 @@ private:
     double rentalFee_ = 0.0;
     bool critical_ = false;
     bool working_ = true;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const Equipment& e) { return e.writeTo(os); }
+
+private:
+    std::istream& readFrom(std::istream& is);
+    friend std::istream& operator>>(std::istream& is, Equipment& e) { return e.readFrom(is); }
 };
 
-std::ostream& operator<<(std::ostream& os, const Equipment& e);
-std::istream& operator>>(std::istream& is, Equipment& e);

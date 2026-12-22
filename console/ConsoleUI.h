@@ -29,7 +29,7 @@ private:
     void projectsMenu();
     void sessionsMenu();
     void invoicesMenu();
-    void reportsMenu();
+    void reportsMenu() const;
     void fileMenu();
 
     void handleUserChoice(int c);
@@ -38,7 +38,7 @@ private:
     void handleRoomChoice(int code);
     void handleProjectChoice(int code, const User* user, Role role);
     void handleSessionChoice(int code, const User* user, Role role);
-    void handleReportChoice(int c);
+    void handleReportChoice(int c) const;
 
     void createSession();
     void printStatistics() const;

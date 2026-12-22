@@ -98,7 +98,7 @@ public:
 
     std::string toRecord() const;
 
-    bool operator<(const Session& o) const { return d_.start < o.d_.start; }
+    auto operator<=>(const Session& o) const { return d_.start <=> o.d_.start; }
 
 protected:
     // engineerRequired = false только у аренды без работника (engineerId = 0 допустим)
@@ -108,9 +108,12 @@ protected:
 
 private:
     SessionData d_;
+
+private:
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::ostream& operator<<(std::ostream& os, const Session& s) { return s.writeTo(os); }
 };
 
-std::ostream& operator<<(std::ostream& os, const Session& s);
 
 class RecordingSession : public Session {
 public:

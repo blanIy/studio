@@ -1,5 +1,6 @@
 ﻿#include "ServiceWizardDialog.h"
 
+#include <functional>
 #include <memory>
 #include <array>
 #include <filesystem>
@@ -541,7 +542,7 @@ void ServiceWizardDialog::onAddAudio() {
     }
 }
 
-void ServiceWizardDialog::onRemoveAudio() {
+void ServiceWizardDialog::onRemoveAudio() const {
     qDeleteAll(audioList_->selectedItems());
 }
 
@@ -566,8 +567,8 @@ QStringList ServiceWizardDialog::selectedPlatforms() const {
     return names;
 }
 
-std::map<std::string, std::string> ServiceWizardDialog::buildDetails() const {
-    std::map<std::string, std::string> d;
+std::map<std::string, std::string, std::less<>> ServiceWizardDialog::buildDetails() const {
+    std::map<std::string, std::string, std::less<>> d;
     const auto put = [&d](const char* key, const QString& value) {
         if (!value.trimmed().isEmpty()) d[key] = Format::std8(value.trimmed());
     };

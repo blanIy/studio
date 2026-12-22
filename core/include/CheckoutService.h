@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <functional>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -17,7 +18,7 @@ struct NewOrderItem {
     ServiceParams params;
     std::optional<DateTime> slotStart;  // обязательно для услуг со слотом
     int requestedEngineerId = 0;        // 0 = подобрать автоматически
-    std::map<std::string, std::string> details;
+    std::map<std::string, std::string, std::less<>> details;
     std::vector<OrderFile> files;       // роль и путь к файлу на диске клиента
 };
 

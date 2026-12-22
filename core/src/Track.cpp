@@ -95,8 +95,8 @@ TrackVersion trackVersionFromString(const std::string& s) {
     throw ValidationException("неизвестная версия трека: " + s);
 }
 
-Track::Track(int id, int projectId, std::string title, TrackVersion version, std::string relativePath,
-    int durationSeconds, DateTime addedAt, int uploadedByUserId, std::string note)
+Track::Track(int id, int projectId, const std::string& title, TrackVersion version, const std::string& relativePath,
+    int durationSeconds, DateTime addedAt, int uploadedByUserId, const std::string& note)
     : projectId_(projectId),
     title_(util::trim(title)),
     version_(version),
@@ -160,7 +160,8 @@ Track Track::fromFields(const std::vector<std::string>& f) {
         f[8]);
 }
 
-std::ostream& operator<<(std::ostream& os, const Track& t) {
+std::ostream& Track::writeTo(std::ostream& os) const {
+    const auto& t = *this;
     os << "[Трек #" << t.getId() << "] «" << t.getTitle() << "» | " << versionLabel(t.getVersion())
         << " | проект #" << t.getProjectId() << " | " << t.formatDuration() << " | " << t.getRelativePath();
     if (!t.getNote().empty()) {

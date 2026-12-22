@@ -105,6 +105,7 @@ Notification Notification::fromFields(const std::vector<std::string>& f) {
     return Notification(std::move(d));
 }
 
-std::ostream& operator<<(std::ostream& os, const Notification& n) {
+std::ostream& Notification::writeTo(std::ostream& os) const {
+    const auto& n = *this;
     return os << (n.isRead() ? "  " : "* ") << n.data().createdAt << " | " << n.data().title << " | " << n.data().text;
 }

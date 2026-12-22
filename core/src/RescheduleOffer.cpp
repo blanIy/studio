@@ -129,7 +129,8 @@ RescheduleOffer RescheduleOffer::fromFields(const std::vector<std::string>& f) {
     return RescheduleOffer(std::move(d));
 }
 
-std::ostream& operator<<(std::ostream& os, const RescheduleOffer& o) {
+std::ostream& RescheduleOffer::writeTo(std::ostream& os) const {
+    const auto& o = *this;
     return os << "[Предложение #" << o.getId() << " | " << offerStatusLabel(o.data().status) << "] сессия #"
               << o.data().sessionId << ", вариантов: " << o.data().options.size();
 }
