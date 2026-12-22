@@ -18,6 +18,7 @@ enum class Column { ColNo, ColDate, ColService, ColDetails, ColPrice, ColStatus,
 }
 
 OrdersHistoryPage::OrdersHistoryPage(AppContext& context, QWidget* parent) : PageBase(parent), context_(context) {
+    using enum Column;
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(24, 20, 24, 20);
     root->setSpacing(12);
@@ -26,11 +27,11 @@ OrdersHistoryPage::OrdersHistoryPage(AppContext& context, QWidget* parent) : Pag
                          Format::ru("Статус"), QString() }, this);
     auto* header = table_->horizontalHeader();
     header->setStretchLastSection(false);
-    header->setSectionResizeMode(static_cast<int>(Column::ColService), QHeaderView::Interactive);
-    header->setSectionResizeMode(static_cast<int>(Column::ColDetails), QHeaderView::Stretch);
-    header->setSectionResizeMode(static_cast<int>(Column::ColMore), QHeaderView::Fixed);
-    table_->setColumnWidth(static_cast<int>(Column::ColService), table_->fontMetrics().horizontalAdvance(Format::ru("Написание текста — Простой")) + 32);
-    table_->setColumnWidth(static_cast<int>(Column::ColMore), table_->fontMetrics().horizontalAdvance(Format::ru("Подробнее")) + 56);
+    header->setSectionResizeMode(static_cast<int>(ColService), QHeaderView::Interactive);
+    header->setSectionResizeMode(static_cast<int>(ColDetails), QHeaderView::Stretch);
+    header->setSectionResizeMode(static_cast<int>(ColMore), QHeaderView::Fixed);
+    table_->setColumnWidth(static_cast<int>(ColService), table_->fontMetrics().horizontalAdvance(Format::ru("Написание текста — Простой")) + 32);
+    table_->setColumnWidth(static_cast<int>(ColMore), table_->fontMetrics().horizontalAdvance(Format::ru("Подробнее")) + 56);
     table_->setWordWrap(false);
     table_->setTextElideMode(Qt::ElideRight);
     table_->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
@@ -46,17 +47,18 @@ void OrdersHistoryPage::refresh() {
     table_->setRowCount(static_cast<int>(paid.size()));
     int row = 0;
     for (const OrderItem* item : paid) {
+    using enum Column;
         const OrderItemData& d = item->data();
-        ui::setCell(table_, row, static_cast<int>(Column::ColNo), QString::number(d.orderId));
-        ui::setCell(table_, row, static_cast<int>(Column::ColDate), Format::dateTime(d.createdAt));
-        auto* serviceCell = ui::setCell(table_, row, static_cast<int>(Column::ColService), Format::itemTitle(*item));
+        ui::setCell(table_, row, static_cast<int>(ColNo), QString::number(d.orderId));
+        ui::setCell(table_, row, static_cast<int>(ColDate), Format::dateTime(d.createdAt));
+        auto* serviceCell = ui::setCell(table_, row, static_cast<int>(ColService), Format::itemTitle(*item));
         serviceCell->setToolTip(serviceCell->text());
-        auto* detailsCell = ui::setCell(table_, row, static_cast<int>(Column::ColDetails), Format::itemDetails(context_.studio(), *item));
+        auto* detailsCell = ui::setCell(table_, row, static_cast<int>(ColDetails), Format::itemDetails(context_.studio(), *item));
         detailsCell->setToolTip(detailsCell->text());
         QString price = Format::money(d.price);
         if (d.refundedAmount > 0.0) price += Format::ru(" (возврат %1)").arg(Format::money(d.refundedAmount));
-        ui::setCell(table_, row, static_cast<int>(Column::ColPrice), price);
-        ui::setCell(table_, row, static_cast<int>(Column::ColStatus), Format::qs(context_.orders().statusText(*item, context_.now())));
+        ui::setCell(table_, row, static_cast<int>(ColPrice), price);
+        ui::setCell(table_, row, static_cast<int>(ColStatus), Format::qs(context_.orders().statusText(*item, context_.now())));
         auto* actionCell = new QWidget(table_);
         auto* actionLayout = new QHBoxLayout(actionCell);
         actionLayout->setContentsMargins(8, 6, 8, 6);
@@ -65,7 +67,7 @@ void OrdersHistoryPage::refresh() {
         actionLayout->addWidget(more, 0, Qt::AlignCenter);
         const int id = item->getId();
         connect(more, &QPushButton::clicked, this, [this, id]() { showDetails(id); });
-        table_->setCellWidget(row, static_cast<int>(Column::ColMore), actionCell);
+        table_->setCellWidget(row, static_cast<int>(ColMore), actionCell);
         table_->setRowHeight(row, qMax(table_->verticalHeader()->defaultSectionSize(), more->sizeHint().height() + 12));
         ++row;
     }

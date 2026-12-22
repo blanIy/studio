@@ -128,7 +128,7 @@ void DashboardPage::resizeEvent(QResizeEvent* event) {
 
 void DashboardPage::clearCards() {
     while (std::unique_ptr<QLayoutItem> item{cardsLayout_->takeAt(0)}) {
-
+        // Destruction of the detached layout item is the work of this iteration.
     }
     for (MetricCard* card : metricCards_) {
         card->hide();
@@ -142,7 +142,7 @@ void DashboardPage::relayoutCards() {
         return;
     }
     while (std::unique_ptr<QLayoutItem> item{cardsLayout_->takeAt(0)}) {
-
+        // Destruction of the detached layout item is the work of this iteration.
     }
     const int cols = (width() >= 900) ? 3 : 2;
     for (std::size_t i = 0; i < metricCards_.size(); ++i) {

@@ -132,10 +132,11 @@ void CatalogAdminPage::createService() {
         d.sortOrder = order->value();
         d.requiredSkills = skills.value();
         switch (kind->currentData().toInt()) {
-        case static_cast<int>(Kind::HourlyRecording): context_.catalog().createHourlyService(d, HourlyMode::RECORDING); break;
-        case static_cast<int>(Kind::HourlyRental): context_.catalog().createHourlyService(d, HourlyMode::RENTAL); break;
-        case static_cast<int>(Kind::PerTrack): context_.catalog().createPerTrackService(d); break;
-        case static_cast<int>(Kind::FixedBrief): context_.catalog().createFixedTariffService(d, WizardTemplate::BRIEF); break;
+    using enum Kind;
+        case static_cast<int>(HourlyRecording): context_.catalog().createHourlyService(d, HourlyMode::RECORDING); break;
+        case static_cast<int>(HourlyRental): context_.catalog().createHourlyService(d, HourlyMode::RENTAL); break;
+        case static_cast<int>(PerTrack): context_.catalog().createPerTrackService(d); break;
+        case static_cast<int>(FixedBrief): context_.catalog().createFixedTariffService(d, WizardTemplate::BRIEF); break;
         default: context_.catalog().createFixedTariffService(d, WizardTemplate::RELEASE); break;
         }
     });

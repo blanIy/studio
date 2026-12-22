@@ -202,7 +202,7 @@ void PublicHomePage::resizeEvent(QResizeEvent* event) {
 
 void PublicHomePage::clearMetricCards() {
     while (std::unique_ptr<QLayoutItem> item{statsGrid_->takeAt(0)}) {
-
+        // Destruction of the detached layout item is the work of this iteration.
     }
     for (QWidget* w : metricCards_) {
         w->hide();
@@ -216,7 +216,7 @@ void PublicHomePage::relayoutCards(QGridLayout* grid, const std::vector<QWidget*
         return;
     }
     while (std::unique_ptr<QLayoutItem> item{grid->takeAt(0)}) {
-
+        // Destruction of the detached layout item is the work of this iteration.
     }
 
     int cols = 1;

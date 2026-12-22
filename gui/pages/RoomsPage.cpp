@@ -106,7 +106,7 @@ void RoomsPage::resizeEvent(QResizeEvent* event) {
 
 void RoomsPage::clearRoomCards() {
     while (std::unique_ptr<QLayoutItem> item{roomsGrid_->takeAt(0)}) {
-
+        // Destruction of the detached layout item is the work of this iteration.
     }
     for (QWidget* card : roomCards_) {
         card->hide();
@@ -120,7 +120,7 @@ void RoomsPage::relayoutRoomCards() {
         return;
     }
     while (std::unique_ptr<QLayoutItem> item{roomsGrid_->takeAt(0)}) {
-
+        // Destruction of the detached layout item is the work of this iteration.
     }
 
     int cols = 1;

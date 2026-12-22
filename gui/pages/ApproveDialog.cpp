@@ -196,7 +196,7 @@ void ApproveDialog::loadAssignments() {
 
 void ApproveDialog::rebuildEquipmentForRoom(int roomId) {
     while (std::unique_ptr<QLayoutItem> item{equipLayout_->takeAt(0)}) {
-
+        // Destruction of the detached layout item is the work of this iteration.
     }
     for (QCheckBox* cb : equipCheckboxes_) {
         cb->hide();

@@ -29,8 +29,7 @@ namespace {
             return std::nullopt;
         }
 
-        const std::uint64_t rem = paddedSkip - 16ULL;
-        if (rem > 0ULL) {
+        if (const std::uint64_t rem = paddedSkip - 16ULL; rem > 0ULL) {
             in.seekg(static_cast<std::streamoff>(rem), std::ios::cur);
             if (!in) return std::nullopt;
         }
@@ -94,11 +93,11 @@ std::optional<int> wavDurationSeconds(const std::filesystem::path& file) {
 
         if (std::memcmp(chunkHeader.data(), "fmt ", 4) == 0) {
             byteRate = readFormatChunk(in, chunkSize, paddedSkip);
-            if (!byteRate) return std::nullopt;
+            if (!byteRate.has_value()) return std::nullopt;
         }
         else if (std::memcmp(chunkHeader.data(), "data", 4) == 0) {
             dataSize = readDataChunk(in, chunkSize, paddedSkip);
-            if (!dataSize) return std::nullopt;
+            if (!dataSize.has_value()) return std::nullopt;
         }
         else {
             in.seekg(static_cast<std::streamoff>(paddedSkip), std::ios::cur);

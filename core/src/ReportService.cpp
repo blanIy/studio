@@ -12,7 +12,7 @@
 
 namespace {
 
-PayrollLine sessionPayrollLine(Studio& studio, const SoundEngineer& eng, const Session& s) {
+PayrollLine sessionPayrollLine(const Studio& studio, const SoundEngineer& eng, const Session& s) {
     PayrollLine line;
     line.sessionId = s.getId();
     line.date = s.end();

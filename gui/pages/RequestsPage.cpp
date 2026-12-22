@@ -369,7 +369,7 @@ void RequestsPage::onCancelClicked() {
 }
 
 void RequestsPage::onApproveClicked() {
-    QTableWidget* activeTable = (adminTabs_->currentIndex() == 0) ? pendingTable_ : allTable_;
+    const QTableWidget* activeTable = (adminTabs_->currentIndex() == 0) ? pendingTable_ : allTable_;
     const int reqId = selectedRequestId(activeTable);
     if (reqId == 0) {
         QMessageBox::information(this, QString::fromUtf8("Одобрение заявки"),
@@ -385,7 +385,7 @@ void RequestsPage::onApproveClicked() {
 }
 
 void RequestsPage::onRejectClicked() {
-    QTableWidget* activeTable = (adminTabs_->currentIndex() == 0) ? pendingTable_ : allTable_;
+    const QTableWidget* activeTable = (adminTabs_->currentIndex() == 0) ? pendingTable_ : allTable_;
     const int reqId = selectedRequestId(activeTable);
     if (reqId == 0) {
         QMessageBox::information(this, QString::fromUtf8("Отклонение заявки"),

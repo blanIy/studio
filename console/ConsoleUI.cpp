@@ -289,26 +289,27 @@ void ConsoleUI::roomsMenu() {
     const Role role = user->getRole();
 
     while (true) {
+    using enum Permission;
         std::vector<std::string> items;
         std::vector<int> codes;
 
-        if (can(role, Permission::ManageRooms)) {
+        if (can(role, ManageRooms)) {
             items.emplace_back("Список залов"); codes.push_back(1);
             items.emplace_back("Добавить зал"); codes.push_back(2);
         }
-        if (can(role, Permission::ManageEquipment) || can(role, Permission::ReportEquipmentState)) {
+        if (can(role, ManageEquipment) || can(role, ReportEquipmentState)) {
             items.emplace_back("Список оборудования"); codes.push_back(3);
         }
-        if (can(role, Permission::ManageEquipment)) {
+        if (can(role, ManageEquipment)) {
             items.emplace_back("Добавить оборудование"); codes.push_back(4);
             items.emplace_back("Установить оборудование в зал"); codes.push_back(5);
             items.emplace_back("Снять оборудование из зала"); codes.push_back(6);
         }
-        if (can(role, Permission::ReportEquipmentState)) {
+        if (can(role, ReportEquipmentState)) {
             items.emplace_back("Отметить неисправным"); codes.push_back(7);
             items.emplace_back("Отметить исправным"); codes.push_back(8);
         }
-        if (can(role, Permission::ManageEquipment)) {
+        if (can(role, ManageEquipment)) {
             items.emplace_back("Удалить оборудование"); codes.push_back(9);
         }
 

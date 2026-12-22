@@ -131,7 +131,7 @@ void ContactsPage::relayoutCards() {
         return;
     }
     while (std::unique_ptr<QLayoutItem> item{grid_->takeAt(0)}) {
-
+        // Destruction of the detached layout item is the work of this iteration.
     }
 
     int cols = 1;

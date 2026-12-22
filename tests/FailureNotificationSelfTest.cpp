@@ -91,11 +91,11 @@ struct Env {
         for (int eqId : st.rooms().get(1).equipmentIds()) {
             const Equipment& eq = st.equipment().get(eqId);
             if (!eq.isWorking()) continue;
-            if (eq.isCritical() && critical == 0) {
-                if (hasSpare(eq)) critical = eqId;
+            if (eq.isCritical() && critical == 0 && hasSpare(eq)) {
+                critical = eqId;
             }
-            if (!eq.isCritical() && eq.getRentalFee() > 0.0 && rentable == 0) {
-                if (hasSpare(eq)) rentable = eqId;
+            if (!eq.isCritical() && eq.getRentalFee() > 0.0 && rentable == 0 && hasSpare(eq)) {
+                rentable = eqId;
             }
         }
         assert(critical != 0 && rentable != 0);

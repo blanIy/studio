@@ -134,7 +134,9 @@ void EquipmentPage::reportBroken() {
         return;
     }
     FailureReport report;
-    if (!ui::guarded(this, [this, &report, &id]() { report = context_.failures().reportBroken(id, context_.now()); })) return;
+    if (!ui::guarded(this, [this, &report, &id]() { report = context_.failures().reportBroken(id, context_.now()); })) {
+        return;
+    }
     emit dataChanged();
     QStringList lines;
     lines << Format::ru("Затронуто сеансов: %1").arg(report.sessionsAffected);
