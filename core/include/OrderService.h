@@ -19,6 +19,7 @@ public:
     std::vector<const OrderItem*> queue() const;          // оплаченные позиции без слота и без завершения, старые первыми
     std::vector<const OrderItem*> allPaidItems() const;   // все оплаченные позиции, новые первыми
     void assignExecutor(int itemId, int engineerId);      // нужны все умения услуги
+    void updateTaskBrief(int itemId, std::string comment, std::string deadline);
     void adminFinish(int itemId, const DateTime& now);    // например, дистрибуция без исполнителя
 
     // Звукорежиссёр (Permission::WorkOnOrders)

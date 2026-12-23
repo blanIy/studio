@@ -1,6 +1,8 @@
 ﻿#include "OrdersAdminPage.h"
 
 #include <memory>
+#include <QLineEdit>
+#include <QTextEdit>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QPushButton>
@@ -30,6 +32,8 @@ OrdersAdminPage::OrdersAdminPage(AppContext& context, ThemeManager& themeManager
     auto* done = ui::iconButton(Format::ru("Завершить"), QStringLiteral("check"), "secondary", themeManager_, queuePage);
     bar->addWidget(assign);
     bar->addWidget(done);
+    auto* brief = ui::iconButton(Format::ru("Параметры и срок"), QStringLiteral("edit"), "secondary", themeManager_, queuePage);
+    bar->addWidget(brief);
     bar->addStretch(1);
     ql->addLayout(barOwner.release());
     queue_ = ui::table({ Format::ru("№ заказа"), Format::ru("Клиент"), Format::ru("Услуга"), Format::ru("Параметры"), Format::ru("Исполнитель"), Format::ru("Статус") }, queuePage);
@@ -40,6 +44,18 @@ OrdersAdminPage::OrdersAdminPage(AppContext& context, ThemeManager& themeManager
     tabs->addTab(all_, Format::ru("Все заказы"));
     root->addWidget(tabs, 1);
 
+    connect(brief, &QPushButton::clicked, this, [this]() {
+        const int id = selectedQueueItem();
+        if (id == 0) return ui::info(this, Format::ru("Задание"), Format::ru("Выберите активное задание в очереди."));
+        const auto& item = context_.studio().orderItems().get(id);
+        FormDialog dialog(Format::ru("Параметры и срок"), this);
+        const auto* comment = dialog.addMemo(Format::ru("Бриф / параметры"), Format::qs(item.detail(DetailKey::kComment)));
+        const auto* deadline = dialog.addText(Format::ru("Согласованный срок"), Format::qs(item.detail(DetailKey::kDeadline)));
+        dialog.setApplier([this, id, comment, deadline]() {
+            context_.orders().updateTaskBrief(id, Format::std8(comment->toPlainText()), Format::std8(deadline->text()));
+        });
+        if (dialog.exec() == QDialog::Accepted) emit dataChanged();
+    });
     connect(assign, &QPushButton::clicked, this, &OrdersAdminPage::assign);
     connect(done, &QPushButton::clicked, this, &OrdersAdminPage::finish);
 }

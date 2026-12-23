@@ -44,10 +44,9 @@ bool addAudio(Studio& studio, const AudioSeed& audio, const std::filesystem::pat
     const int clientId = client->getLinkedPersonId();
     const std::string relativePath = "demo_audio/" + std::string(audio.file);
     const auto fullPath = mediaDirectory / relativePath;
-    std::error_code error;
-    if (!std::filesystem::is_regular_file(fullPath, error) || error) return false;
+    if (std::error_code error; !std::filesystem::is_regular_file(fullPath, error) || error) return false;
     const auto seconds = wavDurationSeconds(fullPath);
-    if (!seconds) return false;
+    if (!seconds.has_value()) return false;
 
     // Dedicated demo projects leave existing orders, project stages and user tracks untouched.
     const std::string projectTitle = "Аудио: " + std::string(audio.title);
@@ -55,15 +54,27 @@ bool addAudio(Studio& studio, const AudioSeed& audio, const std::filesystem::pat
         return project.getClientId() == clientId && project.getTitle() == projectTitle;
     });
     int projectId = existingProject ? existingProject->getId() : 0;
-    if (existingProject && studio.tracks().findIf([projectId, &audio](const Track& track) {
+    const Track* existingTrack = existingProject ? studio.tracks().findIf([projectId, &audio](const Track& track) {
         return track.getProjectId() == projectId && track.getTitle() == audio.title && track.getVersion() == audio.version;
-    })) return false;
+    }) : nullptr;
+    if (existingTrack) {
+        const bool oldDate = existingTrack->getAddedAt() == DateTime(2000, 1, 1);
+        const bool oldNote = existingTrack->getNote() == "Аудиоматериал из пользовательского набора Stage10";
+        if (oldDate || oldNote) {
+            Track repaired(existingTrack->getId(), TrackOwnership{projectId, existingTrack->getUploadedByUserId()},
+                existingTrack->getTitle(), existingTrack->getVersion(), existingTrack->getRelativePath(),
+                TrackTiming{existingTrack->getDurationSeconds(), oldDate ? DateTime::now() : existingTrack->getAddedAt()},
+                oldNote ? "" : existingTrack->getNote());
+            studio.tracksMutable().get(repaired.getId()) = std::move(repaired);
+        }
+        return false;
+    }
     if (!existingProject) {
         const ProjectStatus stage = audio.version == TrackVersion::MASTER ? ProjectStatus::MIXING : ProjectStatus::RECORDING;
         projectId = studio.createProject(Project(0, clientId, projectTitle, "демонстрация", stage));
     }
     studio.addTrack(Track(0, TrackOwnership{projectId, uploaderId}, std::string(audio.title), audio.version,
-                         relativePath, TrackTiming{*seconds, studio.currentTime()}, "Аудиоматериал из пользовательского набора Stage10"));
+                         relativePath, TrackTiming{*seconds, DateTime::now()}, ""));
     return true;
 }
 }

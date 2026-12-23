@@ -14,7 +14,7 @@ public:
     HandlerError() : std::runtime_error("handler") {}
 };
 
-void failWithCompensation() {
+[[noreturn]] void failWithCompensation() {
     try {
         throw ActionError();
     } catch (const ActionError&) {

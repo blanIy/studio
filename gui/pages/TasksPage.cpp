@@ -50,7 +50,7 @@ void TasksPage::refresh() {
         ui::setCell(table_, row, 1, Format::clientName(context_.studio(), d.clientId));
         ui::setCell(table_, row, 2, Format::itemTitle(*item));
         ui::setCell(table_, row, 3, Format::itemDetails(context_.studio(), *item));
-        ui::setCell(table_, row, 4, Format::qs(item->detail(DetailKey::kDeadline)));
+        ui::setCell(table_, row, 4, (item->detail(DetailKey::kDeadline).empty() ? Format::ru("Не согласован") : Format::qs(item->detail(DetailKey::kDeadline))));
         ui::setCell(table_, row, 5, Format::qs(context_.orders().statusText(*item, context_.now())));
         ++row;
     }

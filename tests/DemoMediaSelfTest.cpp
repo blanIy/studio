@@ -1,3 +1,4 @@
+#include <source_location>
 #include <array>
 #include <cassert>
 #include <filesystem>
@@ -13,7 +14,7 @@
 #include "WavInfo.h"
 
 namespace {
-const std::filesystem::path kMediaDirectory = std::filesystem::path(__FILE__).parent_path().parent_path() / "demo-media";
+const std::filesystem::path kMediaDirectory = std::filesystem::path(std::source_location::current().file_name()).parent_path().parent_path() / "demo-media";
 constexpr std::array<std::string_view, 7> kClients{
     "ivan_petrov", "anna_sokolova", "artem_kuznetsov", "alexey_gromov",
     "polina_novikova", "victoria_morozova", "timur_akhmedov"
@@ -56,6 +57,15 @@ void checkDemoMedia() {
     assert(studio.projects().size() == projectsBefore);
     assert(seedDemoMedia(studio, kMediaDirectory) == 7);
     checkAudioRecords(studio);
+    const Track original = *studio.tracks().begin();
+    studio.tracksMutable().get(original.getId()) = Track(original.getId(),
+        TrackOwnership{original.getProjectId(), original.getUploadedByUserId()}, original.getTitle(),
+        original.getVersion(), original.getRelativePath(), TrackTiming{original.getDurationSeconds(), DateTime(2000, 1, 1)},
+        "Аудиоматериал из пользовательского набора Stage10");
+    assert(seedDemoMedia(studio, kMediaDirectory) == 0);
+    const auto& repaired = studio.tracks().get(original.getId());
+    assert(repaired.getAddedAt().year() > 2000 && repaired.getNote().empty());
+
     assert(studio.projects().size() == projectsBefore + 7);
     assert(seedDemoMedia(studio, kMediaDirectory) == 0);
     assert(studio.projects().size() == projectsBefore + 7);

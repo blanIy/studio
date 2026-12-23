@@ -69,21 +69,15 @@ namespace {
     void testTrackValidationAndWav() {
         const DateTime now(2026, 12, 3, 12, 0);
 
-        expectThrows<ValidationException>([&now] {
-            Track(0, TrackOwnership{1, 1}, "", TrackVersion::DEMO, "1/a.wav", TrackTiming{10, now});
+        const std::array<std::pair<std::string, std::string>, 5> invalid{{
+            {"", "1/a.wav"}, {"Virus", "1/a.exe"}, {"Traversal", "../secret.wav"},
+            {"Absolute", "/abs/path.wav"}, {"Backslash", "1\\a.wav"}
+        }};
+        for (const auto& [title, path] : invalid) {
+            expectThrows<ValidationException>([&now, &title, &path] {
+                Track(0, TrackOwnership{1, 1}, title, TrackVersion::DEMO, path, TrackTiming{10, now});
             });
-        expectThrows<ValidationException>([&now] {
-            Track(0, TrackOwnership{1, 1}, "Virus", TrackVersion::DEMO, "1/a.exe", TrackTiming{10, now});
-            });
-        expectThrows<ValidationException>([&now] {
-            Track(0, TrackOwnership{1, 1}, "Traversal", TrackVersion::DEMO, "../secret.wav", TrackTiming{10, now});
-            });
-        expectThrows<ValidationException>([&now] {
-            Track(0, TrackOwnership{1, 1}, "Absolute", TrackVersion::DEMO, "/abs/path.wav", TrackTiming{10, now});
-            });
-        expectThrows<ValidationException>([&now] {
-            Track(0, TrackOwnership{1, 1}, "Backslash", TrackVersion::DEMO, "1\\a.wav", TrackTiming{10, now});
-            });
+        }
 
         Track valid(1, TrackOwnership{2, 1}, "Demo Vocal", TrackVersion::DEMO, "2/1_Demo.wav", TrackTiming{187, now}, "черновик");
         assert(valid.formatDuration() == "3:07");
@@ -107,7 +101,7 @@ namespace {
         std::filesystem::remove_all(tmpDir);
     }
 
-    void expectTrackHidden(TrackService& tracks, int trackId) {
+    void expectTrackHidden(const TrackService& tracks, int trackId) {
         expectThrows<PermissionDeniedException>([&tracks, trackId] {
             tracks.audioFilePath(trackId);
         });

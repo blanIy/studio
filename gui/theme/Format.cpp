@@ -118,6 +118,11 @@ QString itemDetails(const Studio& st, const OrderItem& item) {
     if (const std::string title = item.detail(DetailKey::kTrackTitle); !title.empty()) parts << ru("«%1»").arg(qs(title));
     if (const std::string release = item.detail(DetailKey::kReleaseTitle); !release.empty()) parts << ru("релиз «%1»").arg(qs(release));
     if (!d.files.empty()) parts << ru("файлов: %1").arg(d.files.size());
+    for (const auto* key : {DetailKey::kGenre, DetailKey::kMood, DetailKey::kComment}) {
+        const auto value = item.detail(key);
+        if (!value.empty()) parts << qs(value);
+    }
+    if (parts.isEmpty()) return ru("Не указаны");
     return parts.join(ru(" · "));
 }
 

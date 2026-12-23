@@ -679,6 +679,13 @@ void testOrderServiceQueueAndTasks() {
     expectThrows<ConstraintViolationException>([&e, &mix] { e.orders.assignExecutor(mix, e.engVolkov); });  // нет умения «сведение»
     expectThrows<ConstraintViolationException>([&e, &rec] { e.orders.assignExecutor(rec, e.engVolkov); });  // слот ведёт сессия
     expectThrows<NotFoundException>([&e, &mix] { e.orders.assignExecutor(mix, 99); });
+    e.orders.updateTaskBrief(mix, "Новый бриф", "25.12.2026");
+    assert(e.st.orderItems().get(mix).detail(DetailKey::kComment) == "Новый бриф");
+    assert(e.st.orderItems().get(mix).detail(DetailKey::kDeadline) == "25.12.2026");
+    expectThrows<ConstraintViolationException>([&e, rec] { e.orders.updateTaskBrief(rec, "", ""); });
+    e.asClient();
+    expectThrows<PermissionDeniedException>([&e, mix] { e.orders.updateTaskBrief(mix, "", ""); });
+    e.asAdmin();
     e.orders.assignExecutor(mix, e.engKim);
     assert(e.st.orderItems().get(mix).data().engineerId == e.engKim);
     e.orders.assignExecutor(rel, e.engVolkov);  // у дистрибуции требований к умениям нет

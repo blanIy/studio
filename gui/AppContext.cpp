@@ -51,6 +51,7 @@ bool AppContext::dataFileExists() const {
 
 void AppContext::load() {
     Storage::load(studio_, dataFilePath_.string());
+    studio_.setClock([]() { return DateTime::now(); });
     seedDemoMedia(studio_, dataFilePath_.parent_path() / kDefaultMediaDirName);
     auth_.logout();
 }

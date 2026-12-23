@@ -63,6 +63,18 @@ void OrderService::assignExecutor(int itemId, int engineerId) {
                            NotificationLinks{item.getOrderId(), 0, 0});
 }
 
+void OrderService::updateTaskBrief(int itemId, std::string comment, std::string deadline) {
+    auth_.require(Permission::ManageOrders);
+    OrderItem& item = studio_.orderItemMutable(itemId);
+    if (item.data().hasSlot || (item.status() != OrderItemStatus::PAID && item.status() != OrderItemStatus::IN_PROGRESS))
+        throw ConstraintViolationException("редактировать можно только активное задание без слота");
+    auto data = item.data();
+    data.details[DetailKey::kComment] = std::move(comment);
+    data.details[DetailKey::kDeadline] = std::move(deadline);
+    OrderItem updated(std::move(data));
+    item = std::move(updated);
+}
+
 void OrderService::adminFinish(int itemId, const DateTime& now) {
     auth_.require(Permission::ManageOrders);
     OrderItem& item = studio_.orderItemMutable(itemId);
