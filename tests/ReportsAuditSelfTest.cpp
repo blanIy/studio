@@ -55,7 +55,7 @@ struct Env {
         auth.bootstrapAdmin("admin", "Studio@2026", "Studio@2026");
         const int cu = auth.registerClientAccount("artist1", "Client1@2026", "Client1@2026",
                                                   Client(0, "Артист", "+375293333333", "a1@s.by", "Band", 0));
-        clientId = st.users().get(cu).getLinkedPersonId();
+        clientId = st.queries().users().get(cu).getLinkedPersonId();
         auth.login("admin", "Studio@2026", kNow);
         auth.createStaffAccount("volkov_eng", "Sound#Pass2026", Role::ENGINEER, 1);
         auth.createStaffAccount("kim_eng", "Studio#Pass2026", Role::ENGINEER, 2);
@@ -136,7 +136,7 @@ struct Env {
         checkout.checkout({}, g, card, kNow);
 
         // часть стоимости сведения онлайн условно возвращена
-        st.orderItemMutable(items[3]).addRefund(50.0);
+        st.orderOps().orderItemMutable(items[3]).addRefund(50.0);
 
         asAdmin();
         orders.assignExecutor(items[3], 2);
@@ -245,9 +245,9 @@ void testRevenueAndPayroll() {
     const DateTime to = at(31, 0);
     const DateTime asOf = at(20, 0);
     // сессии подобраны по умениям
-    assert(e.st.sessions().get(e.st.orderItems().get(e.items[1]).data().sessionId)->engineerId() == 1);
-    assert(e.st.sessions().get(e.st.orderItems().get(e.items[2]).data().sessionId)->engineerId() == 2);
-    assert(e.st.sessions().get(e.st.orderItems().get(e.items[6]).data().sessionId)->engineerId() == 1);
+    assert(e.st.queries().sessions().get(e.st.queries().orderItems().get(e.items[1]).data().sessionId)->engineerId() == 1);
+    assert(e.st.queries().sessions().get(e.st.queries().orderItems().get(e.items[2]).data().sessionId)->engineerId() == 2);
+    assert(e.st.queries().sessions().get(e.st.queries().orderItems().get(e.items[6]).data().sessionId)->engineerId() == 1);
 
     checkReportPermissions(e, from, to, asOf);
     checkRevenue(e, from, to);
@@ -260,16 +260,16 @@ void testEfficiency() {
     ReportService reports(st, auth);
     auth.bootstrapAdmin("admin", "Studio@2026", "Studio@2026");
     auth.login("admin", "Studio@2026", kNow);
-    const int a = st.registerEngineer(SoundEngineer(0, "Инженер А", "+375291000001", "a@s.by", SkillSet{Skill::RECORDING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 3));
-    const int b = st.registerEngineer(SoundEngineer(0, "Инженер Б", "+375291000002", "b@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 5));
-    const int r1 = st.registerRoom(StudioRoom(0, "Зал 1", 70.0, 60.0));
-    const int r2 = st.registerRoom(StudioRoom(0, "Зал 2", 50.0, 40.0));
-    const int c1 = st.registerClient(Client(0, "Клиент 1", "+375293000001", "c1@s.by", "G1", 0));
-    const int c2 = st.registerClient(Client(0, "Клиент 2", "+375293000002", "c2@s.by", "G2", 0));
-    const int c3 = st.registerClient(Client(0, "Клиент 3", "+375293000003", "c3@s.by", "G3", 0));
+    const int a = st.people().registerEngineer(SoundEngineer(0, "Инженер А", "+375291000001", "a@s.by", SkillSet{Skill::RECORDING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 3));
+    const int b = st.people().registerEngineer(SoundEngineer(0, "Инженер Б", "+375291000002", "b@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 5));
+    const int r1 = st.people().registerRoom(StudioRoom(0, "Зал 1", 70.0, 60.0));
+    const int r2 = st.people().registerRoom(StudioRoom(0, "Зал 2", 50.0, 40.0));
+    const int c1 = st.people().registerClient(Client(0, "Клиент 1", "+375293000001", "c1@s.by", "G1", 0));
+    const int c2 = st.people().registerClient(Client(0, "Клиент 2", "+375293000002", "c2@s.by", "G2", 0));
+    const int c3 = st.people().registerClient(Client(0, "Клиент 3", "+375293000003", "c3@s.by", "G3", 0));
     auto project = [&st](int client) {
-        const int p = st.createProject(Project(0, client, "П", "рок"));
-        st.advanceProject(p, ProjectStatus::RECORDING);
+        const int p = st.people().createProject(Project(0, client, "П", "рок"));
+        st.people().advanceProject(p, ProjectStatus::RECORDING);
         return p;
     };
     auto book = [&project, &st](SessionType type, int client, int eng, int room, const DateTime& start, double hours) {
@@ -280,15 +280,15 @@ void testEfficiency() {
         d.projectId = requiresProject(type) ? project(client) : 0;
         d.start = start;
         d.durationHours = hours;
-        const int id = st.planSession(type, d, 1);
-        st.confirmSession(id);
+        const int id = st.schedule().planSession(type, d, 1);
+        st.schedule().confirmSession(id);
         return id;
     };
     book(SessionType::MIXING, c1, b, r1, at(20, 10), 1.0);      // сессия 1: только Б умеет сводить
     book(SessionType::RECORDING, c2, a, r2, at(20, 11, 30), 1.0);  // сессия 2: фактически у А
     book(SessionType::RENTAL, c3, 0, r1, at(20, 15), 2.0);      // аренда без инженера не учитывается
     const int cancelled = book(SessionType::RECORDING, c3, a, r2, at(20, 18), 1.0);
-    st.cancelSession(cancelled);
+    st.schedule().cancelSession(cancelled);
     book(SessionType::RECORDING, c3, a, r2, at(25, 10), 1.0);   // вне периода
 
     const EfficiencyReport rep = reports.efficiency(at(20, 0), at(20, 0));
@@ -331,10 +331,10 @@ void testFailureLogReport() {
     EquipmentFailureService failures(e.st, e.auth);
     int stock = 0;
     int crit = 0;
-    for (int eqId : e.st.rooms().get(1).equipmentIds())
-        if (e.st.equipment().get(eqId).isCritical()) crit = eqId;
-    for (const auto& x : e.st.equipment())
-        if (e.st.roomOfEquipment(x.getId()) == 0 && x.getType() == e.st.equipment().get(crit).getType()) stock = x.getId();
+    for (int eqId : e.st.queries().rooms().get(1).equipmentIds())
+        if (e.st.queries().equipment().get(eqId).isCritical()) crit = eqId;
+    for (const auto& x : e.st.queries().equipment())
+        if (e.st.schedule().roomOfEquipment(x.getId()) == 0 && x.getType() == e.st.queries().equipment().get(crit).getType()) stock = x.getId();
     assert(crit != 0 && stock != 0);
     e.asAdmin();
     failures.reportBroken(crit, at(12, 10));

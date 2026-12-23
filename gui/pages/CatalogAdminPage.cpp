@@ -254,7 +254,7 @@ bool CatalogAdminPage::editTariff(int serviceId, int tariffId, QWidget* parent) 
     const auto* note = f.addText(Format::ru("Примечание"), Format::qs(t.note));
     const auto* hours = f.addNumber(Format::ru("Слот в зале"), 0.0, 12.0, t.slotHours, 1, Format::ru(" ч (0 — без слота)"));
     std::vector<std::pair<QString, QVariant>> rooms{ { Format::ru("Зал выбирает клиент"), 0 } };
-    for (const StudioRoom& r : context_.studio().rooms()) rooms.emplace_back(Format::qs(r.getName()), r.getId());
+    for (const StudioRoom& r : context_.studio().queries().rooms()) rooms.emplace_back(Format::qs(r.getName()), r.getId());
     const auto* room = f.addCombo(Format::ru("Зал слота"), rooms, t.slotRoomId);
     f.setApplier([this, &t, &name, &price, &note, &hours, &room, &tariffId, &serviceId]() {
         Tariff out = t;

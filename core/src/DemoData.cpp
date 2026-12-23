@@ -19,8 +19,8 @@ void seedDemoCatalog(Studio& st, int roomBId) {
         return d;
     };
     auto add = [&st](std::unique_ptr<Service> s, const std::vector<Tariff>& tariffs) {
-        const int id = st.addService(std::move(s));
-        Service& svc = *st.servicesMutable().get(id);
+        const int id = st.catalog().addService(std::move(s));
+        Service& svc = *st.catalog().servicesMutable().get(id);
         for (const Tariff& t : tariffs) svc.addTariff(t);
         svc.setActive(true);
         return id;
@@ -89,69 +89,69 @@ void seedDemoCatalog(Studio& st, int roomBId) {
 
 void seedDemoData(Studio& st) {
     using enum EquipmentType;
-    st.setActor("демо-данные");
-    st.noteTime(DateTime(2026, 12, 1, 8, 0));
-    const int c1 = st.registerClient(Client(0, "Иван Петров", "+375291112233", "ivan@mail.by", "Северный ветер", 10));
-    const int c2 = st.registerClient(Client(0, "Анна Соколова", "+375334445566", "anna@mail.by", "Anna S.", 0));
-    st.registerClient(Client(0, "Дмитрий Орлов", "+375447778899", "orlov@mail.by", "Orlov Band", 25));
+    st.activity().setActor("демо-данные");
+    st.activity().noteTime(DateTime(2026, 12, 1, 8, 0));
+    const int c1 = st.people().registerClient(Client(0, "Иван Петров", "+375291112233", "ivan@mail.by", "Северный ветер", 10));
+    const int c2 = st.people().registerClient(Client(0, "Анна Соколова", "+375334445566", "anna@mail.by", "Anna S.", 0));
+    st.people().registerClient(Client(0, "Дмитрий Орлов", "+375447778899", "orlov@mail.by", "Orlov Band", 25));
 
-    const int e1 = st.registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291000001", "volkov@studio.by", SkillSet{Skill::RECORDING, Skill::LYRICS, Skill::BEATS}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 8));
-    st.registerEngineer(SoundEngineer(0, "Мария Ким", "+375291000002", "kim@studio.by", SkillSet{Skill::MIXING, Skill::BEATS}, EngineerRates{35.0, SoundEngineer::kDefaultPerTrackPercent}, 12));
-    const int p1 = st.registerProducer(Producer(0, "Олег Лис", "+375291000003", "lis@studio.by", "рок", 20.0));
+    const int e1 = st.people().registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291000001", "volkov@studio.by", SkillSet{Skill::RECORDING, Skill::LYRICS, Skill::BEATS}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 8));
+    st.people().registerEngineer(SoundEngineer(0, "Мария Ким", "+375291000002", "kim@studio.by", SkillSet{Skill::MIXING, Skill::BEATS}, EngineerRates{35.0, SoundEngineer::kDefaultPerTrackPercent}, 12));
+    const int p1 = st.people().registerProducer(Producer(0, "Олег Лис", "+375291000003", "lis@studio.by", "рок", 20.0));
 
-    const int mic = st.registerEquipment(Equipment(0, "Neumann U87", MIC, 15.0, false));
-    const int cons = st.registerEquipment(Equipment(0, "SSL Nucleus", CONSOLE, 0.0, true));
-    const int mon = st.registerEquipment(Equipment(0, "Genelec 8040", MONITOR, 0.0, true));
-    const int gtr = st.registerEquipment(Equipment(0, "Fender Telecaster", INSTRUMENT, 10.0, false));
-    const int mic2 = st.registerEquipment(Equipment(0, "Shure SM7B", MIC, 0.0, false));
+    const int mic = st.people().registerEquipment(Equipment(0, "Neumann U87", MIC, 15.0, false));
+    const int cons = st.people().registerEquipment(Equipment(0, "SSL Nucleus", CONSOLE, 0.0, true));
+    const int mon = st.people().registerEquipment(Equipment(0, "Genelec 8040", MONITOR, 0.0, true));
+    const int gtr = st.people().registerEquipment(Equipment(0, "Fender Telecaster", INSTRUMENT, 10.0, false));
+    const int mic2 = st.people().registerEquipment(Equipment(0, "Shure SM7B", MIC, 0.0, false));
     // Запасное оборудование (склад): не установлено ни в одном зале.
-    st.registerEquipment(Equipment(0, "Rode NT1 (резерв)", MIC, 10.0, false));
-    st.registerEquipment(Equipment(0, "Behringer X32 (резерв)", CONSOLE, 0.0, true));
-    st.registerEquipment(Equipment(0, "Genelec 8030 (резерв)", MONITOR, 0.0, true));
-    st.registerEquipment(Equipment(0, "Yamaha P-45 (резерв)", INSTRUMENT, 10.0, false));
+    st.people().registerEquipment(Equipment(0, "Rode NT1 (резерв)", MIC, 10.0, false));
+    st.people().registerEquipment(Equipment(0, "Behringer X32 (резерв)", CONSOLE, 0.0, true));
+    st.people().registerEquipment(Equipment(0, "Genelec 8030 (резерв)", MONITOR, 0.0, true));
+    st.people().registerEquipment(Equipment(0, "Yamaha P-45 (резерв)", INSTRUMENT, 10.0, false));
 
-    const int r1 = st.registerRoom(StudioRoom(0, "Зал A", 70.0, 60.0));
-    const int r2 = st.registerRoom(StudioRoom(0, "Зал B", 50.0, 40.0));
-    st.installEquipment(r1, mic);
-    st.installEquipment(r1, cons);
-    st.installEquipment(r1, gtr);
-    st.installEquipment(r2, mon);
-    st.installEquipment(r2, mic2);
+    const int r1 = st.people().registerRoom(StudioRoom(0, "Зал A", 70.0, 60.0));
+    const int r2 = st.people().registerRoom(StudioRoom(0, "Зал B", 50.0, 40.0));
+    st.people().installEquipment(r1, mic);
+    st.people().installEquipment(r1, cons);
+    st.people().installEquipment(r1, gtr);
+    st.people().installEquipment(r2, mon);
+    st.people().installEquipment(r2, mic2);
 
-    const int pr1 = st.createProject(Project(0, c1, "Первый альбом", "рок"));
-    st.createProject(Project(0, c2, "Сингл «Лето»", "поп"));
-    st.advanceProject(pr1, ProjectStatus::RECORDING);
+    const int pr1 = st.people().createProject(Project(0, c1, "Первый альбом", "рок"));
+    st.people().createProject(Project(0, c2, "Сингл «Лето»", "поп"));
+    st.people().advanceProject(pr1, ProjectStatus::RECORDING);
 
     SessionData d;
     d.clientId = c1; d.engineerId = e1; d.roomId = r1; d.projectId = pr1; d.producerId = p1;
     d.start = DateTime(2026, 12, 1, 10, 0);
     d.durationHours = 4;
     d.rentedEquipmentIds = {mic, gtr};
-    const int s1 = st.planSession(SessionType::RECORDING, d, 6);
-    st.confirmSession(s1);
-    st.issueInvoice(s1);
+    const int s1 = st.schedule().planSession(SessionType::RECORDING, d, 6);
+    st.schedule().confirmSession(s1);
+    st.schedule().issueInvoice(s1);
 
     seedDemoCatalog(st, r2);
-    st.setActor("система");
+    st.activity().setActor("система");
 }
 
 void seedDemoAccounts(Studio& st) {
     const auto addUser = [&st](const std::string& login, Role role, int personId) {
         const std::string salt = PasswordHasher::generateSalt();
-        st.registerUser(User(0, login, salt, PasswordHasher::hash(kDemoAccountSecret, salt), role, personId));
+        st.people().registerUser(User(0, login, salt, PasswordHasher::hash(kDemoAccountSecret, salt), role, personId));
     };
     const auto clientByName = [&st](const std::string& name) {
-        const Client* c = st.clients().findIf([&name](const Client& x) { return x.getName() == name; });
+        const Client* c = st.queries().clients().findIf([&name](const Client& x) { return x.getName() == name; });
         return c != nullptr ? c->getId() : 0;
     };
     const auto engineerByName = [&st](const std::string& name) {
-        const SoundEngineer* e = st.engineers().findIf([&name](const SoundEngineer& x) { return x.getName() == name; });
+        const SoundEngineer* e = st.queries().engineers().findIf([&name](const SoundEngineer& x) { return x.getName() == name; });
         return e != nullptr ? e->getId() : 0;
     };
-    st.setActor("демо-данные");
+    st.activity().setActor("демо-данные");
     if (const int id = clientByName("Иван Петров"); id != 0) addUser("ivan_petrov", Role::CLIENT, id);
     if (const int id = clientByName("Анна Соколова"); id != 0) addUser("anna_sokolova", Role::CLIENT, id);
     if (const int id = engineerByName("Сергей Волков"); id != 0) addUser("volkov", Role::ENGINEER, id);
     if (const int id = engineerByName("Мария Ким"); id != 0) addUser("maria_kim", Role::ENGINEER, id);
-    st.setActor("система");
+    st.activity().setActor("система");
 }

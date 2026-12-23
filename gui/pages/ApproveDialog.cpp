@@ -131,7 +131,7 @@ ApproveDialog::ApproveDialog(int requestId, AppContext& context, ThemeManager& t
 void ApproveDialog::populateProducers() {
     producerCombo_->clear();
     producerCombo_->addItem(QString::fromUtf8("Без продюсера"), 0);
-    for (const Producer& p : context_.studio().producers()) {
+    for (const Producer& p : context_.studio().queries().producers()) {
         producerCombo_->addItem(QString::fromUtf8("%1 (%2/ч)")
             .arg(QString::fromStdString(p.getName()))
             .arg(p.hourlyCost(), 0, 'f', 2), p.getId());
@@ -140,10 +140,10 @@ void ApproveDialog::populateProducers() {
 
 void ApproveDialog::loadAssignments() {
     const Studio& st = context_.studio();
-    const BookingRequest& req = st.requests().get(requestId_);
+    const BookingRequest& req = st.queries().requests().get(requestId_);
 
-    const Client* client = st.clients().find(req.getClientId());
-    const Project* proj = req.getProjectId() != 0 ? st.projects().find(req.getProjectId()) : nullptr;
+    const Client* client = st.queries().clients().find(req.getClientId());
+    const Project* proj = req.getProjectId() != 0 ? st.queries().projects().find(req.getProjectId()) : nullptr;
 
     summaryLabel_->setText(QString::fromUtf8(
         "Заявка #%1 • Клиент: %2 • Тип: %3 (%4) • Проект: %5\n"
@@ -184,8 +184,8 @@ void ApproveDialog::loadAssignments() {
     approveBtn_->setEnabled(true);
 
     for (std::size_t i = 0; i < list.size(); ++i) {
-        const StudioRoom* r = st.rooms().find(list[i].roomId);
-        const SoundEngineer* e = st.engineers().find(list[i].engineerId);
+        const StudioRoom* r = st.queries().rooms().find(list[i].roomId);
+        const SoundEngineer* e = st.queries().engineers().find(list[i].engineerId);
         const QString rName = r ? QString::fromStdString(r->getName()) : QString::fromUtf8("Зал #%1").arg(list[i].roomId);
         const QString eName = e ? QString::fromStdString(e->getName()) : QString::fromUtf8("Инженер #%1").arg(list[i].engineerId);
         assignmentCombo_->addItem(QString::fromUtf8("%1 — %2").arg(rName, eName), static_cast<int>(i));
@@ -205,7 +205,7 @@ void ApproveDialog::rebuildEquipmentForRoom(int roomId) {
     equipCheckboxes_.clear();
 
     const Studio& st = context_.studio();
-    const StudioRoom* room = st.rooms().find(roomId);
+    const StudioRoom* room = st.queries().rooms().find(roomId);
     if (!room || room->equipmentIds().empty()) {
         auto* emptyLbl = new QLabel(QString::fromUtf8("В выбранном зале нет установленного оборудования."), equipContainer_);
         emptyLbl->setProperty("role", QStringLiteral("caption"));
@@ -215,7 +215,7 @@ void ApproveDialog::rebuildEquipmentForRoom(int roomId) {
     }
 
     for (int eqId : room->equipmentIds()) {
-        const Equipment* eq = st.equipment().find(eqId);
+        const Equipment* eq = st.queries().equipment().find(eqId);
         if (!eq) continue;
         const QString statusStr = eq->isWorking()
             ? QString::fromUtf8("исправно")

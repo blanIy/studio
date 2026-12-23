@@ -99,9 +99,9 @@ void TracksPage::upload() {
     using enum TrackVersion;
     std::vector<std::pair<QString, QVariant>> projects;
     std::vector<const Project*> list;
-    if (context_.currentRole() == Role::ENGINEER) list = context_.studio().projectsOfEngineer(context_.currentPersonId());
+    if (context_.currentRole() == Role::ENGINEER) list = context_.studio().queries().projectsOfEngineer(context_.currentPersonId());
     else
-        for (const Project& p : context_.studio().projects()) list.push_back(&p);
+        for (const Project& p : context_.studio().queries().projects()) list.push_back(&p);
     for (const Project* p : list) projects.emplace_back(Format::ru("%1 — %2").arg(Format::qs(p->getTitle()), Format::clientName(context_.studio(), p->getClientId())), p->getId());
     if (projects.empty()) return ui::info(this, Format::ru("Загрузка"), Format::ru("Нет доступных проектов."));
 
@@ -149,7 +149,7 @@ void TracksPage::togglePlay() const {
     ui::guarded(messageParent, [this, id]() {
         const auto path = context_.tracks().audioFilePath(id);
         player_->setSource(QUrl::fromLocalFile(QString::fromStdWString(path.wstring())));
-        nowPlaying_->setText(Format::qs(context_.studio().tracks().get(id).getTitle()));
+        nowPlaying_->setText(Format::qs(context_.studio().queries().tracks().get(id).getTitle()));
         player_->play();
     });
 #endif

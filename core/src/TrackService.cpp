@@ -78,7 +78,7 @@ const User& TrackService::requireLoggedIn() const {
 }
 
 bool TrackService::canAccessProject(const User& user, int projectId) const {
-    const Project& pr = studio_.projects().get(projectId);
+    const Project& pr = studio_.queries().projects().get(projectId);
     switch (user.getRole()) {
         using enum Role;
     case ADMIN:
@@ -87,7 +87,7 @@ bool TrackService::canAccessProject(const User& user, int projectId) const {
         return pr.getClientId() == user.getLinkedPersonId();
     case ENGINEER: {
         const int engId = user.getLinkedPersonId();
-        return studio_.sessions().findIf([&projectId, &engId](const std::unique_ptr<Session>& s) {
+        return studio_.queries().sessions().findIf([&projectId, &engId](const std::unique_ptr<Session>& s) {
             return s->projectId() == projectId &&
                 s->engineerId() == engId &&
                 s->status() != SessionStatus::CANCELLED;
@@ -156,7 +156,7 @@ int TrackService::importTrack(const std::filesystem::path& sourceFile,
         throw ValidationException("размер аудиофайла должен быть от 1 байта до 200 МБ");
     }
 
-    const int futureId = studio_.tracks().nextId();
+    const int futureId = studio_.queries().tracks().nextId();
     const std::string fileName = std::format("{}_{}.{}", std::to_string(futureId), sanitizeFileStem(trimmedTitle), ext);
     const std::string relPath = std::format("{}/{}", std::to_string(projectId), fileName);
 
@@ -181,7 +181,7 @@ int TrackService::importTrack(const std::filesystem::path& sourceFile,
             duration = wavDurationSeconds(destFile).value_or(0);
         }
         Track track(0, TrackOwnership{projectId, user.getId()}, trimmedTitle, version, relPath, TrackTiming{duration, now}, note);
-        return studio_.addTrack(std::move(track));
+        return studio_.people().addTrack(std::move(track));
     }
     catch (...) {
         std::error_code rmEc;
@@ -193,7 +193,7 @@ int TrackService::importTrack(const std::filesystem::path& sourceFile,
 
 void TrackService::deleteTrack(int trackId) {
     const User& user = requireLoggedIn();
-    const Track& tr = studio_.tracks().get(trackId);
+    const Track& tr = studio_.queries().tracks().get(trackId);
 
     const bool allowedByPerm = can(user.getRole(), Permission::DeleteTracks);
     if (const bool allowedAsUploaderEngineer =
@@ -203,7 +203,7 @@ void TrackService::deleteTrack(int trackId) {
     }
 
     const std::filesystem::path fullPath = resolveSafePath(tr.getRelativePath());
-    studio_.removeTrack(trackId);
+    studio_.people().removeTrack(trackId);
 
     std::error_code ec;
     std::filesystem::remove(fullPath, ec);
@@ -216,7 +216,7 @@ std::vector<const Track*> TrackService::visibleTracks() const {
     }
 
     std::vector<const Track*> result;
-    for (const auto& t : studio_.tracks()) {
+    for (const auto& t : studio_.queries().tracks()) {
         if (can(user.getRole(), Permission::ListenAllTracks) || canAccessProject(user, t.getProjectId())) {
             result.push_back(&t);
         }
@@ -239,7 +239,7 @@ std::vector<const Track*> TrackService::visibleTracks(int projectId) const {
     if (!can(user.getRole(), ListenAllTracks) && !canAccessProject(user, projectId)) {
         throw PermissionDeniedException(std::format("нет доступа к трекам проекта #{}", std::to_string(projectId)));
     }
-    return studio_.tracksOfProject(projectId);
+    return studio_.queries().tracksOfProject(projectId);
 }
 
 std::filesystem::path TrackService::audioFilePath(int trackId) const {
@@ -249,7 +249,7 @@ std::filesystem::path TrackService::audioFilePath(int trackId) const {
         throw PermissionDeniedException("прослушивание трека");
     }
 
-    const Track& tr = studio_.tracks().get(trackId);
+    const Track& tr = studio_.queries().tracks().get(trackId);
     if (!can(user.getRole(), ListenAllTracks) && !canAccessProject(user, tr.getProjectId())) {
         throw PermissionDeniedException(std::format("нет доступа к треку #{}", std::to_string(trackId)));
     }
@@ -264,7 +264,7 @@ std::filesystem::path TrackService::audioFilePath(int trackId) const {
 void TrackService::setTrackDuration(int trackId, int seconds) {
     const User& user = requireLoggedIn();
     auth_.require(Permission::UploadTracks);
-    Track& tr = studio_.tracksMutable().get(trackId);
+    Track& tr = studio_.queries().tracksMutable().get(trackId);
     if (!canAccessProject(user, tr.getProjectId())) {
         throw PermissionDeniedException(std::format("нет доступа к проекту #{}", std::to_string(tr.getProjectId())));
     }

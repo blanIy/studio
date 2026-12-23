@@ -44,7 +44,7 @@ void MyBookingsPage::refresh() {
     if (!context_.loggedIn() || context_.currentRole() != Role::CLIENT) return;
     const int clientId = context_.currentPersonId();
     std::vector<const Session*> mine;
-    for (const auto& s : context_.studio().sessions())
+    for (const auto& s : context_.studio().queries().sessions())
         if (s->clientId() == clientId) mine.push_back(s.get());
     std::ranges::sort(mine, [](const Session* a, const Session* b) { return a->start() > b->start(); });
 

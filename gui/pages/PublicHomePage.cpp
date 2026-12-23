@@ -211,14 +211,14 @@ void PublicHomePage::refresh() {
     metricCards_.push_back(new MetricCard(
         QStringLiteral("sliders"),
         QString::fromUtf8("Залы"),
-        QString::number(st.rooms().size()),
+        QString::number(st.queries().rooms().size()),
         themeManager_,
         QStringLiteral("accent"),
         this));
     metricCards_.push_back(new MetricCard(
         QStringLiteral("mic"),
         QString::fromUtf8("Звукорежиссёры"),
-        QString::number(st.engineers().size()),
+        QString::number(st.queries().engineers().size()),
         themeManager_,
         QStringLiteral("accent"),
         this));

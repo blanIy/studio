@@ -231,7 +231,7 @@ void RequestsPage::populateClientTable(const std::vector<const BookingRequest*>&
 
     for (int row = 0; row < static_cast<int>(items.size()); ++row) {
         const BookingRequest* r = items[static_cast<std::size_t>(row)];
-        const Project* proj = r->getProjectId() != 0 ? st.projects().find(r->getProjectId()) : nullptr;
+        const Project* proj = r->getProjectId() != 0 ? st.queries().projects().find(r->getProjectId()) : nullptr;
         QString projTitle;
         if (proj != nullptr) projTitle = QString::fromStdString(proj->getTitle());
         else if (r->getProjectId() == 0) projTitle = QString::fromUtf8("—");
@@ -267,11 +267,11 @@ void RequestsPage::populateAdminTable(QTableWidget* table, const std::vector<con
 
     for (int row = 0; row < static_cast<int>(items.size()); ++row) {
         const BookingRequest* r = items[static_cast<std::size_t>(row)];
-        const Client* cl = st.clients().find(r->getClientId());
+        const Client* cl = st.queries().clients().find(r->getClientId());
         const QString clName = cl ? QString::fromStdString(cl->getName())
             : QString::fromUtf8("Клиент #%1").arg(r->getClientId());
 
-        const Project* proj = r->getProjectId() != 0 ? st.projects().find(r->getProjectId()) : nullptr;
+        const Project* proj = r->getProjectId() != 0 ? st.queries().projects().find(r->getProjectId()) : nullptr;
         QString projTitle;
         if (proj != nullptr) projTitle = QString::fromStdString(proj->getTitle());
         else if (r->getProjectId() == 0) projTitle = QString::fromUtf8("—");

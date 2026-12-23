@@ -93,7 +93,7 @@ void PurchasesPage::updateTotals() {
     double total = 0.0;
     ui::guarded(this, [this, &total, &ids]() { total = context_.checkout().unpaidTotal(ids); });
     const int clientId = context_.currentPersonId();
-    const Client* c = context_.studio().clients().find(clientId);
+    const Client* c = context_.studio().queries().clients().find(clientId);
     const double discount = c != nullptr ? c->getDiscountPercent() : 0.0;
     discountLabel_->setText(discount > 0.0 ? Format::ru("Ваша скидка: %1 (уже учтена в ценах)").arg(Format::percent(discount)) : QString());
     totalLabel_->setText(Format::ru("Итого: %1").arg(Format::money(total)));

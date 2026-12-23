@@ -28,7 +28,7 @@ public:
     void logout();
     // Текущий пользователь хранится по id: указатель на элемент вектора мог бы
     // «повиснуть» при добавлении новых учётных записей или загрузке из файла.
-    const User* currentUser() const { return currentUserId_ == 0 ? nullptr : studio_.users().find(currentUserId_); }
+    const User* currentUser() const { return currentUserId_ == 0 ? nullptr : studio_.queries().users().find(currentUserId_); }
 
     void require(Permission perm) const;
     void changePassword(const std::string& oldPassword,

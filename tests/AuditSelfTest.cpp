@@ -120,13 +120,13 @@ void testActionsAreRecorded() {
     e.auth.logout();
 
     e.auth.login("admin", "Studio@2026", kNow);
-    Tariff t = e.st.services().get(3)->tariff(1);
+    Tariff t = e.st.catalog().services().get(3)->tariff(1);
     t.price = 110.0;
     e.catalog.updateTariff(3, t);
-    e.st.rescheduleSession(e.st.orderItems().get(itemId).data().sessionId, at(21, 15), "Сдвиг", kNow);
+    e.st.schedule().rescheduleSession(e.st.queries().orderItems().get(itemId).data().sessionId, at(21, 15), "Сдвиг", kNow);
     int crit = 0;
-    for (int eqId : e.st.rooms().get(1).equipmentIds())
-        if (e.st.equipment().get(eqId).isCritical()) crit = eqId;
+    for (int eqId : e.st.queries().rooms().get(1).equipmentIds())
+        if (e.st.queries().equipment().get(eqId).isCritical()) crit = eqId;
     e.failures.reportBroken(crit, kNow);
 
     AuditFilter f;
@@ -156,12 +156,12 @@ void testActionsAreRecorded() {
 
 void testFiltersAndLimit() {
     Env e;
-    e.st.setClock([] { return DateTime(2026, 12, 12, 10, 0); });
-    e.st.audit(AuditCategory::OTHER, "Альфа-проба");
-    e.st.setClock([] { return DateTime(2026, 12, 14, 18, 30); });
-    e.st.audit(AuditCategory::OTHER, "Бета-проба");
-    e.st.setClock([] { return DateTime(2026, 12, 20, 9, 0); });
-    e.st.audit(AuditCategory::OTHER, "Гамма-проба");
+    e.st.activity().setClock([] { return DateTime(2026, 12, 12, 10, 0); });
+    e.st.activity().audit(AuditCategory::OTHER, "Альфа-проба");
+    e.st.activity().setClock([] { return DateTime(2026, 12, 14, 18, 30); });
+    e.st.activity().audit(AuditCategory::OTHER, "Бета-проба");
+    e.st.activity().setClock([] { return DateTime(2026, 12, 20, 9, 0); });
+    e.st.activity().audit(AuditCategory::OTHER, "Гамма-проба");
     e.auth.login("admin", "Studio@2026", kNow);
 
     AuditFilter f;
@@ -181,36 +181,36 @@ void testFiltersAndLimit() {
     none.textContains = "нет такого текста";
     assert(e.audit.entries(none).empty());
     // пустой текст не допускается, слишком длинный обрезается
-    expectThrows<ValidationException>([&e] { e.st.audit(AuditCategory::OTHER, "   "); });
-    e.st.audit(AuditCategory::OTHER, std::string(700, 'z'));
+    expectThrows<ValidationException>([&e] { e.st.activity().audit(AuditCategory::OTHER, "   "); });
+    e.st.activity().audit(AuditCategory::OTHER, std::string(700, 'z'));
     AuditFilter longOnes;
     longOnes.textContains = "zzzz";
     const auto cut = e.audit.entries(longOnes);
     assert(cut.size() == 1 && util::utf8Length(cut[0]->getText()) == AuditEntry::kMaxTextLength);
-    e.st.setClock(nullptr);
+    e.st.activity().setClock(nullptr);
 }
 
 void testCapacityAndPersistence() {
     Env e;
-    e.st.setClock([] { return DateTime(2026, 12, 12, 10, 0); });
-    for (std::size_t i = 0; i < Studio::kMaxAuditEntries + 100; ++i) e.st.audit(AuditCategory::OTHER, std::format("Запись {}", std::to_string(i)));
-    assert(e.st.auditLog().size() == Studio::kMaxAuditEntries);
+    e.st.activity().setClock([] { return DateTime(2026, 12, 12, 10, 0); });
+    for (std::size_t i = 0; i < Studio::kMaxAuditEntries + 100; ++i) e.st.activity().audit(AuditCategory::OTHER, std::format("Запись {}", std::to_string(i)));
+    assert(e.st.activity().auditLog().size() == Studio::kMaxAuditEntries);
     // самые старые записи вытеснены, новые остались
     bool hasNewest = false;
     bool hasOldest = false;
-    for (const auto& x : e.st.auditLog()) {
+    for (const auto& x : e.st.activity().auditLog()) {
         if (x.getText() == std::format("Запись {}", std::to_string(Studio::kMaxAuditEntries + 99))) hasNewest = true;
         if (x.getText() == "Запись 0") hasOldest = true;
     }
     assert(hasNewest && !hasOldest);
-    e.st.setClock(nullptr);
+    e.st.activity().setClock(nullptr);
 
     const std::string path = kTmp + "/audit.db";
     Storage::save(e.st, path);
     Studio loaded;
     Storage::load(loaded, path);
-    assert(loaded.auditLog().size() == e.st.auditLog().size());
-    assert(loaded.auditLog().begin()->toRecord() == e.st.auditLog().begin()->toRecord());
+    assert(loaded.activity().auditLog().size() == e.st.activity().auditLog().size());
+    assert(loaded.activity().auditLog().begin()->toRecord() == e.st.activity().auditLog().begin()->toRecord());
     const std::string path2 = kTmp + "/audit2.db";
     Storage::save(loaded, path2);
     std::ifstream a(path);
@@ -221,10 +221,10 @@ void testCapacityAndPersistence() {
     sb << b.rdbuf();
     assert(sa.str() == sb.str());
     // новая запись после загрузки получает свободный id
-    loaded.audit(AuditCategory::OTHER, "После загрузки");
+    loaded.activity().audit(AuditCategory::OTHER, "После загрузки");
     int maxId = 0;
-    for (const auto& x : loaded.auditLog()) maxId = std::max(maxId, x.getId());
-    assert(loaded.auditLog().size() <= Studio::kMaxAuditEntries && maxId > 0);
+    for (const auto& x : loaded.activity().auditLog()) maxId = std::max(maxId, x.getId());
+    assert(loaded.activity().auditLog().size() <= Studio::kMaxAuditEntries && maxId > 0);
 
     // повреждения
     std::string text = sa.str();
@@ -236,7 +236,7 @@ void testCapacityAndPersistence() {
     out.close();
     Studio untouched;
     expectThrows<DataCorruptionException>([&untouched] { Storage::load(untouched, kTmp + "/bad.db"); });
-    assert(untouched.auditLog().empty());
+    assert(untouched.activity().auditLog().empty());
 }
 
 }  // namespace

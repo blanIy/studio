@@ -32,27 +32,27 @@ namespace {
     void parseRecord(Studio& s, const std::vector<std::string>& f) {
         const std::string& tag = f[0];
         const std::vector<std::string> rest(f.begin() + 1, f.end());
-        if (tag == "CLIENT") s.restore(Client::fromFields(rest));
-        else if (tag == "ENGINEER") s.restore(SoundEngineer::fromFields(rest));
-        else if (tag == "USER") s.restore(User::fromFields(rest));
-        else if (tag == "PRODUCER") s.restore(Producer::fromFields(rest));
-        else if (tag == "EQUIP") s.restore(Equipment::fromFields(rest));
-        else if (tag == "ROOM") s.restore(StudioRoom::fromFields(rest));
-        else if (tag == "PROJECT") s.restore(Project::fromFields(rest));
-        else if (tag == "TRACK") s.restore(Track::fromFields(rest));
-        else if (tag == "SESSION") s.restore(sessionFromFields(rest));
-        else if (tag == "INVOICE") s.restore(Invoice::fromFields(rest));
-        else if (tag == "REQUEST") s.restore(BookingRequest::fromFields(rest));
-        else if (tag == "AUDIT") s.restore(AuditEntry::fromFields(rest));
-        else if (tag == "NOTIFICATION") s.restore(Notification::fromFields(rest));
-        else if (tag == "OFFER") s.restore(RescheduleOffer::fromFields(rest));
-        else if (tag == "ORDER") s.restore(Order::fromFields(rest));
-        else if (tag == "ORDERITEM") s.restore(OrderItem::fromFields(rest));
-        else if (tag == "SERVICE") s.restore(serviceFromFields(rest));
+        if (tag == "CLIENT") s.persistence().restore(Client::fromFields(rest));
+        else if (tag == "ENGINEER") s.persistence().restore(SoundEngineer::fromFields(rest));
+        else if (tag == "USER") s.persistence().restore(User::fromFields(rest));
+        else if (tag == "PRODUCER") s.persistence().restore(Producer::fromFields(rest));
+        else if (tag == "EQUIP") s.persistence().restore(Equipment::fromFields(rest));
+        else if (tag == "ROOM") s.persistence().restore(StudioRoom::fromFields(rest));
+        else if (tag == "PROJECT") s.persistence().restore(Project::fromFields(rest));
+        else if (tag == "TRACK") s.persistence().restore(Track::fromFields(rest));
+        else if (tag == "SESSION") s.persistence().restore(sessionFromFields(rest));
+        else if (tag == "INVOICE") s.persistence().restore(Invoice::fromFields(rest));
+        else if (tag == "REQUEST") s.persistence().restore(BookingRequest::fromFields(rest));
+        else if (tag == "AUDIT") s.persistence().restore(AuditEntry::fromFields(rest));
+        else if (tag == "NOTIFICATION") s.persistence().restore(Notification::fromFields(rest));
+        else if (tag == "OFFER") s.persistence().restore(RescheduleOffer::fromFields(rest));
+        else if (tag == "ORDER") s.persistence().restore(Order::fromFields(rest));
+        else if (tag == "ORDERITEM") s.persistence().restore(OrderItem::fromFields(rest));
+        else if (tag == "SERVICE") s.persistence().restore(serviceFromFields(rest));
         else if (tag == "TARIFF") {
             int serviceId = 0;
             Tariff t = Tariff::fromFields(rest, serviceId);
-            s.restoreTariff(serviceId, std::move(t));
+            s.persistence().restoreTariff(serviceId, std::move(t));
         }
         else throw ValidationException("неизвестный тип записи «" + tag + "»");
     }
@@ -66,26 +66,26 @@ void Storage::save(const Studio& studio, const std::filesystem::path& path) {
         std::ofstream out(tmpPath, std::ios::trunc);
         if (!out) throw FileException("не удалось открыть файл для записи: " + tmpPath.string());
         out << kHeader << '|' << kVersion << '\n';
-        for (const auto& x : studio.clients()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.engineers()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.users()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.producers()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.equipment()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.rooms()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.projects()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.tracks()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.sessions()) out << x->toRecord() << '\n';
-        for (const auto& x : studio.invoices()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.requests()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.services()) {
+        for (const auto& x : studio.queries().clients()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().engineers()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().users()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().producers()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().equipment()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().rooms()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().projects()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().tracks()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().sessions()) out << x->toRecord() << '\n';
+        for (const auto& x : studio.queries().invoices()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().requests()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.catalog().services()) {
             out << x->toRecord() << '\n';
             for (const std::string& line : x->tariffRecords()) out << line << '\n';
         }
-        for (const auto& x : studio.orders()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.orderItems()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.offers()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.notifications()) out << x.toRecord() << '\n';
-        for (const auto& x : studio.auditLog()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().orders()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.queries().orderItems()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.activity().offers()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.activity().notifications()) out << x.toRecord() << '\n';
+        for (const auto& x : studio.activity().auditLog()) out << x.toRecord() << '\n';
         out.flush();
         if (!out) throw FileException("ошибка записи в файл: " + tmpPath.string());
     }
@@ -130,14 +130,14 @@ void Storage::load(Studio& studio, const std::string& path) {
     if (in.bad()) throw FileException("ошибка чтения файла: " + path);
     if (!headerSeen) throw DataCorruptionException("файл пуст или не содержит заголовка");
     try {
-        fresh.validateCatalog();
+        fresh.catalog().validateCatalog();
     }
     catch (const StudioException& e) {
         throw DataCorruptionException(e.what());
     }
-    auto logger = studio.logger();
+    auto logger = studio.activity().logger();
     studio = std::move(fresh);
-    studio.setLogger(std::move(logger));
+    studio.activity().setLogger(std::move(logger));
 }
 
 void Storage::appendLog(const std::string& path, const std::string& message) {
@@ -150,7 +150,7 @@ void Storage::appendLog(const std::string& path, const std::string& message) {
 void Storage::writeReport(const Studio& studio, const std::string& path) {
     std::ofstream out(path, std::ios::trunc);
     if (!out) throw FileException("не удалось открыть файл отчёта: " + path);
-    const StudioStats st = studio.statistics();
+    const StudioStats st = studio.queries().statistics();
     out << "ОТЧЁТ ПО СТУДИИ ЗВУКОЗАПИСИ\nСформирован: " << now() << "\n\n";
     out << "Клиентов: " << st.clients << "\nЗвукорежиссёров: " << st.engineers << "\nЗалов: " << st.rooms
         << "\nЕдиниц оборудования: " << st.equipment << "\nПроектов: " << st.projects << "\n";
@@ -160,22 +160,22 @@ void Storage::writeReport(const Studio& studio, const std::string& path) {
     out << "Оплачено: " << util::formatMoney(st.revenuePaid) << "\nОжидает оплаты: " << util::formatMoney(st.revenueUnpaid) << "\n\n";
 
     out << "РАСПИСАНИЕ (по возрастанию времени начала)\n";
-    for (const Session* s : studio.sessionsSortedByStart()) out << "  " << *s << '\n';
+    for (const Session* s : studio.queries().sessionsSortedByStart()) out << "  " << *s << '\n';
 
     out << "\nСЧЕТА\n";
-    for (const auto& i : studio.invoices()) out << "  " << i << '\n';
+    for (const auto& i : studio.queries().invoices()) out << "  " << i << '\n';
 
     out << "\nЗАЯВКИ НА БРОНИРОВАНИЕ\n";
-    for (const auto& r : studio.requests()) out << "  " << r << '\n';
+    for (const auto& r : studio.queries().requests()) out << "  " << r << '\n';
 
     out << "\nВЫРУЧКА ПО КЛИЕНТАМ (оплаченные счета)\n";
-    for (const auto& [clientId, sum] : studio.revenueByClient()) {
-        const Client* c = studio.clients().find(clientId);
+    for (const auto& [clientId, sum] : studio.queries().revenueByClient()) {
+        const Client* c = studio.queries().clients().find(clientId);
         out << "  " << (c ? c->getName() : std::format("клиент #{}", std::to_string(clientId))) << ": " << util::formatMoney(sum) << '\n';
     }
 
     out << "\nОБОРУДОВАНИЕ НА РЕМОНТЕ\n";
-    const auto broken = studio.brokenEquipment();
+    const auto broken = studio.queries().brokenEquipment();
     if (broken.empty()) out << "  нет\n";
     for (const Equipment* e : broken) out << "  " << *e << '\n';
     if (!out) throw FileException("ошибка записи отчёта: " + path);

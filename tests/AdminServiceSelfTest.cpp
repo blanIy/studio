@@ -51,19 +51,19 @@ int main() {
     form.perTrackPercent = 45.0;
     form.experienceYears = 3;
     const int engId = admin.addEngineer(form);
-    assert(st.engineers().get(engId).getPayRatePerHour() == 30.0);
+    assert(st.queries().engineers().get(engId).getPayRatePerHour() == 30.0);
     form.payRatePerHour = 28.5;
     admin.updateEngineer(engId, form);
-    assert(st.engineers().get(engId).getPayRatePerHour() == 28.5);
+    assert(st.queries().engineers().get(engId).getPayRatePerHour() == 28.5);
     form.payRatePerHour = -1.0;
     assert((throwsAs<ValidationException>([&admin, &engId, &form] { admin.updateEngineer(engId, form); })));
-    assert(st.engineers().get(engId).getPayRatePerHour() == 28.5);  // при ошибке без изменений
+    assert(st.queries().engineers().get(engId).getPayRatePerHour() == 28.5);  // при ошибке без изменений
     admin.removeEngineer(engId);
 
     // Цены залов
     const int roomId = admin.addRoom("Зал C", 45.0, 35.0);
     admin.updateRoomRates(roomId, 55.0, 38.0);
-    assert(st.rooms().get(roomId).getRecordingRatePerHour() == 55.0);
+    assert(st.queries().rooms().get(roomId).getRecordingRatePerHour() == 55.0);
     const int eq = admin.addEquipment("Test mic", EquipmentType::MIC, 5.0, false);
     admin.installEquipment(roomId, eq);
     assert((throwsAs<ConstraintViolationException>([&admin, &roomId] { admin.removeRoom(roomId); })));
@@ -72,14 +72,14 @@ int main() {
     admin.removeEquipment(eq);
 
     // Клиент: скидка 0..50
-    const int clientId = st.clients().begin()->getId();
+    const int clientId = st.queries().clients().begin()->getId();
     admin.updateClient(clientId, "Иван Петров", "+375291112233", "ivan@mail.by", "Северный ветер", 15.0);
-    assert(st.clients().get(clientId).getDiscountPercent() == 15.0);
+    assert(st.queries().clients().get(clientId).getDiscountPercent() == 15.0);
     assert((throwsAs<ValidationException>(
         [&admin, &clientId] { admin.updateClient(clientId, "Иван Петров", "+375291112233", "ivan@mail.by", "Северный ветер", 90.0); })));
 
     // Пароль и удаление пользователей
-    const User* volkov = st.users().findIf([](const User& u) { return u.getLogin() == "volkov"; });
+    const User* volkov = st.queries().users().findIf([](const User& u) { return u.getLogin() == "volkov"; });
     assert(volkov != nullptr);
     const int volkovId = volkov->getId();
     assert((throwsAs<WeakPasswordException>([&admin, &volkovId] { admin.resetPassword(volkovId, "123"); })));

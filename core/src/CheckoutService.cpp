@@ -49,16 +49,16 @@ std::string safeStem(const std::string& fileName) {
 
 int approveRequestWithCleanup(Studio& studio, int requestId, const ApprovalData& approval, const DateTime& now) {
     try {
-        return studio.approveRequest(requestId, approval, now);
+        return studio.orderOps().approveRequest(requestId, approval, now);
     } catch (...) {
-        studio.discardRequest(requestId);
+        studio.orderOps().discardRequest(requestId);
         throw;
     }
 }
 
 int findProjectByTitle(const Studio& studio, int clientId, std::string_view lower) {
     int projectId = 0;
-    for (const Project& pr : studio.projects()) {
+    for (const Project& pr : studio.queries().projects()) {
         if (pr.getClientId() == clientId && util::toLowerUtf8(pr.getTitle()) == lower) projectId = pr.getId();
     }
     return projectId;
@@ -69,7 +69,7 @@ int chooseSlotEngineer(const Studio& studio, const OrderItemData& d, SessionType
     const Skill skill = *requiredSkill(type);
     const int engineerId = d.requestedEngineerId != 0
                                ? d.requestedEngineerId
-                               : studio.pickEngineer(skill, d.slotStart, hours).value_or(0);
+                               : studio.schedule().pickEngineer(skill, d.slotStart, hours).value_or(0);
     if (engineerId == 0) throw ConstraintViolationException("на это время нет свободного звукорежиссёра");
     return engineerId;
 }
@@ -85,7 +85,7 @@ void rollbackActions(const std::vector<std::function<void()>>& undo) noexcept {
 // Диагностика не должна препятствовать возврату или подменять исходную ошибку.
 void auditFailedCheckout(Studio& studio, int clientId, const char* outcome) noexcept {
     try {
-        studio.audit(AuditCategory::PAYMENT, std::format("Оформление заказа клиента #{} отменено из-за ошибки, {}", std::to_string(clientId), outcome));
+        studio.activity().audit(AuditCategory::PAYMENT, std::format("Оформление заказа клиента #{} отменено из-за ошибки, {}", std::to_string(clientId), outcome));
     }
     catch (...) {
         std::fputs("core/src/CheckoutService.cpp: best-effort operation failed; continuing without replacing the original result.\n", stderr);
@@ -138,7 +138,7 @@ OrderFile CheckoutService::checkFile(const OrderFile& f) const {
 
 CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clientId, const DateTime& now,
                                                 std::vector<OrderFile>* checkedFiles) const {
-    const Service& svc = *studio_.services().get(d.serviceId);
+    const Service& svc = *studio_.catalog().services().get(d.serviceId);
     if (!svc.isSellable()) throw ConstraintViolationException("услуга «" + svc.getName() + "» сейчас недоступна");
     svc.validateParams(d.params);
 
@@ -150,7 +150,7 @@ CheckoutService::Plan CheckoutService::validate(const OrderItemData& d, int clie
     if (expectSlot != d.hasSlot)
         throw ValidationException(expectSlot ? "для услуги «" + svc.getName() + "» нужно выбрать время"
                                              : "для услуги «" + svc.getName() + "» время не выбирается");
-    plan.price = svc.price(d.params, studio_.pricingContext(clientId, d.params));
+    plan.price = svc.price(d.params, studio_.catalog().pricingContext(clientId, d.params));
 
     validateDetails(d, svc, plan, clientId, checkedFiles);
 
@@ -193,13 +193,13 @@ void CheckoutService::validateDetails(const OrderItemData& d, const Service& svc
 void CheckoutService::validateSlot(const OrderItemData& d, int clientId, const DateTime& now, const Plan& plan) const {
     // Слот
     const SessionType type = *plan.slotType;
-    studio_.validateSlotInterval(d.slotStart, plan.slotHours);
+    studio_.schedule().validateSlotInterval(d.slotStart, plan.slotHours);
     if (!(d.slotStart > now)) throw ValidationException("время начала должно быть позже текущего");
     const int roomId = d.params.roomId;
-    if (!studio_.roomIsUsable(roomId)) throw EquipmentUnavailableException("в выбранном зале неисправно критичное оборудование");
-    const StudioRoom& room = studio_.rooms().get(roomId);
+    if (!studio_.schedule().roomIsUsable(roomId)) throw EquipmentUnavailableException("в выбранном зале неисправно критичное оборудование");
+    const StudioRoom& room = studio_.queries().rooms().get(roomId);
     for (int eqId : d.params.rentedEquipmentIds) {
-        const Equipment& eq = studio_.equipment().get(eqId);
+        const Equipment& eq = studio_.queries().equipment().get(eqId);
         if (!room.hasEquipment(eqId)) throw ConstraintViolationException("оборудование «" + eq.getModel() + "» не установлено в выбранном зале");
         if (!eq.isWorking()) throw EquipmentUnavailableException("оборудование «" + eq.getModel() + "» неисправно");
     }
@@ -210,14 +210,14 @@ void CheckoutService::validateSlot(const OrderItemData& d, int clientId, const D
         const Skill skill = *requiredSkill(type);
         if (d.requestedEngineerId != 0) {
             const EngineerBlock block =
-                studio_.engineerBlock(d.requestedEngineerId, skill, d.slotStart, plan.slotHours);
+                studio_.schedule().engineerBlock(d.requestedEngineerId, skill, d.slotStart, plan.slotHours);
             if (block != EngineerBlock::NONE) throw ConstraintViolationException(engineerBlockLabel(block));
         }
-        else if (!studio_.pickEngineer(skill, d.slotStart, plan.slotHours).has_value()) {
+        else if (!studio_.schedule().pickEngineer(skill, d.slotStart, plan.slotHours).has_value()) {
             throw ConstraintViolationException("на это время нет свободного звукорежиссёра");
         }
     }
-    if (!studio_.slotIsFree(roomId, clientId, d.slotStart, plan.slotHours))
+    if (!studio_.schedule().slotIsFree(roomId, clientId, d.slotStart, plan.slotHours))
         throw ScheduleConflictException("выбранное время уже занято: " + d.slotStart.toString());
 }
 
@@ -236,9 +236,9 @@ void CheckoutService::checkNoOverlap(const OrderItemData& d, double hours, int c
         clash(other->item->data(), other->slotHours);
         return;
     }
-    for (const OrderItem* it : studio_.itemsOfClient(clientId)) {
+    for (const OrderItem* it : studio_.orderOps().itemsOfClient(clientId)) {
         if (!it->isUnpaid() || !it->data().hasSlot || it->getId() == exceptItemId) continue;
-        const Service& s = *studio_.services().get(it->data().serviceId);
+        const Service& s = *studio_.catalog().services().get(it->data().serviceId);
         clash(it->data(), s.slotHours(it->data().params));
     }
 }
@@ -248,7 +248,7 @@ int CheckoutService::addItem(const NewOrderItem& n, const DateTime& now) {
     if (unpaidItems().size() >= kMaxUnpaidItems)
         throw ConstraintViolationException("в «Мои покупки» не может быть больше 20 неоплаченных позиций");
 
-    const Service& svc = *studio_.services().get(n.serviceId);
+    const Service& svc = *studio_.catalog().services().get(n.serviceId);
     OrderItemData d;
     d.clientId = clientId;
     d.serviceId = svc.getId();
@@ -278,51 +278,51 @@ int CheckoutService::addItem(const NewOrderItem& n, const DateTime& now) {
     d.price = plan.price;
     if (d.hasSlot) checkNoOverlap(d, plan.slotHours, clientId, nullptr, 0);
 
-    int orderId = studio_.openOrderIdOf(clientId);
+    int orderId = studio_.orderOps().openOrderIdOf(clientId);
     bool createdOrder = false;
     if (orderId == 0) {
         OrderData od;
         od.clientId = clientId;
         od.createdAt = now;
         od.status = OrderStatus::OPEN;
-        orderId = studio_.addOrder(Order(od));
+        orderId = studio_.orderOps().addOrder(Order(od));
         createdOrder = true;
     }
     try {
         d.orderId = orderId;
         const std::string name = d.serviceName;
         const double price = d.price;
-        const int itemId = studio_.addOrderItem(OrderItem(std::move(d)));
-        studio_.audit(AuditCategory::ORDERS, std::format("Клиент #{} добавил в «Мои покупки» «{}» на {}", std::to_string(clientId), name, util::formatMoney(price)));
+        const int itemId = studio_.orderOps().addOrderItem(OrderItem(std::move(d)));
+        studio_.activity().audit(AuditCategory::ORDERS, std::format("Клиент #{} добавил в «Мои покупки» «{}» на {}", std::to_string(clientId), name, util::formatMoney(price)));
         return itemId;
     }
     catch (...) {
-        if (createdOrder) studio_.removeOrder(orderId);
+        if (createdOrder) studio_.orderOps().removeOrder(orderId);
         throw;
     }
 }
 
 void CheckoutService::removeItem(int itemId) {
     const int clientId = requireClient(Permission::PurchaseServices);
-    const OrderItem& item = studio_.orderItems().get(itemId);
+    const OrderItem& item = studio_.queries().orderItems().get(itemId);
     if (item.getClientId() != clientId) throw PermissionDeniedException("удаление чужой позиции");
     if (!item.isUnpaid()) throw ConstraintViolationException("оплаченную позицию удалить нельзя");
     const int orderId = item.getOrderId();
     const std::string name = item.data().serviceName;
-    studio_.removeOrderItem(itemId);
-    studio_.audit(AuditCategory::ORDERS, std::format("Клиент #{} удалил из «Мои покупки» «{}»", std::to_string(clientId), name));
-    if (studio_.itemsOfOrder(orderId).empty()) studio_.removeOrder(orderId);
+    studio_.orderOps().removeOrderItem(itemId);
+    studio_.activity().audit(AuditCategory::ORDERS, std::format("Клиент #{} удалил из «Мои покупки» «{}»", std::to_string(clientId), name));
+    if (studio_.orderOps().itemsOfOrder(orderId).empty()) studio_.orderOps().removeOrder(orderId);
 }
 
 std::vector<const OrderItem*> CheckoutService::myItems() const {
     const int clientId = requireClient(Permission::ViewOwnOrders);
-    return studio_.itemsOfClient(clientId);
+    return studio_.orderOps().itemsOfClient(clientId);
 }
 
 std::vector<const OrderItem*> CheckoutService::unpaidItems() const {
     const int clientId = requireClient(Permission::ViewOwnOrders);
     std::vector<const OrderItem*> v;
-    for (const OrderItem* i : studio_.itemsOfClient(clientId))
+    for (const OrderItem* i : studio_.orderOps().itemsOfClient(clientId))
         if (i->isUnpaid()) v.push_back(i);
     std::ranges::sort(v, [](const OrderItem* a, const OrderItem* b) { return a->getId() < b->getId(); });
     return v;
@@ -330,27 +330,27 @@ std::vector<const OrderItem*> CheckoutService::unpaidItems() const {
 
 double CheckoutService::currentPrice(const OrderItem& item) const {
     if (!item.isUnpaid()) return item.data().price;
-    const Service& svc = *studio_.services().get(item.data().serviceId);
-    return svc.price(item.data().params, studio_.pricingContext(item.getClientId(), item.data().params));
+    const Service& svc = *studio_.catalog().services().get(item.data().serviceId);
+    return svc.price(item.data().params, studio_.catalog().pricingContext(item.getClientId(), item.data().params));
 }
 
 double CheckoutService::unpaidTotal(const std::vector<int>& itemIds) const {
     const int clientId = requireClient(Permission::ViewOwnOrders);
     double sum = 0.0;
-    for (int id : selectItems(itemIds, clientId)) sum += currentPrice(studio_.orderItems().get(id));
+    for (int id : selectItems(itemIds, clientId)) sum += currentPrice(studio_.queries().orderItems().get(id));
     return roundMoney(sum);
 }
 
 std::vector<int> CheckoutService::selectItems(const std::vector<int>& itemIds, int clientId) const {
     std::vector<int> ids;
     if (itemIds.empty()) {
-        for (const OrderItem* i : studio_.itemsOfClient(clientId))
+        for (const OrderItem* i : studio_.orderOps().itemsOfClient(clientId))
             if (i->isUnpaid()) ids.push_back(i->getId());
         std::ranges::sort(ids);
         return ids;
     }
     for (int id : itemIds) {
-        const OrderItem& item = studio_.orderItems().get(id);
+        const OrderItem& item = studio_.queries().orderItems().get(id);
         if (item.getClientId() != clientId) throw PermissionDeniedException("оплата чужой позиции");
         if (!item.isUnpaid()) throw ConstraintViolationException(std::format("позиция #{} уже оплачена", std::to_string(id)));
         if (std::ranges::find(ids, id) == ids.end()) ids.push_back(id);
@@ -362,7 +362,7 @@ std::vector<int> CheckoutService::selectItems(const std::vector<int>& itemIds, i
 CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPaymentGateway& gateway,
                                          PaymentDetails& card, const DateTime& now) {
     CardGuard guard(card);
-    studio_.noteTime(now);
+    studio_.activity().noteTime(now);
     const int clientId = requireClient(Permission::PurchaseServices);
     const std::vector<int> ids = selectItems(itemIds, clientId);
     if (ids.empty()) throw ConstraintViolationException("нет неоплаченных позиций");
@@ -371,7 +371,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
     std::vector<Plan> plans;
     std::vector<std::vector<OrderFile>> checkedFiles(ids.size());
     for (std::size_t i = 0; i < ids.size(); ++i) {
-        OrderItem& item = studio_.orderItemMutable(ids[i]);
+        OrderItem& item = studio_.orderOps().orderItemMutable(ids[i]);
         Plan p = validate(item.data(), clientId, now, &checkedFiles[i]);
         p.item = &item;
         for (const Plan& earlier : plans)
@@ -384,7 +384,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
 
     const PaymentResult paid = gateway.charge(card, total, std::format("Оплата заказа клиента #{}", std::to_string(clientId)));
     if (!paid.success) {
-        studio_.audit(AuditCategory::PAYMENT, std::format("Платёж клиента #{} отклонён на {}", std::to_string(clientId), util::formatMoney(total)));
+        studio_.activity().audit(AuditCategory::PAYMENT, std::format("Платёж клиента #{} отклонён на {}", std::to_string(clientId), util::formatMoney(total)));
         throw PaymentException(paid.message.empty() ? "платёж отклонён" : paid.message);
     }
 
@@ -396,10 +396,10 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
         od.clientId = clientId;
         od.createdAt = now;
         od.status = OrderStatus::PAID;
-        od.discountPercent = studio_.clients().get(clientId).getDiscountPercent();
+        od.discountPercent = studio_.queries().clients().get(clientId).getDiscountPercent();
         od.total = total;
-        const int orderId = studio_.addOrder(Order(od));
-        undo.emplace_back([this, orderId]() { studio_.removeOrder(orderId); });
+        const int orderId = studio_.orderOps().addOrder(Order(od));
+        undo.emplace_back([this, orderId]() { studio_.orderOps().removeOrder(orderId); });
 
         const fs::path orderDir = mediaDir_ / "orders" / std::to_string(orderId);
         CommitContext commit{clientId, now, orderId, orderDir, undo};
@@ -426,7 +426,7 @@ CheckoutResult CheckoutService::checkout(const std::vector<int>& itemIds, IPayme
     }
 
     // Успех: пустой открытый заказ больше не нужен
-    if (const int openId = studio_.openOrderIdOf(clientId); openId != 0 && studio_.itemsOfOrder(openId).empty()) studio_.removeOrder(openId);
+    if (const int openId = studio_.orderOps().openOrderIdOf(clientId); openId != 0 && studio_.orderOps().itemsOfOrder(openId).empty()) studio_.orderOps().removeOrder(openId);
 
     CheckoutResult result;
     result.transactionId = paid.transactionId;
@@ -458,13 +458,13 @@ void CheckoutService::applyPlan(Plan& plan, const std::vector<OrderFile>& checke
         projectId = findProjectByTitle(studio_, clientId, lower);
         if (projectId == 0) {
             const std::string genre = text(DetailKey::kGenre);
-            projectId = studio_.createProject(Project(0, clientId, title, genre.empty() ? kDefaultGenre : genre));
+            projectId = studio_.people().createProject(Project(0, clientId, title, genre.empty() ? kDefaultGenre : genre));
             const int newProjectId = projectId;
-            undo.emplace_back([this, newProjectId]() { studio_.removeProject(newProjectId); });
+            undo.emplace_back([this, newProjectId]() { studio_.people().removeProject(newProjectId); });
         }
         // Материал принят: проект переходит на этап записи (откатить этап нельзя, он только вперёд)
-        if (needsRecordingStage && studio_.projects().get(projectId).getStatus() < ProjectStatus::RECORDING)
-            studio_.advanceProject(projectId, ProjectStatus::RECORDING);
+        if (needsRecordingStage && studio_.queries().projects().get(projectId).getStatus() < ProjectStatus::RECORDING)
+            studio_.people().advanceProject(projectId, ProjectStatus::RECORDING);
     }
 
     // Сессия по оплаченному слоту
@@ -483,20 +483,20 @@ void CheckoutService::applyPlan(Plan& plan, const std::vector<OrderFile>& checke
         rd.preferredRoomId = d.params.roomId;
         rd.preferredEngineerId = engineerId;
         rd.comment = "Оплачено в «Мои покупки»: " + d.serviceName;
-        const int requestId = studio_.submitRequest(rd, now);
+        const int requestId = studio_.orderOps().submitRequest(rd, now);
         ApprovalData ap;
         ap.roomId = d.params.roomId;
         ap.engineerId = engineerId;
         ap.producerId = d.params.producerId;
         ap.rentedEquipmentIds = d.params.rentedEquipmentIds;
         sessionId = approveRequestWithCleanup(studio_, requestId, ap, now);
-        undo.emplace_back([this, requestId]() { studio_.discardRequest(requestId); });
+        undo.emplace_back([this, requestId]() { studio_.orderOps().discardRequest(requestId); });
     }
 
     std::vector<OrderFile> stored = storeFiles(checkedFiles, itemId, context);
 
     // Возврат позиции выполняется первым (последним добавлен): проект и сессия освобождаются после него
-    undo.emplace_back([this, itemId, backup]() { studio_.orderItemMutable(itemId) = backup; });
+    undo.emplace_back([this, itemId, backup]() { studio_.orderOps().orderItemMutable(itemId) = backup; });
     item.applyPayment(orderId, plan.price, engineerId, sessionId, projectId, std::move(stored));
 }
 
@@ -506,9 +506,9 @@ void CheckoutService::sendCheckoutNotifications(int clientId, int orderId, doubl
     // Уведомления: клиенту, звукорежиссёрам и администраторам (откатываются вместе с оплатой)
     const auto keep = [&created](const std::vector<int>& newIds) { created.insert(created.end(), newIds.begin(), newIds.end()); };
     undo.emplace_back([this, &created]() {
-        for (int id : created) studio_.removeNotification(id);
+        for (int id : created) studio_.activity().removeNotification(id);
     });
-    keep(studio_.notifyClient(clientId, NotificationType::PAYMENT_CONFIRMED, "Оплата подтверждена",
+    keep(studio_.activity().notifyClient(clientId, NotificationType::PAYMENT_CONFIRMED, "Оплата подтверждена",
                               std::format("Заказ #{} на сумму {} оплачен. Позиций: {}.",
                                   std::to_string(orderId), util::formatMoney(total), std::to_string(plans.size())),
                               NotificationLinks{orderId, 0, 0}));
@@ -516,17 +516,17 @@ void CheckoutService::sendCheckoutNotifications(int clientId, int orderId, doubl
         const OrderItemData& d = plan.item->data();
         if (d.sessionId != 0) {
             if (d.engineerId != 0)
-                keep(studio_.notifyEngineer(d.engineerId, NotificationType::TASK_ASSIGNED, "Новый сеанс",
-                                            studio_.describeSession(*studio_.sessions().get(d.sessionId)), NotificationLinks{orderId, d.sessionId, 0}));
+                keep(studio_.activity().notifyEngineer(d.engineerId, NotificationType::TASK_ASSIGNED, "Новый сеанс",
+                                            studio_.activity().describeSession(*studio_.queries().sessions().get(d.sessionId)), NotificationLinks{orderId, d.sessionId, 0}));
         }
         else {
-            keep(studio_.notifyAdmins(NotificationType::NEW_QUEUE_ORDER, "Новый заказ в очереди",
+            keep(studio_.activity().notifyAdmins(NotificationType::NEW_QUEUE_ORDER, "Новый заказ в очереди",
                                       std::format("«{}» (клиент #{}), заказ #{}.",
                                           d.serviceName, std::to_string(clientId), std::to_string(orderId)),
                                       NotificationLinks{orderId, 0, 0}));
         }
     }
-    studio_.audit(AuditCategory::PAYMENT, std::format("Оплачен заказ #{} клиента #{} на {}, позиций: {}",
+    studio_.activity().audit(AuditCategory::PAYMENT, std::format("Оплачен заказ #{} клиента #{} на {}, позиций: {}",
         std::to_string(orderId), std::to_string(clientId), util::formatMoney(total), std::to_string(plans.size())));
 }
 

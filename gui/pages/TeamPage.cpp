@@ -115,7 +115,7 @@ void TeamPage::relayoutCards() {
 void TeamPage::refresh() {
     clearCards();
 
-    const auto& engineersRepo = context_.studio().engineers();
+    const auto& engineersRepo = context_.studio().queries().engineers();
     if (engineersRepo.empty()) {
         emptyState_->show();
         return;

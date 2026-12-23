@@ -45,7 +45,7 @@ void UsersPage::refresh() {
     table_->setRowCount(0);
     int row = 0;
     const long long now = context_.now().toMinutes();
-    for (const User& u : context_.studio().users()) {
+    for (const User& u : context_.studio().queries().users()) {
         table_->insertRow(row);
         ui::setCell(table_, row, 0, Format::qs(u.getLogin()), u.getId());
         ui::setCell(table_, row, 1, Format::roleName(u.getRole()));
@@ -72,7 +72,7 @@ void UsersPage::createAccount() {
     const auto* role = dlg.addCombo(Format::ru("Роль"), { { Format::roleName(ENGINEER), static_cast<int>(ENGINEER) },
                                                     { Format::roleName(ADMIN), static_cast<int>(ADMIN) } });
     std::vector<std::pair<QString, QVariant>> engineers;
-    for (const SoundEngineer& e : context_.studio().engineers()) engineers.emplace_back(Format::qs(e.getName()), e.getId());
+    for (const SoundEngineer& e : context_.studio().queries().engineers()) engineers.emplace_back(Format::qs(e.getName()), e.getId());
     const auto* person = dlg.addCombo(Format::ru("Звукорежиссёр"), engineers);
     dlg.addNote(Format::ru("Для администратора звукорежиссёр не выбирается. Учётные записи клиентов создаются при их регистрации."));
     dlg.setApplier([this, &role, &person, &login, &password]() {

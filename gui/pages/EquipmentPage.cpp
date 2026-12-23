@@ -102,9 +102,9 @@ void EquipmentPage::refresh() {
     if (!context_.loggedIn()) return;
     equipment_->setRowCount(0);
     int row = 0;
-    for (const Equipment& e : context_.studio().equipment()) {
+    for (const Equipment& e : context_.studio().queries().equipment()) {
         equipment_->insertRow(row);
-        const int roomId = context_.studio().roomOfEquipment(e.getId());
+        const int roomId = context_.studio().schedule().roomOfEquipment(e.getId());
         ui::setCell(equipment_, row, 0, Format::qs(e.getModel()), e.getId());
         ui::setCell(equipment_, row, 1, Format::qs(typeLabel(e.getType())));
         ui::setCell(equipment_, row, 2, e.getRentalFee() > 0.0 ? Format::money(e.getRentalFee()) : QStringLiteral("—"));
@@ -116,7 +116,7 @@ void EquipmentPage::refresh() {
     if (rooms_ == nullptr) return;
     rooms_->setRowCount(0);
     row = 0;
-    for (const StudioRoom& r : context_.studio().rooms()) {
+    for (const StudioRoom& r : context_.studio().queries().rooms()) {
         rooms_->insertRow(row);
         ui::setCell(rooms_, row, 0, Format::qs(r.getName()), r.getId());
         ui::setCell(rooms_, row, 1, Format::money(r.getRecordingRatePerHour()));
@@ -129,7 +129,7 @@ void EquipmentPage::refresh() {
 void EquipmentPage::reportBroken() {
     const int id = selectedId(equipment_);
     if (id == 0) return ui::info(this, Format::ru("Оборудование"), Format::ru("Выберите единицу оборудования в таблице."));
-    if (const Equipment& eq = context_.studio().equipment().get(id);
+    if (const Equipment& eq = context_.studio().queries().equipment().get(id);
         !ui::confirm(this, Format::ru("Поломка"), Format::ru("Сообщить, что «%1» вышло из строя?").arg(Format::qs(eq.getModel())))) {
         return;
     }
@@ -164,7 +164,7 @@ void EquipmentPage::install() {
     const int id = selectedId(equipment_);
     if (id == 0) return ui::info(this, Format::ru("Оборудование"), Format::ru("Выберите оборудование в таблице."));
     std::vector<std::pair<QString, QVariant>> rooms;
-    for (const StudioRoom& r : context_.studio().rooms()) rooms.emplace_back(Format::qs(r.getName()), r.getId());
+    for (const StudioRoom& r : context_.studio().queries().rooms()) rooms.emplace_back(Format::qs(r.getName()), r.getId());
     FormDialog dlg(Format::ru("Установить в зал"), this);
     const auto* room = dlg.addCombo(Format::ru("Зал"), rooms);
     dlg.setApplier([this, &room, &id]() { context_.admin().installEquipment(room->currentData().toInt(), id); });
@@ -174,7 +174,7 @@ void EquipmentPage::install() {
 void EquipmentPage::uninstall() {
     const int id = selectedId(equipment_);
     if (id == 0) return;
-    const int roomId = context_.studio().roomOfEquipment(id);
+    const int roomId = context_.studio().schedule().roomOfEquipment(id);
     if (roomId == 0) return ui::info(this, Format::ru("Оборудование"), Format::ru("Оборудование уже на складе."));
     run([this, &roomId, &id]() { context_.admin().uninstallEquipment(roomId, id); });
 }
@@ -204,7 +204,7 @@ void EquipmentPage::addRoom() {
 void EquipmentPage::editRoomRates() {
     const int id = selectedId(rooms_);
     if (id == 0) return ui::info(this, Format::ru("Залы"), Format::ru("Выберите зал в таблице."));
-    const StudioRoom& r = context_.studio().rooms().get(id);
+    const StudioRoom& r = context_.studio().queries().rooms().get(id);
     FormDialog dlg(Format::ru("Цены: %1").arg(Format::qs(r.getName())), this);
     const auto* rec = dlg.addNumber(Format::ru("Запись, в час"), 0.0, kMaxRate, r.getRecordingRatePerHour(), 2, QStringLiteral(" BYN"));
     const auto* rent = dlg.addNumber(Format::ru("Аренда, в час"), 0.0, kMaxRate, r.getRentalRatePerHour(), 2, QStringLiteral(" BYN"));

@@ -89,7 +89,7 @@ void StaffPage::refresh() {
 void StaffPage::fillClients() {
     clients_->setRowCount(0);
     int row = 0;
-    for (const Client& c : context_.studio().clients()) {
+    for (const Client& c : context_.studio().queries().clients()) {
         clients_->insertRow(row);
         ui::setCell(clients_, row, 0, Format::qs(c.getName()), c.getId());
         ui::setCell(clients_, row, 1, Format::qs(c.getPhone()));
@@ -103,7 +103,7 @@ void StaffPage::fillClients() {
 void StaffPage::fillEngineers() {
     engineers_->setRowCount(0);
     int row = 0;
-    for (const SoundEngineer& e : context_.studio().engineers()) {
+    for (const SoundEngineer& e : context_.studio().queries().engineers()) {
         engineers_->insertRow(row);
         ui::setCell(engineers_, row, 0, Format::qs(e.getName()), e.getId());
         ui::setCell(engineers_, row, 1, Format::qs(e.getPhone()));
@@ -118,7 +118,7 @@ void StaffPage::fillEngineers() {
 void StaffPage::fillProducers() {
     producers_->setRowCount(0);
     int row = 0;
-    for (const Producer& p : context_.studio().producers()) {
+    for (const Producer& p : context_.studio().queries().producers()) {
         producers_->insertRow(row);
         ui::setCell(producers_, row, 0, Format::qs(p.getName()), p.getId());
         ui::setCell(producers_, row, 1, Format::qs(p.getPhone()));
@@ -131,7 +131,7 @@ void StaffPage::fillProducers() {
 void StaffPage::editClient() {
     const int id = selectedId(clients_);
     if (id == 0) return ui::info(this, Format::ru("Клиенты"), Format::ru("Выберите клиента в таблице."));
-    const Client& c = context_.studio().clients().get(id);
+    const Client& c = context_.studio().queries().clients().get(id);
     FormDialog dlg(Format::ru("Клиент: %1").arg(Format::qs(c.getName())), this);
     const auto* name = dlg.addText(Format::ru("Имя"), Format::qs(c.getName()));
     const auto* phone = dlg.addText(Format::ru("Телефон"), Format::qs(c.getPhone()));
@@ -157,7 +157,7 @@ void StaffPage::editEngineer(bool createNew) {
     if (!createNew && id == 0) return ui::info(this, Format::ru("Звукорежиссёры"), Format::ru("Выберите звукорежиссёра в таблице."));
     EngineerForm f;
     if (!createNew) {
-        const SoundEngineer& e = context_.studio().engineers().get(id);
+        const SoundEngineer& e = context_.studio().queries().engineers().get(id);
         f = EngineerForm{ e.getName(), e.getPhone(), e.getEmail(), e.getSkills(), e.getPayRatePerHour(), e.getPerTrackPercent(), e.getExperienceYears() };
     }
     FormDialog dlg(createNew ? Format::ru("Новый звукорежиссёр") : Format::ru("Звукорежиссёр"), this);
@@ -210,7 +210,7 @@ void StaffPage::editProducer(bool createNew) {
     QString genre;
     double rate = 20.0;
     if (!createNew) {
-        const Producer& p = context_.studio().producers().get(id);
+        const Producer& p = context_.studio().queries().producers().get(id);
         n = Format::qs(p.getName());
         ph = Format::qs(p.getPhone());
         em = Format::qs(p.getEmail());

@@ -212,7 +212,7 @@ void ServicesPage::populateCalculatorSelectors() {
 
     calcRoomCombo_->blockSignals(true);
     calcRoomCombo_->clear();
-    for (const StudioRoom& r : context_.studio().rooms()) {
+    for (const StudioRoom& r : context_.studio().queries().rooms()) {
         calcRoomCombo_->addItem(QString::fromStdString(r.getName()), r.getId());
     }
     const int rIdx = calcRoomCombo_->findData(prevRoom);
@@ -223,7 +223,7 @@ void ServicesPage::populateCalculatorSelectors() {
 
     calcEngineerCombo_->blockSignals(true);
     calcEngineerCombo_->clear();
-    for (const SoundEngineer& e : context_.studio().engineers()) {
+    for (const SoundEngineer& e : context_.studio().queries().engineers()) {
         calcEngineerCombo_->addItem(QString::fromStdString(e.getName()), e.getId());
     }
     const int eIdx = calcEngineerCombo_->findData(prevEng);
@@ -246,7 +246,7 @@ void ServicesPage::recalculateCalculator() {
     }
 
     try {
-        const double cost = context_.studio().estimateCost(t, calcParamSpin_->value(), calcHoursSpin_->value(), CostParticipants{roomId, engId, 0, 0}, {});
+        const double cost = context_.studio().schedule().estimateCost(t, calcParamSpin_->value(), calcHoursSpin_->value(), CostParticipants{roomId, engId, 0, 0}, {});
         calcResultLabel_->setText(QString::fromUtf8("Итого: %1")
             .arg(QString::fromStdString(util::formatMoney(cost))));
         calcSubLabel_->setText(QString::fromUtf8("Базовый расчёт без скидки клиента, аренды оборудования и продюсера."));
@@ -259,8 +259,8 @@ void ServicesPage::recalculateCalculator() {
 
 void ServicesPage::refresh() {
     const Studio& st = context_.studio();
-    const auto& roomsRepo = st.rooms();
-    const auto& engineersRepo = st.engineers();
+    const auto& roomsRepo = st.queries().rooms();
+    const auto& engineersRepo = st.queries().engineers();
 
     if (roomsRepo.empty() && engineersRepo.empty()) {
         contentContainer_->hide();

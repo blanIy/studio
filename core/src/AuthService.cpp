@@ -47,7 +47,7 @@ namespace {
 AuthService::AuthService(Studio& studio) : studio_(studio) {}
 
 bool AuthService::needsBootstrap() const {
-    return studio_.users().findIf([](const User& u) { return u.getRole() == Role::ADMIN; }) == nullptr;
+    return studio_.queries().users().findIf([](const User& u) { return u.getRole() == Role::ADMIN; }) == nullptr;
 }
 
 int AuthService::bootstrapAdmin(const std::string& login,
@@ -63,7 +63,7 @@ int AuthService::bootstrapAdmin(const std::string& login,
     const std::string salt = PasswordHasher::generateSalt();
     const std::string hash = PasswordHasher::hash(password, salt);
     User admin(0, trimmedLogin, salt, hash, Role::ADMIN, 0);
-    return studio_.registerUser(std::move(admin));
+    return studio_.people().registerUser(std::move(admin));
 }
 
 int AuthService::registerClientAccount(const std::string& login,
@@ -74,16 +74,16 @@ int AuthService::registerClientAccount(const std::string& login,
     validateLoginOrThrow(trimmedLogin);
     validatePasswordOrThrow(trimmedLogin, password, confirm);
 
-    const int clientId = studio_.registerClient(std::move(clientData));
+    const int clientId = studio_.people().registerClient(std::move(clientData));
     try {
         const std::string salt = PasswordHasher::generateSalt();
         const std::string hash = PasswordHasher::hash(password, salt);
         User user(0, trimmedLogin, salt, hash, Role::CLIENT, clientId);
-        return studio_.registerUser(std::move(user));
+        return studio_.people().registerUser(std::move(user));
     }
     catch (...) {
         operation::cleanup([this, clientId]() {
-            studio_.removeClient(clientId);
+            studio_.people().removeClient(clientId);
         }, "core/src/AuthService.cpp: best-effort operation failed; continuing without replacing the original result.\n");
         throw;
     }
@@ -104,23 +104,23 @@ int AuthService::createStaffAccount(const std::string& login,
     const std::string salt = PasswordHasher::generateSalt();
     const std::string hash = PasswordHasher::hash(password, salt);
     User user(0, trimmedLogin, salt, hash, role, linkedPersonId);
-    return studio_.registerUser(std::move(user));
+    return studio_.people().registerUser(std::move(user));
 }
 
 const User& AuthService::login(const std::string& login, const std::string& password, const DateTime& now) {
-    studio_.noteTime(now);
+    studio_.activity().noteTime(now);
     const std::string needle = toLowerAscii(util::trim(login));
     const std::string shownLogin = needle.substr(0, 40);
     User* found = nullptr;
-    for (auto& u : studio_.usersMutable()) {
+    for (auto& u : studio_.queries().usersMutable()) {
         if (toLowerAscii(u.getLogin()) == needle) {
             found = &u;
             break;
         }
     }
     if (!found) {
-        studio_.setActor("гость");
-        studio_.audit(AuditCategory::ACCOUNT, "Неудачная попытка входа: неизвестный логин «" + shownLogin + "»");
+        studio_.activity().setActor("гость");
+        studio_.activity().audit(AuditCategory::ACCOUNT, "Неудачная попытка входа: неизвестный логин «" + shownLogin + "»");
         throw AuthenticationException();
     }
     if (found->isLocked(now)) {
@@ -128,25 +128,25 @@ const User& AuthService::login(const std::string& login, const std::string& pass
     }
     if (!PasswordHasher::verify(password, found->getSalt(), found->getPasswordHash())) {
         found->registerFailure(now);
-        studio_.setActor("гость");
-        studio_.audit(AuditCategory::ACCOUNT, "Неудачная попытка входа: логин «" + found->getLogin() + "»");
+        studio_.activity().setActor("гость");
+        studio_.activity().audit(AuditCategory::ACCOUNT, "Неудачная попытка входа: логин «" + found->getLogin() + "»");
         if (found->isLocked(now)) {
-            studio_.audit(AuditCategory::ACCOUNT, "Учётная запись «" + found->getLogin() + "» временно заблокирована");
+            studio_.activity().audit(AuditCategory::ACCOUNT, "Учётная запись «" + found->getLogin() + "» временно заблокирована");
             throw AccountLockedException(found->remainingLockMinutes(now));
         }
         throw AuthenticationException();
     }
     found->resetFailures();
     currentUserId_ = found->getId();
-    studio_.setActor(found->getLogin() + " (" + roleLabel(found->getRole()) + ")");
-    studio_.audit(AuditCategory::ACCOUNT, "Вход в систему");
+    studio_.activity().setActor(found->getLogin() + " (" + roleLabel(found->getRole()) + ")");
+    studio_.activity().audit(AuditCategory::ACCOUNT, "Вход в систему");
     return *found;
 }
 
 void AuthService::logout() {
-    if (currentUserId_ != 0) studio_.audit(AuditCategory::ACCOUNT, "Выход из системы");
+    if (currentUserId_ != 0) studio_.activity().audit(AuditCategory::ACCOUNT, "Выход из системы");
     currentUserId_ = 0;
-    studio_.setActor("система");
+    studio_.activity().setActor("система");
 }
 
 void AuthService::require(Permission perm) const {
@@ -163,7 +163,7 @@ void AuthService::changePassword(const std::string& oldPassword,
     if (!currentUser()) {
         throw PermissionDeniedException("требуется авторизация");
     }
-    User& user = studio_.usersMutable().get(currentUserId_);
+    User& user = studio_.queries().usersMutable().get(currentUserId_);
     if (!PasswordHasher::verify(oldPassword, user.getSalt(), user.getPasswordHash())) {
         throw AuthenticationException();
     }
@@ -171,5 +171,5 @@ void AuthService::changePassword(const std::string& oldPassword,
     const std::string salt = PasswordHasher::generateSalt();
     const std::string hash = PasswordHasher::hash(newPassword, salt);
     user.setCredentials(salt, hash);
-    studio_.audit(AuditCategory::ACCOUNT, "Смена пароля");
+    studio_.activity().audit(AuditCategory::ACCOUNT, "Смена пароля");
 }

@@ -47,16 +47,16 @@ struct Fixture {
     int mic = 0;
 
     Fixture() {
-        client = studio.registerClient(Client(0, "Клиент", "+375291000001", "c@t.by", "Группа", 0.0));
-        discounted = studio.registerClient(Client(0, "Скидочный", "+375291000002", "d@t.by", "Группа 2", 10.0));
-        eng = studio.registerEngineer(SoundEngineer(0, "Инженер", "+375291000003", "e@t.by", SkillSet{Skill::RECORDING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 4));
-        eng2 = studio.registerEngineer(SoundEngineer(0, "Инженер 2", "+375291000004", "e2@t.by", SkillSet{Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 6));
-        room = studio.registerRoom(StudioRoom(0, "Зал", 70.0, 60.0));
-        producer = studio.registerProducer(Producer(0, "Продюсер", "+375291000005", "p@t.by", "рок", 20.0));
-        mic = studio.registerEquipment(Equipment(0, "Микрофон", EquipmentType::MIC, 15.0, false));
-        studio.installEquipment(room, mic);
-        project = studio.createProject(Project(0, client, "Проект", "рок"));
-        studio.advanceProject(project, ProjectStatus::RECORDING);
+        client = studio.people().registerClient(Client(0, "Клиент", "+375291000001", "c@t.by", "Группа", 0.0));
+        discounted = studio.people().registerClient(Client(0, "Скидочный", "+375291000002", "d@t.by", "Группа 2", 10.0));
+        eng = studio.people().registerEngineer(SoundEngineer(0, "Инженер", "+375291000003", "e@t.by", SkillSet{Skill::RECORDING}, EngineerRates{25.0, SoundEngineer::kDefaultPerTrackPercent}, 4));
+        eng2 = studio.people().registerEngineer(SoundEngineer(0, "Инженер 2", "+375291000004", "e2@t.by", SkillSet{Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 6));
+        room = studio.people().registerRoom(StudioRoom(0, "Зал", 70.0, 60.0));
+        producer = studio.people().registerProducer(Producer(0, "Продюсер", "+375291000005", "p@t.by", "рок", 20.0));
+        mic = studio.people().registerEquipment(Equipment(0, "Микрофон", EquipmentType::MIC, 15.0, false));
+        studio.people().installEquipment(room, mic);
+        project = studio.people().createProject(Project(0, client, "Проект", "рок"));
+        studio.people().advanceProject(project, ProjectStatus::RECORDING);
     }
 };
 
@@ -133,52 +133,52 @@ void testNonFiniteSessionHours() {
 void testCostFormulas() {
     Fixture f;
     // Запись: (70 + 0) * 3 = 210; с продюсером (70 + 20) * 3 = 270; аренда микрофона +15
-    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, 0, 0}), 210.0));
-    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, 0, f.producer}), 270.0));
-    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, 0, f.producer}, {f.mic}), 285.0));
+    assert(near(f.studio.schedule().estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, 0, 0}), 210.0));
+    assert(near(f.studio.schedule().estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, 0, f.producer}), 270.0));
+    assert(near(f.studio.schedule().estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, 0, f.producer}, {f.mic}), 285.0));
     // Скидка 10% применяется к итогу позиции, включая аренду оборудования
-    assert(near(f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, f.discounted, f.producer}, {f.mic}), 256.5));
+    assert(near(f.studio.schedule().estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, f.eng, f.discounted, f.producer}, {f.mic}), 256.5));
     // Аренда зала: 60 * 2 = 120, без звукорежиссёра
-    assert(near(f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, CostParticipants{f.room, 0, 0, 0}), 120.0));
-    assert(near(f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, CostParticipants{f.room, 0, f.discounted, 0}), 108.0));
+    assert(near(f.studio.schedule().estimateCost(SessionType::RENTAL, 1, 2.0, CostParticipants{f.room, 0, 0, 0}), 120.0));
+    assert(near(f.studio.schedule().estimateCost(SessionType::RENTAL, 1, 2.0, CostParticipants{f.room, 0, f.discounted, 0}), 108.0));
     // Сведение: цена трека * число треков (цена по умолчанию 100, либо явная)
-    assert(near(f.studio.estimateCost(SessionType::MIXING, 3, 6.0, CostParticipants{f.room, f.eng2, 0, 0}), 300.0));
-    assert(near(f.studio.estimateCost(SessionType::MIXING, 3, 6.0, CostParticipants{f.room, f.eng2, 0, 0}, {}, 80.0), 240.0));
-    assert(near(f.studio.estimateCost(SessionType::MASTERING, 2, 2.0, CostParticipants{f.room, f.eng2, f.discounted, 0}, {}, 50.0), 90.0));
+    assert(near(f.studio.schedule().estimateCost(SessionType::MIXING, 3, 6.0, CostParticipants{f.room, f.eng2, 0, 0}), 300.0));
+    assert(near(f.studio.schedule().estimateCost(SessionType::MIXING, 3, 6.0, CostParticipants{f.room, f.eng2, 0, 0}, {}, 80.0), 240.0));
+    assert(near(f.studio.schedule().estimateCost(SessionType::MASTERING, 2, 2.0, CostParticipants{f.room, f.eng2, f.discounted, 0}, {}, 50.0), 90.0));
     // Репетиция считается как запись
-    assert(near(f.studio.estimateCost(SessionType::REHEARSAL, 3, 2.0, CostParticipants{f.room, f.eng, 0, 0}), 140.0));
+    assert(near(f.studio.schedule().estimateCost(SessionType::REHEARSAL, 3, 2.0, CostParticipants{f.room, f.eng, 0, 0}), 140.0));
     // Ограничения параметров
-    expectThrows<ValidationException>([&f] { f.studio.estimateCost(SessionType::MIXING, 7, 6.0, CostParticipants{f.room, f.eng2, 0, 0}); });
-    expectThrows<ValidationException>([&f] { f.studio.estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, 0, 0, 0}); });
-    expectThrows<NotFoundException>([&f] { f.studio.estimateCost(SessionType::RENTAL, 1, 2.0, CostParticipants{f.room, 9999, 0, 0}); });
+    expectThrows<ValidationException>([&f] { f.studio.schedule().estimateCost(SessionType::MIXING, 7, 6.0, CostParticipants{f.room, f.eng2, 0, 0}); });
+    expectThrows<ValidationException>([&f] { f.studio.schedule().estimateCost(SessionType::RECORDING, 4, 3.0, CostParticipants{f.room, 0, 0, 0}); });
+    expectThrows<NotFoundException>([&f] { f.studio.schedule().estimateCost(SessionType::RENTAL, 1, 2.0, CostParticipants{f.room, 9999, 0, 0}); });
 }
 
 void testRentalSessionWithoutEngineer() {
     Fixture f;
     const DateTime t(2026, 12, 20, 10, 0);
     // без проекта допустимо, инженера нет
-    const int s1 = f.studio.planSession(SessionType::RENTAL, baseData(f.client, 0, f.room, 0, t, 2.0), 1);
-    f.studio.confirmSession(s1);
-    assert(near(f.studio.calculateSessionCost(s1), 120.0));
+    const int s1 = f.studio.schedule().planSession(SessionType::RENTAL, baseData(f.client, 0, f.room, 0, t, 2.0), 1);
+    f.studio.schedule().confirmSession(s1);
+    assert(near(f.studio.schedule().calculateSessionCost(s1), 120.0));
     // запись без проекта и без инженера по-прежнему недопустима
     expectThrows<ValidationException>([&f, &t] {
-        f.studio.planSession(SessionType::RECORDING, baseData(f.client, 0, f.room, f.project, t, 2.0), 1);
+        f.studio.schedule().planSession(SessionType::RECORDING, baseData(f.client, 0, f.room, f.project, t, 2.0), 1);
     });
     expectThrows<ConstraintViolationException>([&f, &t] {
-        f.studio.planSession(SessionType::RECORDING, baseData(f.client, f.eng, f.room, 0, t, 2.0), 1);
+        f.studio.schedule().planSession(SessionType::RECORDING, baseData(f.client, f.eng, f.room, 0, t, 2.0), 1);
     });
     // зал занят -> конфликт; инженер 0 не считается «занятым» вторым участником
-    const int s2 = f.studio.planSession(SessionType::RENTAL, baseData(f.discounted, 0, f.room, 0, t, 1.0), 1);
-    expectThrows<ScheduleConflictException>([&f, &s2] { f.studio.confirmSession(s2); });
-    const int room2 = f.studio.registerRoom(StudioRoom(0, "Зал 2", 50.0, 40.0));
-    const int s3 = f.studio.planSession(SessionType::RENTAL, baseData(f.discounted, 0, room2, 0, t, 1.0), 1);
-    f.studio.confirmSession(s3);
-    assert(f.studio.engineerHours().empty());
+    const int s2 = f.studio.schedule().planSession(SessionType::RENTAL, baseData(f.discounted, 0, f.room, 0, t, 1.0), 1);
+    expectThrows<ScheduleConflictException>([&f, &s2] { f.studio.schedule().confirmSession(s2); });
+    const int room2 = f.studio.people().registerRoom(StudioRoom(0, "Зал 2", 50.0, 40.0));
+    const int s3 = f.studio.schedule().planSession(SessionType::RENTAL, baseData(f.discounted, 0, room2, 0, t, 1.0), 1);
+    f.studio.schedule().confirmSession(s3);
+    assert(f.studio.queries().engineerHours().empty());
     // свободный слот ищется и при engineerId = 0
-    const auto slot = f.studio.findFreeSlot(f.room, 0, t, 2.0);
+    const auto slot = f.studio.schedule().findFreeSlot(f.room, 0, t, 2.0);
     assert(slot.has_value() && slot->toMinutes() != t.toMinutes());
     // запись в файл и обратно сохраняет engineerId = 0
-    const std::string rec = f.studio.sessions().get(s1)->toRecord();
+    const std::string rec = f.studio.queries().sessions().get(s1)->toRecord();
     const auto fields = util::splitRecord(rec);
     const auto restored = sessionFromFields(std::vector<std::string>(fields.begin() + 1, fields.end()));
     assert(restored->engineerId() == 0 && restored->type() == SessionType::RENTAL);
@@ -195,15 +195,15 @@ void testRentalRequestAssignments() {
     d.desiredStart = DateTime(2026, 12, 21, 12, 0);
     d.hours = 2.0;
     const DateTime now(2026, 12, 10, 9, 0);
-    const int req = f.studio.submitRequest(d, now);
-    const auto list = f.studio.availableAssignments(req);
+    const int req = f.studio.orderOps().submitRequest(d, now);
+    const auto list = f.studio.orderOps().availableAssignments(req);
     assert(!list.empty());
     for (const auto& a : list) assert(a.engineerId == 0);
     ApprovalData a;
     a.roomId = list.front().roomId;
     a.engineerId = 0;
-    const int sid = f.studio.approveRequest(req, a, now);
-    assert(f.studio.sessions().get(sid)->type() == SessionType::RENTAL);
+    const int sid = f.studio.orderOps().approveRequest(req, a, now);
+    assert(f.studio.queries().sessions().get(sid)->type() == SessionType::RENTAL);
 }
 
 void testPermissions() {
@@ -224,12 +224,12 @@ void testPermissions() {
 void testDemoDataAndStorage() {
     Studio st;
     seedDemoData(st);
-    assert(st.rooms().size() == 2 && st.engineers().size() == 2);
+    assert(st.queries().rooms().size() == 2 && st.queries().engineers().size() == 2);
     // запасное оборудование: не установлено ни в одном зале
     int spares = 0;
-    for (const auto& e : st.equipment()) {
+    for (const auto& e : st.queries().equipment()) {
         bool installed = false;
-        for (const auto& r : st.rooms()) installed = installed || r.hasEquipment(e.getId());
+        for (const auto& r : st.queries().rooms()) installed = installed || r.hasEquipment(e.getId());
         if (!installed) ++spares;
     }
     assert(spares == 4);
@@ -237,12 +237,12 @@ void testDemoDataAndStorage() {
     Storage::save(st, path);
     Studio loaded;
     Storage::load(loaded, path);
-    assert(loaded.rooms().size() == 2 && loaded.engineers().size() == 2 && loaded.sessions().size() == 1);
-    assert(loaded.engineers().get(1).getSkills() == st.engineers().get(1).getSkills());
-    assert(near(loaded.rooms().get(1).getRentalRatePerHour(), 60.0));
-    assert(near(loaded.calculateSessionCost(1), st.calculateSessionCost(1)));
+    assert(loaded.queries().rooms().size() == 2 && loaded.queries().engineers().size() == 2 && loaded.queries().sessions().size() == 1);
+    assert(loaded.queries().engineers().get(1).getSkills() == st.queries().engineers().get(1).getSkills());
+    assert(near(loaded.queries().rooms().get(1).getRentalRatePerHour(), 60.0));
+    assert(near(loaded.schedule().calculateSessionCost(1), st.schedule().calculateSessionCost(1)));
     // Демо-сессия: (70 + 20) * 4 + аренда (15 + 10) = 385, скидка 10% -> 346.5
-    assert(near(st.calculateSessionCost(1), 346.5));
+    assert(near(st.schedule().calculateSessionCost(1), 346.5));
     std::remove(path.c_str());
 
     // Файл прежней версии формата отвергается, студия не меняется
@@ -256,9 +256,9 @@ void testDemoDataAndStorage() {
         std::fclose(fp);
         Studio untouched;
         seedDemoData(untouched);
-        const std::size_t before = untouched.rooms().size();
+        const std::size_t before = untouched.queries().rooms().size();
         expectThrows<DataCorruptionException>([&untouched, &old] { Storage::load(untouched, old); });
-        assert(untouched.rooms().size() == before);
+        assert(untouched.queries().rooms().size() == before);
         std::remove(old.c_str());
     }
 }

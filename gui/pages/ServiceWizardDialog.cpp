@@ -180,7 +180,7 @@ void ServiceWizardDialog::addSlotRows(QFormLayout* form) {
     if (const bool recording = hourly != nullptr && hourly->mode() == HourlyMode::RECORDING; recording) {
         slotControls_.producerCombo_ = new QComboBox(this);
         slotControls_.producerCombo_->addItem(Format::ru("Без продюсера"), 0);
-        for (const Producer& p : context_.studio().producers())
+        for (const Producer& p : context_.studio().queries().producers())
             slotControls_.producerCombo_->addItem(Format::ru("%1 (+%2 в час)").arg(Format::qs(p.getName()), Format::money(p.getHourlyRate())), p.getId());
         form->addRow(Format::ru("Продюсер"), slotControls_.producerCombo_);
         slotControls_.recordingRows_.push_back(slotControls_.producerCombo_);
@@ -388,9 +388,9 @@ void ServiceWizardDialog::fillRooms() {
     const auto* hourly = dynamic_cast<const HourlyService*>(&service_);
     slotControls_.roomCombo_->blockSignals(true);
     slotControls_.roomCombo_->clear();
-    for (const StudioRoom& r : context_.studio().rooms()) {
+    for (const StudioRoom& r : context_.studio().queries().rooms()) {
         if (fixed && r.getId() != t->slotRoomId) continue;
-        if (!context_.studio().roomIsUsable(r.getId())) continue;
+        if (!context_.studio().schedule().roomIsUsable(r.getId())) continue;
         QString text = Format::qs(r.getName());
         if (hourly != nullptr) {
             const double rate = hourly->mode() == HourlyMode::RECORDING ? r.getRecordingRatePerHour() : r.getRentalRatePerHour();
@@ -410,7 +410,7 @@ void ServiceWizardDialog::fillEngineers() {
     std::optional<Skill> skill;
     if (type.has_value()) skill = requiredSkill(*type);
     slotControls_.engineerCombo_->addItem(Format::ru("Любой (умный подбор)"), 0);
-    for (const SoundEngineer& e : context_.studio().engineers()) {
+    for (const SoundEngineer& e : context_.studio().queries().engineers()) {
         if (skill.has_value() && !e.hasSkill(*skill)) continue;
         slotControls_.engineerCombo_->addItem(Format::qs(e.getName()), e.getId());
     }
@@ -422,9 +422,9 @@ void ServiceWizardDialog::fillEquipment() {
     slotControls_.equipmentList_->blockSignals(true);
     slotControls_.equipmentList_->clear();
     if (slotControls_.roomCombo_->currentIndex() >= 0) {
-        const StudioRoom& room = context_.studio().rooms().get(slotControls_.roomCombo_->currentData().toInt());
+        const StudioRoom& room = context_.studio().queries().rooms().get(slotControls_.roomCombo_->currentData().toInt());
         for (int eqId : room.equipmentIds()) {
-            const Equipment& eq = context_.studio().equipment().get(eqId);
+            const Equipment& eq = context_.studio().queries().equipment().get(eqId);
             if (!eq.isWorking() || eq.getRentalFee() <= 0.0) continue;
             auto* item = new QListWidgetItem(Format::ru("%1 (+%2)").arg(Format::qs(eq.getModel()), Format::money(eq.getRentalFee())), slotControls_.equipmentList_);
             item->setFlags(item->flags() | Qt::ItemIsUserCheckable);

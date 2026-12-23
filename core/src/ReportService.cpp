@@ -17,9 +17,9 @@ PayrollLine sessionPayrollLine(const Studio& studio, const SoundEngineer& eng, c
     line.sessionId = s.getId();
     line.date = s.end();
     line.title = s.typeName() + " " + s.start().toString();
-    const OrderItem* item = studio.orderItemOfSession(s.getId());
+    const OrderItem* item = studio.orderOps().orderItemOfSession(s.getId());
     if (const bool perTrack = item != nullptr &&
-                          studio.services().get(item->data().serviceId)->model() == ServiceModel::PER_TRACK;
+                          studio.catalog().services().get(item->data().serviceId)->model() == ServiceModel::PER_TRACK;
         perTrack) {
         line.kind = PayrollLine::Kind::PER_TRACK;
         line.itemId = item->getId();
@@ -78,14 +78,14 @@ RevenueReport ReportService::revenue(const DateTime& from, const DateTime& to) c
         d.day = DateTime::fromMinutes(r.from + static_cast<long long>(i) * 24 * 60);
         rep.byDay.push_back(d);
     }
-    for (const auto& order : studio_.orders()) {
+    for (const auto& order : studio_.queries().orders()) {
         if (order.getStatus() != OrderStatus::PAID) continue;
         const long long created = order.getCreatedAt().toMinutes();
         if (created < r.from || created >= r.to) continue;
         ++rep.orders;
         DayRevenue& day = rep.byDay[static_cast<std::size_t>((created - r.from) / (24 * 60))];
         ++day.orders;
-        for (const OrderItem* item : studio_.itemsOfOrder(order.getId())) {
+        for (const OrderItem* item : studio_.orderOps().itemsOfOrder(order.getId())) {
             const OrderItemData& d = item->data();
             ++rep.items;
             rep.gross += d.price;
@@ -127,14 +127,14 @@ PayrollReport ReportService::buildPayroll(const SoundEngineer& eng, const DateTi
     rep.to = to.dayStart();
     const long long until = asOf.toMinutes();
 
-    for (const auto& sp : studio_.sessions()) {
+    for (const auto& sp : studio_.queries().sessions()) {
         const Session& s = *sp;
         if (s.status() != SessionStatus::CONFIRMED || s.engineerId() != eng.getId()) continue;
         if (const long long end = s.end().toMinutes(); end < r.from || end >= r.to || end > until) continue;  // считаем только проведённые сессии
         PayrollLine line = sessionPayrollLine(studio_, eng, s);
         rep.lines.push_back(line);
     }
-    for (const auto& item : studio_.orderItems()) {
+    for (const auto& item : studio_.queries().orderItems()) {
         const OrderItemData& d = item.data();
         if (d.hasSlot || d.engineerId != eng.getId() || d.status != OrderItemStatus::DONE) continue;
         if (const long long done = d.completedAt.toMinutes(); done < r.from || done >= r.to) continue;
@@ -165,7 +165,7 @@ PayrollSheet ReportService::payrollSheet(const DateTime& from, const DateTime& t
     PayrollSheet sheet;
     sheet.from = from.dayStart();
     sheet.to = to.dayStart();
-    for (const auto& e : studio_.engineers()) {
+    for (const auto& e : studio_.queries().engineers()) {
         sheet.reports.push_back(buildPayroll(e, from, to, asOf));
         sheet.total += sheet.reports.back().total;
     }
@@ -181,14 +181,14 @@ PayrollReport ReportService::payroll(int engineerId, const DateTime& from, const
         if (u->getRole() != Role::ENGINEER || u->getLinkedPersonId() != engineerId)
             throw PermissionDeniedException("чужая ведомость");
     }
-    return buildPayroll(studio_.engineers().get(engineerId), from, to, asOf);
+    return buildPayroll(studio_.queries().engineers().get(engineerId), from, to, asOf);
 }
 
 PayrollReport ReportService::myPayroll(const DateTime& from, const DateTime& to, const DateTime& asOf) const {
     auth_.require(Permission::ViewOwnPayroll);
     const User* u = auth_.currentUser();
     if (u->getRole() != Role::ENGINEER) throw PermissionDeniedException("начисления есть только у звукорежиссёров");
-    return buildPayroll(studio_.engineers().get(u->getLinkedPersonId()), from, to, asOf);
+    return buildPayroll(studio_.queries().engineers().get(u->getLinkedPersonId()), from, to, asOf);
 }
 
 StudioResult ReportService::studioResult(const DateTime& from, const DateTime& to, const DateTime& asOf) const {
@@ -233,7 +233,7 @@ std::optional<Candidate> bestCandidate(const Studio& studio, const Session& sess
     const long long day = session.start().dayStart().toMinutes();
     const auto skill = requiredSkill(session.type());
     std::optional<Candidate> best;
-    for (const auto& e : studio.engineers()) {
+    for (const auto& e : studio.queries().engineers()) {
         if (skill && !e.hasSkill(*skill)) continue;
         const std::vector<TimeSpan>& spans = state[{e.getId(), day}];
         if (checkEngineerDay(spans, a, b) != EngineerBlock::NONE) continue;
@@ -257,7 +257,7 @@ EfficiencyReport ReportService::efficiency(const DateTime& from, const DateTime&
     rep.to = to.dayStart();
 
     std::vector<const Session*> sessions;
-    for (const auto& s : studio_.sessions()) {
+    for (const auto& s : studio_.queries().sessions()) {
         if (s->status() != SessionStatus::CONFIRMED || s->type() == SessionType::RENTAL || s->engineerId() == 0) continue;
         const long long start = s->start().toMinutes();
         if (start >= r.from && start < r.to) sessions.push_back(s.get());
@@ -304,7 +304,7 @@ std::vector<const AuditEntry*> ReportService::failureLog(const DateTime& from, c
     auth_.require(Permission::ViewReports);
     const Range r = range(from, to);
     std::vector<const AuditEntry*> out;
-    for (const auto& e : studio_.auditLog()) {
+    for (const auto& e : studio_.activity().auditLog()) {
         if (e.getCategory() != AuditCategory::FAILURE) continue;
         const long long t = e.getTime().toMinutes();
         if (t >= r.from && t < r.to) out.push_back(&e);

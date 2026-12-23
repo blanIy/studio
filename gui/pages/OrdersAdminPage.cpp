@@ -47,7 +47,7 @@ OrdersAdminPage::OrdersAdminPage(AppContext& context, ThemeManager& themeManager
     connect(brief, &QPushButton::clicked, this, [this]() {
         const int id = selectedQueueItem();
         if (id == 0) return ui::info(this, Format::ru("Задание"), Format::ru("Выберите активное задание в очереди."));
-        const auto& item = context_.studio().orderItems().get(id);
+        const auto& item = context_.studio().queries().orderItems().get(id);
         FormDialog dialog(Format::ru("Параметры и срок"), this);
         const auto* comment = dialog.addMemo(Format::ru("Бриф / параметры"), Format::qs(item.detail(DetailKey::kComment)));
         const auto* deadline = dialog.addText(Format::ru("Согласованный срок"), Format::qs(item.detail(DetailKey::kDeadline)));
@@ -102,10 +102,10 @@ int OrdersAdminPage::selectedQueueItem() const {
 void OrdersAdminPage::assign() {
     const int itemId = selectedQueueItem();
     if (itemId == 0) return ui::info(this, Format::ru("Очередь"), Format::ru("Выберите позицию в очереди."));
-    const OrderItem& item = context_.studio().orderItems().get(itemId);
+    const OrderItem& item = context_.studio().queries().orderItems().get(itemId);
     const Service& svc = context_.catalog().service(item.data().serviceId);
     std::vector<std::pair<QString, QVariant>> engineers;
-    for (const SoundEngineer& e : context_.studio().engineers()) {
+    for (const SoundEngineer& e : context_.studio().queries().engineers()) {
         bool ok = true;
         for (Skill s : kAllSkills)
             if (svc.requiredSkills().has(s) && !e.hasSkill(s)) ok = false;

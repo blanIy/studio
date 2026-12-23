@@ -32,9 +32,9 @@ AppContext::AppContext(const std::filesystem::path& baseDir)
     reports_(studio_, auth_),
     audit_(studio_, auth_),
     admin_(studio_, auth_) {
-    studio_.setClock([]() { return DateTime::now(); });
+    studio_.activity().setClock([]() { return DateTime::now(); });
     const auto logPathStr = logFilePath_.string();
-    studio_.setLogger([logPathStr](const std::string& msg) {
+    studio_.activity().setLogger([logPathStr](const std::string& msg) {
         try {
             Storage::appendLog(logPathStr, msg);
         }
@@ -51,16 +51,16 @@ bool AppContext::dataFileExists() const {
 
 void AppContext::load() {
     Storage::load(studio_, dataFilePath_.string());
-    studio_.setClock([]() { return DateTime::now(); });
+    studio_.activity().setClock([]() { return DateTime::now(); });
     seedDemoMedia(studio_, dataFilePath_.parent_path() / kDefaultMediaDirName);
     auth_.logout();
 }
 
 void AppContext::resetEmpty() {
-    auto savedLogger = studio_.logger();
+    auto savedLogger = studio_.activity().logger();
     studio_ = Studio();
-    studio_.setClock([]() { return DateTime::now(); });
-    studio_.setLogger(std::move(savedLogger));
+    studio_.activity().setClock([]() { return DateTime::now(); });
+    studio_.activity().setLogger(std::move(savedLogger));
     auth_.logout();
 }
 
@@ -135,12 +135,12 @@ QString AppContext::currentUserDisplayName() const {
     if (!u) return QString();
 
     if (u->getRole() == Role::CLIENT) {
-        if (const Client* c = studio_.clients().find(u->getLinkedPersonId())) {
+        if (const Client* c = studio_.queries().clients().find(u->getLinkedPersonId())) {
             return QString::fromStdString(c->getName());
         }
     }
     else if (u->getRole() == Role::ENGINEER) {
-        if (const SoundEngineer* e = studio_.engineers().find(u->getLinkedPersonId())) {
+        if (const SoundEngineer* e = studio_.queries().engineers().find(u->getLinkedPersonId())) {
             return QString::fromStdString(e->getName());
         }
     }

@@ -46,7 +46,7 @@ CatalogPage::CatalogPage(AppContext& context, ThemeManager& themeManager, QWidge
 
 std::vector<const Service*> CatalogPage::sellable() const {
     std::vector<const Service*> list;
-    for (const auto& s : context_.studio().services())
+    for (const auto& s : context_.studio().catalog().services())
         if (s->isSellable()) list.push_back(s.get());
     std::ranges::sort(list, [](const Service* a, const Service* b) { return a->getSortOrder() < b->getSortOrder(); });
     return list;
@@ -67,7 +67,7 @@ QWidget* CatalogPage::buildCard(const Service& s) {
 
     QStringList lines;
     if (const auto* hourly = dynamic_cast<const HourlyService*>(&s)) {
-        for (const StudioRoom& r : context_.studio().rooms()) {
+        for (const StudioRoom& r : context_.studio().queries().rooms()) {
             const double rate = hourly->mode() == HourlyMode::RECORDING ? r.getRecordingRatePerHour() : r.getRentalRatePerHour();
             lines << Format::ru("%1 — %2 в час").arg(Format::qs(r.getName()), Format::money(rate));
         }

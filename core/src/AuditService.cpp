@@ -14,7 +14,7 @@ std::vector<const AuditEntry*> AuditService::entries(const AuditFilter& f) const
     const long long from = f.from ? f.from->dayStart().toMinutes() : 0;
     const long long to = f.to ? f.to->dayStart().toMinutes() + 24 * 60 : 0;
     std::vector<const AuditEntry*> out;
-    for (const auto& e : studio_.auditLog()) {
+    for (const auto& e : studio_.activity().auditLog()) {
         if (f.category && e.getCategory() != *f.category) continue;
         if (f.from && e.getTime().toMinutes() < from) continue;
         if (f.to && e.getTime().toMinutes() >= to) continue;
@@ -32,5 +32,5 @@ std::vector<const AuditEntry*> AuditService::entries(const AuditFilter& f) const
 
 std::size_t AuditService::count() const {
     auth_.require(Permission::ViewAuditLog);
-    return studio_.auditLog().size();
+    return studio_.activity().auditLog().size();
 }

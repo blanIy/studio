@@ -124,12 +124,12 @@ namespace {
         auth.bootstrapAdmin("admin", "Studio@2026", "Studio@2026");
         auth.login("admin", "Studio@2026", now);
 
-        const int eng1 = studio.registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291111111", "v@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 5));
-        const int eng2 = studio.registerEngineer(SoundEngineer(0, "Мария Ким", "+375292222222", "k@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{35.0, SoundEngineer::kDefaultPerTrackPercent}, 7));
+        const int eng1 = studio.people().registerEngineer(SoundEngineer(0, "Сергей Волков", "+375291111111", "v@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{30.0, SoundEngineer::kDefaultPerTrackPercent}, 5));
+        const int eng2 = studio.people().registerEngineer(SoundEngineer(0, "Мария Ким", "+375292222222", "k@s.by", SkillSet{Skill::RECORDING, Skill::MIXING}, EngineerRates{35.0, SoundEngineer::kDefaultPerTrackPercent}, 7));
         auth.createStaffAccount("volkov", "Eng1@2026", Role::ENGINEER, eng1);
         auth.createStaffAccount("kim_eng", "Eng2@2026", Role::ENGINEER, eng2);
 
-        const int room1 = studio.registerRoom(StudioRoom(0, "Зал A", 40.0, 32.0));
+        const int room1 = studio.people().registerRoom(StudioRoom(0, "Зал A", 40.0, 32.0));
         auth.logout();
 
         auth.registerClientAccount("artist1", "Client1@2026", "Client1@2026",
@@ -138,8 +138,8 @@ namespace {
             Client(0, "Артист Два", "+375294444444", "a2@s.by", "Band 2", 0));
 
         auth.login("admin", "Studio@2026", now);
-        const int proj1 = studio.createProject(Project(0, 1, "Альбом 1", "рок"));
-        studio.createProject(Project(0, 2, "Альбом 2", "поп"));
+        const int proj1 = studio.people().createProject(Project(0, 1, "Альбом 1", "рок"));
+        studio.people().createProject(Project(0, 2, "Альбом 2", "поп"));
 
         SessionData sd;
         sd.clientId = 1;
@@ -148,7 +148,7 @@ namespace {
         sd.projectId = proj1;
         sd.start = DateTime(2026, 12, 5, 10, 0);
         sd.durationHours = 2.0;
-        studio.planSession(SessionType::RECORDING, sd, 4);
+        studio.schedule().planSession(SessionType::RECORDING, sd, 4);
 
         const auto wavSrc = srcDir / "intro.wav";
         createTestWav(wavSrc, 8000, 1);
@@ -162,12 +162,12 @@ namespace {
         expectThrows<ConstraintViolationException>([&trackSvc, &wavSrc, &proj1, &now] {
             trackSvc.importTrack(wavSrc, proj1, "Первый микс", TrackVersion::MIX, "", now);
             });
-        assert(studio.tracks().empty());
+        assert(studio.queries().tracks().empty());
         assert(!std::filesystem::exists(mediaDir / std::to_string(proj1)));
 
         const int tr1 = trackSvc.importTrack(wavSrc, proj1, "Интро Демо", TrackVersion::DEMO, "тест", now);
         assert(tr1 == 1);
-        assert(studio.tracks().get(tr1).getDurationSeconds() == 1);
+        assert(studio.queries().tracks().get(tr1).getDurationSeconds() == 1);
         assert(std::filesystem::exists(trackSvc.audioFilePath(tr1)));
 
         expectThrows<ConstraintViolationException>([&trackSvc, &wavSrc, &proj1, &now] {
@@ -177,10 +177,10 @@ namespace {
         expectThrows<ValidationException>([&trackSvc, &txtSrc, &proj1, &now] {
             trackSvc.importTrack(txtSrc, proj1, "Текст", TrackVersion::DEMO, "", now);
             });
-        assert(studio.tracks().size() == 1);
+        assert(studio.queries().tracks().size() == 1);
 
         expectThrows<ConstraintViolationException>([&studio, &proj1] {
-            studio.removeProject(proj1);
+            studio.people().removeProject(proj1);
             });
 
         auth.logout();
@@ -197,7 +197,7 @@ namespace {
         const int tr2 = trackSvc.importTrack(wavSrc, proj1, "Бэк-вокал", TrackVersion::DEMO, "", now);
         assert(tr2 == 2);
         trackSvc.deleteTrack(tr2);
-        assert(studio.tracks().size() == 1);
+        assert(studio.queries().tracks().size() == 1);
         auth.logout();
 
         auth.login("artist1", "Client1@2026", now);
@@ -226,8 +226,8 @@ namespace {
 
         Studio loaded;
         Storage::load(loaded, dbFile.string());
-        assert(loaded.tracks().size() == 1);
-        assert(loaded.tracks().get(tr1).getTitle() == "Интро Демо");
+        assert(loaded.queries().tracks().size() == 1);
+        assert(loaded.queries().tracks().get(tr1).getTitle() == "Интро Демо");
 
         std::filesystem::remove_all(baseTmp);
     }

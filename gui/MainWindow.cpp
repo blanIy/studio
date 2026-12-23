@@ -232,7 +232,7 @@ void MainWindow::addCatalogGroup() {
     addPage(QStringLiteral("catalog"), catalogPage_);
     QTreeWidgetItem* group = addNavItem({ QStringLiteral("catalog"), Format::ru("Каталог услуг"), QStringLiteral("sliders") });
     std::vector<const Service*> list;
-    for (const auto& s : context_.studio().services())
+    for (const auto& s : context_.studio().catalog().services())
         if (s->isSellable()) list.push_back(s.get());
     std::ranges::sort(list, [](const Service* a, const Service* b) { return a->getSortOrder() < b->getSortOrder(); });
     for (const Service* s : list)

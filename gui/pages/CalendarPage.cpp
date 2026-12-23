@@ -101,7 +101,7 @@ void WeekScheduleGrid::refreshData() {
     const DateTime fromDt(weekStart_.year(), weekStart_.month(), weekStart_.day(), 0, 0);
     const DateTime toDt(nextMonday.year(), nextMonday.month(), nextMonday.day(), 0, 0);
 
-    const auto rangeSessions = context_.studio().sessionsBetween(fromDt, toDt);
+    const auto rangeSessions = context_.studio().queries().sessionsBetween(fromDt, toDt);
     const Role role = user->getRole();
     const int personId = user->getLinkedPersonId();
 
@@ -137,7 +137,7 @@ void WeekScheduleGrid::recomputeFreeSlots() {
         const QDate day = weekStart_.addDays(d);
         const DateTime dayDt(day.year(), day.month(), day.day(), 0, 0);
         try {
-            const auto slotOpt = st.findFreeSlot(freeRoomId_, freeEngineerId_, dayDt, freeHours_);
+            const auto slotOpt = st.schedule().findFreeSlot(freeRoomId_, freeEngineerId_, dayDt, freeHours_);
             if (slotOpt.has_value()) {
                 const int startM = slotOpt->minuteOfDay();
                 freeSlots_.emplace_back(day, startM, QRectF());
@@ -405,7 +405,7 @@ void CalendarPage::populateFilterCombos() {
     freeRoomCombo_->blockSignals(true);
     freeRoomCombo_->clear();
 
-    for (const StudioRoom& r : context_.studio().rooms()) {
+    for (const StudioRoom& r : context_.studio().queries().rooms()) {
         const QString rName = QString::fromUtf8(r.getName().c_str());
         roomFilterCombo_->addItem(rName, r.getId());
         freeRoomCombo_->addItem(rName, r.getId());
@@ -423,7 +423,7 @@ void CalendarPage::populateFilterCombos() {
 
     freeEngineerCombo_->blockSignals(true);
     freeEngineerCombo_->clear();
-    for (const SoundEngineer& e : context_.studio().engineers()) {
+    for (const SoundEngineer& e : context_.studio().queries().engineers()) {
         freeEngineerCombo_->addItem(QString::fromUtf8(e.getName().c_str()), e.getId());
     }
     idx = freeEngineerCombo_->findData(prevFreeEngId);
@@ -518,15 +518,15 @@ void CalendarPage::onSessionClicked(const Session* session) {
     if (!session) return;
 
     const Studio& st = context_.studio();
-    const Client* client = st.clients().find(session->clientId());
-    const SoundEngineer* eng = st.engineers().find(session->engineerId());
-    const StudioRoom* room = st.rooms().find(session->roomId());
-    const Producer* prod = session->producerId() != 0 ? st.producers().find(session->producerId()) : nullptr;
-    const Project* proj = session->projectId() != 0 ? st.projects().find(session->projectId()) : nullptr;
+    const Client* client = st.queries().clients().find(session->clientId());
+    const SoundEngineer* eng = st.queries().engineers().find(session->engineerId());
+    const StudioRoom* room = st.queries().rooms().find(session->roomId());
+    const Producer* prod = session->producerId() != 0 ? st.queries().producers().find(session->producerId()) : nullptr;
+    const Project* proj = session->projectId() != 0 ? st.queries().projects().find(session->projectId()) : nullptr;
 
     QString costText;
     try {
-        const double cost = st.calculateSessionCost(session->getId());
+        const double cost = st.schedule().calculateSessionCost(session->getId());
         costText = QString::fromUtf8("\nСтоимость: %1").arg(Format::money(cost));
     }
     catch (const StudioException&) {
@@ -597,7 +597,7 @@ void CalendarPage::editSession(const Session* session) {
     }
     if (clicked == reassign) {
         std::vector<std::pair<QString, QVariant>> list;
-        for (const SoundEngineer& e : context_.studio().engineers()) list.emplace_back(Format::qs(e.getName()), e.getId());
+        for (const SoundEngineer& e : context_.studio().queries().engineers()) list.emplace_back(Format::qs(e.getName()), e.getId());
         engineer = dlg.addCombo(QString::fromUtf8("Звукорежиссёр"), list, session->engineerId());
     }
     const auto* reason = dlg.addText(QString::fromUtf8("Причина"));
@@ -692,7 +692,7 @@ void WeekScheduleGrid::drawSessionBlocks(QPainter& painter, qreal gridLeft, qrea
             .arg(s->getId())
             .arg(QString::fromUtf8(s->typeName().c_str()));
 
-        const StudioRoom* room = st.rooms().find(s->roomId());
+        const StudioRoom* room = st.queries().rooms().find(s->roomId());
         const QString roomName = room ? QString::fromStdString(room->getName())
             : QString::fromUtf8("Зал #%1").arg(s->roomId());
         const int startMinute = s->start().minuteOfDay();

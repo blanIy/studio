@@ -166,11 +166,11 @@ void DashboardPage::populateSessionsTable(const std::vector<const Session*>& sho
     for (int row = 0; row < static_cast<int>(shownSessions.size()); ++row) {
         const Session* s = shownSessions[static_cast<std::size_t>(row)];
 
-        const Client* client = st.clients().find(s->clientId());
+        const Client* client = st.queries().clients().find(s->clientId());
         const QString clientName = client ? QString::fromStdString(client->getName())
             : QString::fromUtf8("Клиент #%1").arg(s->clientId());
 
-        const SoundEngineer* eng = st.engineers().find(s->engineerId());
+        const SoundEngineer* eng = st.queries().engineers().find(s->engineerId());
         const QString engName = eng ? QString::fromStdString(eng->getName())
             : QString::fromUtf8("Инженер #%1").arg(s->engineerId());
 
@@ -263,11 +263,11 @@ std::vector<const Session*> DashboardPage::adminCards(const DateTime& nowDt, std
     const auto warning = QStringLiteral("warning");
     const QString unreadToken = unread > 0 ? warning : accent;
     std::vector<const Session*> upcoming;
-    for (const auto& s : st.sessions())
+    for (const auto& s : st.queries().sessions())
         if (s->status() != SessionStatus::CANCELLED && s->start() > nowDt) upcoming.push_back(s.get());
     std::ranges::sort(upcoming, [](const Session* a, const Session* b) { return a->start() < b->start(); });
 
-    const StudioStats stats = st.statistics();
+    const StudioStats stats = st.queries().statistics();
     double monthRevenue = 0.0;
     try {
         const DateTime from(nowDt.year(), nowDt.month(), 1, 0, 0);
@@ -293,12 +293,12 @@ std::vector<const Session*> DashboardPage::clientCards(int personId, const DateT
     const auto warning = QStringLiteral("warning");
     const QString unreadToken = unread > 0 ? warning : accent;
     std::vector<const Session*> upcoming;
-    upcoming = st.upcomingSessionsOfClient(personId, nowDt, 0);
+    upcoming = st.queries().upcomingSessionsOfClient(personId, nowDt, 0);
     const std::size_t unpaid = context_.checkout().unpaidItems().size();
-    const Client* c = st.clients().find(personId);
+    const Client* c = st.queries().clients().find(personId);
     addMetricCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайшие записи"), QString::number(upcoming.size()), accent, QStringLiteral("bookings"));
     addMetricCard(QStringLiteral("bag"), QString::fromUtf8("Ждут оплаты"), QString::number(unpaid), unpaid > 0 ? warning : accent, QStringLiteral("purchases"));
-    addMetricCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.projectsOfClient(personId).size()), accent, QStringLiteral("projects"));
+    addMetricCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.queries().projectsOfClient(personId).size()), accent, QStringLiteral("projects"));
     addMetricCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
     if (c != nullptr && c->getDiscountPercent() > 0.0)
         addMetricCard(QStringLiteral("dollar"), QString::fromUtf8("Ваша скидка"), Format::percent(c->getDiscountPercent()), accent, QString());
@@ -311,13 +311,13 @@ std::vector<const Session*> DashboardPage::engineerCards(int personId, const Dat
     const auto warning = QStringLiteral("warning");
     const QString unreadToken = unread > 0 ? warning : accent;
     std::vector<const Session*> upcoming;
-    upcoming = st.upcomingSessionsOfEngineer(personId, nowDt, 0);
+    upcoming = st.queries().upcomingSessionsOfEngineer(personId, nowDt, 0);
     std::size_t active = 0;
     for (const OrderItem* item : context_.orders().myTasks())
         if (item->status() != OrderItemStatus::DONE) ++active;
     addMetricCard(QStringLiteral("calendar"), QString::fromUtf8("Ближайшие сеансы"), QString::number(upcoming.size()), accent, QStringLiteral("calendar"));
     addMetricCard(QStringLiteral("clipboard"), QString::fromUtf8("Задания в работе"), QString::number(active), active > 0 ? warning : accent, QStringLiteral("tasks"));
-    addMetricCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.projectsOfEngineer(personId).size()), accent, QStringLiteral("projects"));
+    addMetricCard(QStringLiteral("folder"), QString::fromUtf8("Мои проекты"), QString::number(st.queries().projectsOfEngineer(personId).size()), accent, QStringLiteral("projects"));
     addMetricCard(QStringLiteral("bell"), QString::fromUtf8("Новые уведомления"), QString::number(unread), unreadToken, QStringLiteral("notifications"));
     return upcoming;
 }

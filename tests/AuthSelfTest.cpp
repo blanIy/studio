@@ -80,11 +80,11 @@ namespace {
             auth.registerClientAccount("ivan_k", "weak", "weak",
                 Client(0, "Иван Ковалёв", "+375291112233", "ivan@test.by", "Band", 0));
             });
-        assert(studio.clients().empty());
+        assert(studio.queries().clients().empty());
 
         auth.registerClientAccount("ivan_k", "Client@2026", "Client@2026",
             Client(0, "Иван Ковалёв", "+375291112233", "ivan@test.by", "Band", 5));
-        assert(studio.clients().size() == 1);
+        assert(studio.queries().clients().size() == 1);
 
         const DateTime t0(2026, 12, 1, 10, 0);
         for (int i = 0; i < 4; ++i) {

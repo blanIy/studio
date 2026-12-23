@@ -1,14 +1,41 @@
-﻿#include "PasswordHasher.h"
+﻿#if defined(_MSC_VER) && !defined(_CRT_RAND_S)
+#define _CRT_RAND_S
+#endif
+
+#include "PasswordHasher.h"
 
 #include <cstddef>
 #include <iomanip>
 #include <random>
+#include <cstdlib>
+#include <limits>
+#include <system_error>
 #include <sstream>
 
 #include "Sha256.h"
 
+namespace {
+#ifdef _MSC_VER
+// CRT system randomness with an explicit error code, adapted to the standard URBG interface.
+class SaltRandomSource {
+public:
+    using result_type = unsigned int;
+    static constexpr result_type min() noexcept { return 0; }
+    static constexpr result_type max() noexcept { return std::numeric_limits<result_type>::max(); }
+    result_type operator()() const {
+        result_type value = 0;
+        if (const auto error = ::rand_s(&value); error != 0)
+            throw std::system_error(error, std::generic_category(), "system random source failed");
+        return value;
+    }
+};
+#else
+using SaltRandomSource = std::random_device;
+#endif
+}
+
 std::string PasswordHasher::generateSalt() {
-    std::random_device rd;
+    SaltRandomSource rd;
     std::uniform_int_distribution<unsigned int> dist(0, 255);
 
     std::ostringstream oss;

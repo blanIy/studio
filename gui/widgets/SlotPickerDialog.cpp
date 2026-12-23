@@ -96,13 +96,13 @@ std::vector<DateTime> SlotPickerDialog::slotsFor(int roomId, const QDate& day) c
 
     std::vector<DateTime> all;
     if (!query_.needsEngineer) {
-        all = st.freeSlots(roomId, 0, dayStart, query_.hours, opt);
+        all = st.schedule().freeSlots(roomId, 0, dayStart, query_.hours, opt);
     }
     else if (query_.engineerId == 0) {
-        all = st.freeSlotsAnyEngineer(roomId, dayStart, query_.hours, opt);
+        all = st.schedule().freeSlotsAnyEngineer(roomId, dayStart, query_.hours, opt);
     }
     else {
-        all = st.freeSlots(roomId, query_.engineerId, dayStart, query_.hours, opt);
+        all = st.schedule().freeSlots(roomId, query_.engineerId, dayStart, query_.hours, opt);
     }
     const DateTime now = context_.now();
     std::vector<DateTime> result;
@@ -163,8 +163,8 @@ void SlotPickerDialog::showNearest() {
         rooms.push_back(query_.roomId);
     }
     else {
-        for (const StudioRoom& r : context_.studio().rooms())
-            if (context_.studio().roomIsUsable(r.getId())) rooms.push_back(r.getId());
+        for (const StudioRoom& r : context_.studio().queries().rooms())
+            if (context_.studio().schedule().roomIsUsable(r.getId())) rooms.push_back(r.getId());
     }
     for (int roomId : rooms) {
         std::size_t perRoom = 0;

@@ -218,13 +218,13 @@ void BookingFormDialog::populateClients() {
 
     if (u->getRole() == Role::CLIENT) {
         const int cid = u->getLinkedPersonId();
-        const Client* c = context_.studio().clients().find(cid);
+        const Client* c = context_.studio().queries().clients().find(cid);
         const QString label = c ? QString::fromStdString(c->getName())
             : QString::fromUtf8("Клиент #%1").arg(cid);
         clientCombo_->addItem(label, cid);
     }
     else {
-        for (const Client& c : context_.studio().clients()) {
+        for (const Client& c : context_.studio().queries().clients()) {
             clientCombo_->addItem(QString::fromUtf8("%1 (#%2)")
                 .arg(QString::fromStdString(c.getName()))
                 .arg(c.getId()), c.getId());
@@ -237,7 +237,7 @@ void BookingFormDialog::populateProjectsForClient(int clientId) {
     projectCombo_->addItem(QString::fromUtf8("Не выбран"), 0);
     if (clientId == 0) return;
 
-    const auto projs = context_.studio().projectsOfClient(clientId);
+    const auto projs = context_.studio().queries().projectsOfClient(clientId);
     for (const Project* p : projs) {
         projectCombo_->addItem(QString::fromUtf8("%1 (%2)")
             .arg(QString::fromStdString(p->getTitle()))
@@ -248,7 +248,7 @@ void BookingFormDialog::populateProjectsForClient(int clientId) {
 void BookingFormDialog::populatePreferences() {
     roomCombo_->clear();
     roomCombo_->addItem(QString::fromUtf8("Любой зал"), 0);
-    for (const StudioRoom& r : context_.studio().rooms()) {
+    for (const StudioRoom& r : context_.studio().queries().rooms()) {
         roomCombo_->addItem(QString::fromUtf8("%1 (%2/ч)")
             .arg(QString::fromStdString(r.getName()))
             .arg(r.getRecordingRatePerHour(), 0, 'f', 2), r.getId());
@@ -256,7 +256,7 @@ void BookingFormDialog::populatePreferences() {
 
     engineerCombo_->clear();
     engineerCombo_->addItem(QString::fromUtf8("Любой звукорежиссёр"), 0);
-    for (const SoundEngineer& e : context_.studio().engineers()) {
+    for (const SoundEngineer& e : context_.studio().queries().engineers()) {
         engineerCombo_->addItem(QString::fromUtf8("%1 (%2/ч)")
             .arg(QString::fromStdString(e.getName()))
             .arg(e.hourlyCost(), 0, 'f', 2), e.getId());
@@ -311,15 +311,15 @@ void BookingFormDialog::recalculateEstimate() {
 
     int roomId = roomCombo_->currentData().isValid() ? roomCombo_->currentData().toInt() : 0;
     bool roomAssumed = false;
-    if (roomId == 0 && !st.rooms().empty()) {
-        roomId = st.rooms().begin()->getId();
+    if (roomId == 0 && !st.queries().rooms().empty()) {
+        roomId = st.queries().rooms().begin()->getId();
         roomAssumed = true;
     }
 
     int engId = engineerCombo_->currentData().isValid() ? engineerCombo_->currentData().toInt() : 0;
     bool engAssumed = false;
-    if (engId == 0 && !st.engineers().empty()) {
-        engId = st.engineers().begin()->getId();
+    if (engId == 0 && !st.queries().engineers().empty()) {
+        engId = st.queries().engineers().begin()->getId();
         engAssumed = true;
     }
 
@@ -330,7 +330,7 @@ void BookingFormDialog::recalculateEstimate() {
     }
 
     try {
-        const double amount = st.estimateCost(t, typeParam, hours, CostParticipants{roomId, engId, clientId, 0}, {});
+        const double amount = st.schedule().estimateCost(t, typeParam, hours, CostParticipants{roomId, engId, clientId, 0}, {});
         feedback_.estimateValueLabel_->setText(QString::fromUtf8("Ориентировочно: %1")
             .arg(QString::fromStdString(util::formatMoney(amount))));
 

@@ -75,7 +75,7 @@ void OrdersHistoryPage::refresh() {
 }
 
 void OrdersHistoryPage::showDetails(int itemId) {
-    const OrderItem& item = context_.studio().orderItems().get(itemId);
+    const OrderItem& item = context_.studio().queries().orderItems().get(itemId);
     const OrderItemData& d = item.data();
     QStringList lines;
     lines << Format::ru("Услуга: %1").arg(Format::itemTitle(item));

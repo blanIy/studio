@@ -99,7 +99,7 @@ struct Env {
         auth.logout();
     }
 
-    int clientLink(int userId) const { return st.users().get(userId).getLinkedPersonId(); }
+    int clientLink(int userId) const { return st.queries().users().get(userId).getLinkedPersonId(); }
     void as(const std::string& login, const std::string& password) {
         auth.logout();
         auth.login(login, password, kNow);
@@ -161,15 +161,15 @@ void testAddItemRulesAndPermissions() {
     expectThrows<PermissionDeniedException>([&e] { e.checkout.myItems(); });
 
     e.asClient();
-    const size_t sessionsBefore = e.st.sessions().size();
+    const size_t sessionsBefore = e.st.queries().sessions().size();
     const int id = e.checkout.addItem(e.recording(21, 12), kNow);
-    const OrderItem& item = e.st.orderItems().get(id);
+    const OrderItem& item = e.st.queries().orderItems().get(id);
     assert(item.status() == OrderItemStatus::UNPAID && near(item.data().price, 140.0));
     assert(item.data().serviceName == "Запись трека" && item.data().hasSlot && item.data().slotStart == at(21, 12));
-    assert(e.st.orders().size() == 1 && e.st.openOrderIdOf(e.clientId) == item.getOrderId());
+    assert(e.st.queries().orders().size() == 1 && e.st.orderOps().openOrderIdOf(e.clientId) == item.getOrderId());
     // неоплаченная позиция не занимает слот и не создаёт сессий
-    assert(e.st.sessions().size() == sessionsBefore);
-    assert(e.st.freeSlots(1, 0, at(21, 0), 2.0).front() == at(21, 8));
+    assert(e.st.queries().sessions().size() == sessionsBefore);
+    assert(e.st.schedule().freeSlots(1, 0, at(21, 0), 2.0).front() == at(21, 8));
     assert(e.checkout.unpaidItems().size() == 1 && e.checkout.myItems().size() == 1);
 
     // проверки позиции
@@ -204,13 +204,13 @@ void testAddItemRulesAndPermissions() {
     e.checkout.addItem(e.rental(21, 14), kNow);  // впритык допустимо
     // аренда оборудования входит в цену
     int rentableId = 0;
-    for (int eqId : e.st.rooms().get(1).equipmentIds())
-        if (e.st.equipment().get(eqId).getRentalFee() > 0.0 && e.st.equipment().get(eqId).isWorking()) rentableId = eqId;
+    for (int eqId : e.st.queries().rooms().get(1).equipmentIds())
+        if (e.st.queries().equipment().get(eqId).getRentalFee() > 0.0 && e.st.queries().equipment().get(eqId).isWorking()) rentableId = eqId;
     assert(rentableId != 0);
     n = e.recording(23, 12);
     n.params.rentedEquipmentIds = {rentableId};
     const int withEq = e.checkout.addItem(n, kNow);
-    assert(near(e.st.orderItems().get(withEq).data().price, 140.0 + e.st.equipment().get(rentableId).getRentalFee()));
+    assert(near(e.st.queries().orderItems().get(withEq).data().price, 140.0 + e.st.queries().equipment().get(rentableId).getRentalFee()));
 
     // отключённая услуга недоступна
     e.asAdmin();
@@ -224,8 +224,8 @@ void testAddItemRulesAndPermissions() {
     // скидка клиента
     e.asDiscount();
     const int d = e.checkout.addItem(e.recording(24, 12), kNow);
-    assert(near(e.st.orderItems().get(d).data().price, 126.0));
-    assert(e.st.orders().size() == 2);  // у каждого клиента свой открытый заказ
+    assert(near(e.st.queries().orderItems().get(d).data().price, 126.0));
+    assert(e.st.queries().orders().size() == 2);  // у каждого клиента свой открытый заказ
 }
 
 void testItemLimitAndRemoval() {
@@ -236,7 +236,7 @@ void testItemLimitAndRemoval() {
     expectThrows<ConstraintViolationException>([&e] { e.checkout.addItem(e.rental(14, 10), kNow); });
     assert(e.checkout.unpaidItems().size() == 20);
     for (int id : ids) e.checkout.removeItem(id);
-    assert(e.st.orders().size() == 0 && e.st.orderItems().size() == 0);  // пустой открытый заказ удалён
+    assert(e.st.queries().orders().size() == 0 && e.st.queries().orderItems().size() == 0);  // пустой открытый заказ удалён
     expectThrows<NotFoundException>([&e, &ids] { e.checkout.removeItem(ids.front()); });
 
     // чужую позицию удалить нельзя
@@ -271,10 +271,10 @@ void testFilesAndTemplates() {
     mix = e.mixingOnline(3);
     mix.params.tariffId = 2;
     const int mixId = e.checkout.addItem(mix, kNow);
-    assert(near(e.st.orderItems().get(mixId).data().price, 450.0));
-    assert(e.st.orderItems().get(mixId).data().tariffName == "Мультитрек");
-    assert(e.st.orderItems().get(mixId).data().files[0].sizeBytes == 16);
-    assert(!e.st.orderItems().get(mixId).data().hasSlot);
+    assert(near(e.st.queries().orderItems().get(mixId).data().price, 450.0));
+    assert(e.st.queries().orderItems().get(mixId).data().tariffName == "Мультитрек");
+    assert(e.st.queries().orderItems().get(mixId).data().files[0].sizeBytes == 16);
+    assert(!e.st.queries().orderItems().get(mixId).data().hasSlot);
     // у онлайн-позиции нельзя указывать время
     mix = e.mixingOnline();
     mix.slotStart = at(21, 10);
@@ -299,7 +299,7 @@ void testFilesAndTemplates() {
     off.slotStart = at(22, 10);
     off.details[DetailKey::kTrackTitle] = "Сведение в студии";
     const int offId = e.checkout.addItem(off, kNow);
-    assert(e.st.orderItems().get(offId).data().hasSlot && near(e.st.orderItems().get(offId).data().price, 200.0));
+    assert(e.st.queries().orderItems().get(offId).data().hasSlot && near(e.st.queries().orderItems().get(offId).data().price, 200.0));
     off.params.roomId = 0;
     expectThrows<ValidationException>([&e, &off] { e.checkout.addItem(off, kNow); });  // не выбран зал
 
@@ -311,7 +311,7 @@ void testFilesAndTemplates() {
     lyrics.details[DetailKey::kGenre] = "поп";
     lyrics.details[DetailKey::kMood] = "грустное\nс переносом строки | и разделителем";
     const int lyricsId = e.checkout.addItem(lyrics, kNow);
-    assert(near(e.st.orderItems().get(lyricsId).data().price, 250.0));
+    assert(near(e.st.queries().orderItems().get(lyricsId).data().price, 250.0));
     lyrics.details[DetailKey::kComment] = std::string(1001, 'a');
     expectThrows<ValidationException>([&e, &lyrics] { e.checkout.addItem(lyrics, kNow); });
     lyrics.details.erase(DetailKey::kComment);
@@ -342,19 +342,19 @@ void testFilesAndTemplates() {
     expectThrows<ValidationException>([&e, &gift] { e.checkout.addItem(gift, kNow); });  // зал не тот, что в тарифе
     gift.params.roomId = 0;
     const int giftId = e.checkout.addItem(gift, kNow);
-    assert(e.st.orderItems().get(giftId).data().params.roomId == 2 && near(e.st.orderItems().get(giftId).data().price, 200.0));
+    assert(e.st.queries().orderItems().get(giftId).data().params.roomId == 2 && near(e.st.queries().orderItems().get(giftId).data().price, 200.0));
 
     // актуальная цена следует за тарифом
     e.asAdmin();
     {
-        Tariff t = e.st.services().get(3)->tariff(1);
+        Tariff t = e.st.catalog().services().get(3)->tariff(1);
         t.price = 120.0;
         e.catalog.updateTariff(3, t);
     }
     e.asClient();
-    assert(near(e.checkout.currentPrice(e.st.orderItems().get(offId)), 240.0));
+    assert(near(e.checkout.currentPrice(e.st.queries().orderItems().get(offId)), 240.0));
     assert(near(e.checkout.unpaidTotal({offId}), 240.0));
-    assert(near(e.st.orderItems().get(offId).data().price, 200.0));  // сохранённая цена не меняется до оплаты
+    assert(near(e.st.queries().orderItems().get(offId).data().price, 200.0));  // сохранённая цена не меняется до оплаты
     expectThrows<NotFoundException>([&e] { e.checkout.unpaidTotal({9999}); });
 }
 
@@ -372,39 +372,39 @@ void testCheckoutSuccess() {
 
     MockPaymentGateway gateway;
     PaymentDetails card{"4929 3141 5926 5358", "IVAN PETROV", "12/30", "123"};
-    const size_t sessionsBefore = e.st.sessions().size();
+    const size_t sessionsBefore = e.st.queries().sessions().size();
     const CheckoutResult res = e.checkout.checkout({}, gateway, card, kNow);
     assert(gateway.chargeCount() == 1 && gateway.refundedTransactions().empty());
     assert(card.cardNumber.empty() && card.holder.empty() && card.expiry.empty() && card.cvv.empty());
     assert(near(res.total, 420.0) && res.itemIds.size() == 3 && res.transactionId == "MOCK-1");
-    assert(e.st.openOrderIdOf(e.clientId) == 0);
-    const Order& order = e.st.orders().get(res.orderId);
+    assert(e.st.orderOps().openOrderIdOf(e.clientId) == 0);
+    const Order& order = e.st.queries().orders().get(res.orderId);
     assert(order.getStatus() == OrderStatus::PAID && near(order.getTotal(), 420.0) && order.getCreatedAt() == kNow);
     assert(e.checkout.unpaidItems().empty() && e.checkout.myItems().size() == 3);
 
     // слот: сессия подтверждена, исполнитель подобран по умению, создан проект
-    const OrderItem& r = e.st.orderItems().get(rec);
+    const OrderItem& r = e.st.queries().orderItems().get(rec);
     assert(r.status() == OrderItemStatus::PAID && r.getOrderId() == res.orderId && r.data().sessionId != 0);
-    assert(e.st.sessions().size() == sessionsBefore + 1);
-    const Session& s = *e.st.sessions().get(r.data().sessionId);
+    assert(e.st.queries().sessions().size() == sessionsBefore + 1);
+    const Session& s = *e.st.queries().sessions().get(r.data().sessionId);
     assert(s.status() == SessionStatus::CONFIRMED && s.type() == SessionType::RECORDING && s.start() == at(21, 12));
     assert(s.engineerId() == e.engVolkov && r.data().engineerId == e.engVolkov && s.roomId() == 1);
     assert(near(s.durationHours(), 2.0) && s.clientId() == e.clientId);
-    assert(r.data().projectId != 0 && e.st.projects().get(r.data().projectId).getTitle() == "Мой трек");
-    assert(!e.st.slotIsFree(1, e.clientId, at(21, 13), 1.0));  // слот теперь занят
+    assert(r.data().projectId != 0 && e.st.queries().projects().get(r.data().projectId).getTitle() == "Мой трек");
+    assert(!e.st.schedule().slotIsFree(1, e.clientId, at(21, 13), 1.0));  // слот теперь занят
 
     // онлайн-сведение: проект общий по названию трека, этап «запись», файл скопирован
-    const OrderItem& m = e.st.orderItems().get(mix);
+    const OrderItem& m = e.st.queries().orderItems().get(mix);
     assert(m.data().sessionId == 0 && m.data().projectId == r.data().projectId && m.status() == OrderItemStatus::PAID);
-    assert(e.st.projects().get(m.data().projectId).getStatus() == ProjectStatus::RECORDING);
+    assert(e.st.queries().projects().get(m.data().projectId).getStatus() == ProjectStatus::RECORDING);
     assert(m.data().files.size() == 1 && m.data().files[0].path.rfind("orders/" + std::to_string(res.orderId) + "/", 0) == 0);
     assert(fs::is_regular_file(fs::path(kMedia) / m.data().files[0].path) && m.data().files[0].sizeBytes == 16);
     // релиз: файлы и обложка скопированы, исполнителя нет
-    const OrderItem& d = e.st.orderItems().get(rel);
+    const OrderItem& d = e.st.queries().orderItems().get(rel);
     assert(d.data().files.size() == 2 && d.data().engineerId == 0 && d.data().projectId == 0);
     for (const OrderFile& f : d.data().files) assert(fs::is_regular_file(fs::path(kMedia) / f.path));
     // цена зафиксирована на момент покупки
-    assert(near(e.st.orderItems().get(mix).data().price, 200.0));
+    assert(near(e.st.queries().orderItems().get(mix).data().price, 200.0));
 
     // история клиента
     assert(e.orders.myOrders().size() == 1);
@@ -443,7 +443,7 @@ void testCheckoutUtf8SourceDirectory() {
     MockPaymentGateway gateway;
     PaymentDetails card{"1", "H", "01/30", "1"};
     e.checkout.checkout({itemId}, gateway, card, kNow);
-    const auto& files = e.st.orderItems().get(itemId).data().files;
+    const auto& files = e.st.queries().orderItems().get(itemId).data().files;
     assert(files.size() == 1 && gateway.chargeCount() == 1);
     std::ifstream copied(fs::path(kMedia) / files.front().path, std::ios::binary);
     std::stringstream content;
@@ -456,14 +456,14 @@ void testPartialCheckoutAndDiscount() {
     e.asDiscount();
     const int a = e.checkout.addItem(e.rental(21, 10, 2.0), kNow);  // 40 * 2 * 0.9 = 72
     const int b = e.checkout.addItem(e.distribution(), kNow);       // 80 * 0.9 = 72
-    assert(near(e.st.orderItems().get(a).data().price, 72.0) && near(e.checkout.unpaidTotal(), 144.0));
+    assert(near(e.st.queries().orderItems().get(a).data().price, 72.0) && near(e.checkout.unpaidTotal(), 144.0));
     MockPaymentGateway gateway;
     PaymentDetails card{"1", "H", "01/30", "1"};
     const CheckoutResult res = e.checkout.checkout({b}, gateway, card, kNow);
-    assert(near(res.total, 72.0) && e.st.orderItems().get(b).status() == OrderItemStatus::PAID);
-    assert(e.st.orderItems().get(a).status() == OrderItemStatus::UNPAID);
-    assert(e.st.openOrderIdOf(e.discountClient) == e.st.orderItems().get(a).getOrderId());
-    assert(near(e.st.orders().get(res.orderId).getDiscountPercent(), 10.0));
+    assert(near(res.total, 72.0) && e.st.queries().orderItems().get(b).status() == OrderItemStatus::PAID);
+    assert(e.st.queries().orderItems().get(a).status() == OrderItemStatus::UNPAID);
+    assert(e.st.orderOps().openOrderIdOf(e.discountClient) == e.st.queries().orderItems().get(a).getOrderId());
+    assert(near(e.st.queries().orders().get(res.orderId).getDiscountPercent(), 10.0));
     // чужие позиции оплатить нельзя
     e.asClient();
     PaymentDetails card2{"1", "H", "01/30", "1"};
@@ -473,9 +473,9 @@ void testPartialCheckoutAndDiscount() {
     e.asDiscount();
     PaymentDetails card3{"1", "H", "01/30", "1"};
     const CheckoutResult res2 = e.checkout.checkout({}, gateway, card3, kNow);
-    assert(res2.orderId != res.orderId && near(res2.total, 72.0) && e.st.openOrderIdOf(e.discountClient) == 0);
-    assert(e.st.sessions().get(e.st.orderItems().get(a).data().sessionId)->engineerId() == 0);  // аренда без инженера
-    assert(e.orders.statusText(e.st.orderItems().get(a), kNow) == "Запись назначена");
+    assert(res2.orderId != res.orderId && near(res2.total, 72.0) && e.st.orderOps().openOrderIdOf(e.discountClient) == 0);
+    assert(e.st.queries().sessions().get(e.st.queries().orderItems().get(a).data().sessionId)->engineerId() == 0);  // аренда без инженера
+    assert(e.orders.statusText(e.st.queries().orderItems().get(a), kNow) == "Запись назначена");
     assert(e.orders.myOrders().size() == 2);
 }
 
@@ -484,14 +484,14 @@ void testCheckoutFailuresChangeNothing() {
     e.asClient();
     const int rec = e.checkout.addItem(e.recording(21, 12), kNow);
     const int mix = e.checkout.addItem(e.mixingOnline(1), kNow);
-    const size_t sessions = e.st.sessions().size();
-    const size_t requests = e.st.requests().size();
-    const size_t projects = e.st.projects().size();
+    const size_t sessions = e.st.queries().sessions().size();
+    const size_t requests = e.st.queries().requests().size();
+    const size_t projects = e.st.queries().projects().size();
     const auto unchanged = [&e, &sessions, &requests, &projects, &rec, &mix]() {
-        assert(e.st.sessions().size() == sessions && e.st.requests().size() == requests && e.st.projects().size() == projects);
-        assert(e.st.orderItems().get(rec).status() == OrderItemStatus::UNPAID && e.st.orderItems().get(mix).isUnpaid());
-        assert(e.st.orderItems().get(rec).data().sessionId == 0 && e.st.orderItems().get(rec).data().projectId == 0);
-        assert(e.st.orders().size() == 1 && e.st.openOrderIdOf(e.clientId) == e.st.orderItems().get(rec).getOrderId());
+        assert(e.st.queries().sessions().size() == sessions && e.st.queries().requests().size() == requests && e.st.queries().projects().size() == projects);
+        assert(e.st.queries().orderItems().get(rec).status() == OrderItemStatus::UNPAID && e.st.queries().orderItems().get(mix).isUnpaid());
+        assert(e.st.queries().orderItems().get(rec).data().sessionId == 0 && e.st.queries().orderItems().get(rec).data().projectId == 0);
+        assert(e.st.queries().orders().size() == 1 && e.st.orderOps().openOrderIdOf(e.clientId) == e.st.queries().orderItems().get(rec).getOrderId());
         assert(!fs::exists(fs::path(kMedia) / "orders"));
     };
 
@@ -511,17 +511,17 @@ void testCheckoutFailuresChangeNothing() {
         sd.roomId = 1;
         sd.start = at(21, 13);
         sd.durationHours = 1.0;
-        e.st.confirmSession(e.st.planSession(SessionType::RENTAL, sd, 1));
+        e.st.schedule().confirmSession(e.st.schedule().planSession(SessionType::RENTAL, sd, 1));
     }
     e.asClient();
-    const size_t sessionsAfterForeign = e.st.sessions().size();
-    const size_t projectsAfterForeign = e.st.projects().size();
+    const size_t sessionsAfterForeign = e.st.queries().sessions().size();
+    const size_t projectsAfterForeign = e.st.queries().projects().size();
     MockPaymentGateway gateway;
     PaymentDetails card2{"4111111111111111", "IVAN", "12/30", "123"};
     expectThrows<ScheduleConflictException>([&e, &gateway, &card2] { e.checkout.checkout({}, gateway, card2, kNow); });
     assert(gateway.chargeCount() == 0 && card2.cvv.empty());
-    assert(e.st.sessions().size() == sessionsAfterForeign && e.st.projects().size() == projectsAfterForeign);
-    assert(e.st.orderItems().get(rec).isUnpaid() && e.st.orderItems().get(mix).isUnpaid());
+    assert(e.st.queries().sessions().size() == sessionsAfterForeign && e.st.queries().projects().size() == projectsAfterForeign);
+    assert(e.st.queries().orderItems().get(rec).isUnpaid() && e.st.queries().orderItems().get(mix).isUnpaid());
     // оплатить можно остальное
     e.checkout.removeItem(rec);
     // исчезнувший файл тоже отклоняется до списания
@@ -545,22 +545,22 @@ void testCheckoutRollbackOnFailureInPhaseTwo() {
     e.asClient();
     const int rec = e.checkout.addItem(e.recording(21, 12, 2.0, "Откат"), kNow);
     const int mix = e.checkout.addItem(e.mixingOnline(1, "Откат"), kNow);
-    const size_t sessions = e.st.sessions().size();
-    const size_t requests = e.st.requests().size();
-    const size_t projects = e.st.projects().size();
+    const size_t sessions = e.st.queries().sessions().size();
+    const size_t requests = e.st.queries().requests().size();
+    const size_t projects = e.st.queries().projects().size();
     MockPaymentGateway gateway;
     PaymentDetails card{"4111111111111111", "IVAN", "12/30", "123"};
     expectThrows<FileException>([&e, &gateway, &card] { e.checkout.checkout({}, gateway, card, kNow); });
     // платёж возвращён, всё возвращено в исходное состояние
     assert(gateway.chargeCount() == 1 && gateway.refundedTransactions().size() == 1);
     assert(gateway.refundedTransactions()[0] == "MOCK-1" && card.cvv.empty());
-    assert(e.st.sessions().size() == sessions && e.st.requests().size() == requests && e.st.projects().size() == projects);
-    assert(e.st.orders().size() == 1 && e.st.orders().get(e.st.openOrderIdOf(e.clientId)).getStatus() == OrderStatus::OPEN);
+    assert(e.st.queries().sessions().size() == sessions && e.st.queries().requests().size() == requests && e.st.queries().projects().size() == projects);
+    assert(e.st.queries().orders().size() == 1 && e.st.queries().orders().get(e.st.orderOps().openOrderIdOf(e.clientId)).getStatus() == OrderStatus::OPEN);
     for (int id : {rec, mix}) {
-        assert(e.st.orderItems().get(id).isUnpaid() && e.st.orderItems().get(id).data().sessionId == 0);
-        assert(e.st.orderItems().get(id).getOrderId() == e.st.openOrderIdOf(e.clientId));
+        assert(e.st.queries().orderItems().get(id).isUnpaid() && e.st.queries().orderItems().get(id).data().sessionId == 0);
+        assert(e.st.queries().orderItems().get(id).getOrderId() == e.st.orderOps().openOrderIdOf(e.clientId));
     }
-    assert(e.st.slotIsFree(1, e.clientId, at(21, 12), 2.0));
+    assert(e.st.schedule().slotIsFree(1, e.clientId, at(21, 12), 2.0));
     assert(e.checkout.unpaidItems().size() == 2);
 }
 
@@ -577,7 +577,7 @@ public:
     void refund(const std::string& transactionId, double amount) override {
         ++refundCalls_;
         refundedAmount_ = amount;
-        for (const AuditEntry& entry : studio_.auditLog()) {
+        for (const AuditEntry& entry : studio_.activity().auditLog()) {
             if (entry.getText().find("платёж возвращён") != std::string::npos) prematureSuccess_ = true;
         }
         if (failRefund_) throw RefundProbeFailure("refund unavailable");
@@ -604,7 +604,7 @@ void checkCheckoutRefundOutcome(bool failRefund, bool failAudit) {
     const double total = e.checkout.unpaidTotal();
     RefundProbeGateway gateway(e.st, failRefund);
     if (failAudit) {
-        e.st.setClock([]() -> DateTime { throw RefundProbeFailure("audit unavailable"); });
+        e.st.activity().setClock([]() -> DateTime { throw RefundProbeFailure("audit unavailable"); });
     }
     PaymentDetails card{"4111111111111111", "IVAN", "12/30", "123"};
     bool originalFailure = false;
@@ -634,10 +634,10 @@ void checkCheckoutRefundOutcome(bool failRefund, bool failAudit) {
     assert(originalFailure == !failRefund);
     assert(gateway.refundedTransactions().size() == (failRefund ? 0U : 1U));
     assert(card.cardNumber.empty() && card.holder.empty() && card.expiry.empty() && card.cvv.empty());
-    assert(e.st.orderItems().get(itemId).isUnpaid() && e.st.orders().size() == 1);
+    assert(e.st.queries().orderItems().get(itemId).isUnpaid() && e.st.queries().orders().size() == 1);
     bool successLogged = false;
     bool failureLogged = false;
-    for (const AuditEntry& entry : e.st.auditLog()) {
+    for (const AuditEntry& entry : e.st.activity().auditLog()) {
         successLogged = successLogged || entry.getText().find("платёж возвращён") != std::string::npos;
         failureLogged = failureLogged || entry.getText().find("возврат платежа не подтверждён") != std::string::npos;
     }
@@ -680,14 +680,14 @@ void testOrderServiceQueueAndTasks() {
     expectThrows<ConstraintViolationException>([&e, &rec] { e.orders.assignExecutor(rec, e.engVolkov); });  // слот ведёт сессия
     expectThrows<NotFoundException>([&e, &mix] { e.orders.assignExecutor(mix, 99); });
     e.orders.updateTaskBrief(mix, "Новый бриф", "25.12.2026");
-    assert(e.st.orderItems().get(mix).detail(DetailKey::kComment) == "Новый бриф");
-    assert(e.st.orderItems().get(mix).detail(DetailKey::kDeadline) == "25.12.2026");
+    assert(e.st.queries().orderItems().get(mix).detail(DetailKey::kComment) == "Новый бриф");
+    assert(e.st.queries().orderItems().get(mix).detail(DetailKey::kDeadline) == "25.12.2026");
     expectThrows<ConstraintViolationException>([&e, rec] { e.orders.updateTaskBrief(rec, "", ""); });
     e.asClient();
     expectThrows<PermissionDeniedException>([&e, mix] { e.orders.updateTaskBrief(mix, "", ""); });
     e.asAdmin();
     e.orders.assignExecutor(mix, e.engKim);
-    assert(e.st.orderItems().get(mix).data().engineerId == e.engKim);
+    assert(e.st.queries().orderItems().get(mix).data().engineerId == e.engKim);
     e.orders.assignExecutor(rel, e.engVolkov);  // у дистрибуции требований к умениям нет
     e.orders.assignExecutor(rel, e.engKim);
 
@@ -708,23 +708,23 @@ void testOrderStatusFlow() {
     PaymentDetails card{"1", "H", "01/30", "1"};
     e.checkout.checkout({}, gateway, card, kNow);
     e.asAdmin();
-    expectThrows<ConstraintViolationException>([&e, &mix] { e.st.orderItemMutable(mix).start(); });  // без исполнителя
+    expectThrows<ConstraintViolationException>([&e, &mix] { e.st.orderOps().orderItemMutable(mix).start(); });  // без исполнителя
     e.orders.assignExecutor(mix, e.engKim);
     e.asKim();
     e.orders.startWork(mix);
-    assert(e.st.orderItems().get(mix).status() == OrderItemStatus::IN_PROGRESS);
+    assert(e.st.queries().orderItems().get(mix).status() == OrderItemStatus::IN_PROGRESS);
     expectThrows<InvalidStatusTransitionException>([&e, &mix] { e.orders.startWork(mix); });
     e.orders.finishWork(mix, at(11, 10));
-    assert(e.st.orderItems().get(mix).status() == OrderItemStatus::DONE && e.st.orderItems().get(mix).data().completedAt == at(11, 10));
+    assert(e.st.queries().orderItems().get(mix).status() == OrderItemStatus::DONE && e.st.queries().orderItems().get(mix).data().completedAt == at(11, 10));
     expectThrows<InvalidStatusTransitionException>([&e, &mix] { e.orders.finishWork(mix, at(11, 11)); });
     assert(e.orders.myTasks().size() == 1 && e.orders.myTasks()[0]->status() == OrderItemStatus::DONE);
     e.asAdmin();
     assert(e.orders.queue().size() == 1);
     e.orders.adminFinish(rel, at(12, 9));
-    assert(e.st.orderItems().get(rel).status() == OrderItemStatus::DONE && e.orders.queue().empty());
+    assert(e.st.queries().orderItems().get(rel).status() == OrderItemStatus::DONE && e.orders.queue().empty());
     expectThrows<InvalidStatusTransitionException>([&e, &mix] { e.orders.assignExecutor(mix, e.engKim); });
     e.asClient();
-    assert(e.orders.statusText(e.st.orderItems().get(mix), at(12, 0)) == "Выполнено");
+    assert(e.orders.statusText(e.st.queries().orderItems().get(mix), at(12, 0)) == "Выполнено");
 }
 
 void testReferentialGuards() {
@@ -744,12 +744,12 @@ void testReferentialGuards() {
     e.asAdmin();
     expectThrows<ConstraintViolationException>([&e] { e.catalog.removeService(1); });
     e.catalog.setActive(1, false);  // отключить можно
-    const int projectId = e.st.orderItems().get(rec).data().projectId;
-    expectThrows<ConstraintViolationException>([&e, &projectId] { e.st.removeProject(projectId); });
-    expectThrows<ConstraintViolationException>([&e] { e.st.removeClient(e.clientId); });
+    const int projectId = e.st.queries().orderItems().get(rec).data().projectId;
+    expectThrows<ConstraintViolationException>([&e, &projectId] { e.st.people().removeProject(projectId); });
+    expectThrows<ConstraintViolationException>([&e] { e.st.people().removeClient(e.clientId); });
     // услуга без заказов удаляется
     e.catalog.removeService(2);
-    assert(e.st.services().size() == 6);
+    assert(e.st.catalog().services().size() == 6);
 }
 
 void testPersistence() {
@@ -779,14 +779,14 @@ void testPersistence() {
     Storage::save(e.st, path);
     Studio loaded;
     Storage::load(loaded, path);
-    assert(loaded.orders().size() == e.st.orders().size() && loaded.orderItems().size() == e.st.orderItems().size());
-    for (const auto& item : e.st.orderItems()) {
-        const OrderItem& other = loaded.orderItems().get(item.getId());
+    assert(loaded.queries().orders().size() == e.st.queries().orders().size() && loaded.queries().orderItems().size() == e.st.queries().orderItems().size());
+    for (const auto& item : e.st.queries().orderItems()) {
+        const OrderItem& other = loaded.queries().orderItems().get(item.getId());
         assert(other.toRecord() == item.toRecord());
         assert(other.data().details == item.data().details && other.data().files.size() == item.data().files.size());
     }
-    assert(loaded.orderItems().get(lyricsId).detail(DetailKey::kComment) == lyrics.details[DetailKey::kComment]);
-    assert(loaded.openOrderIdOf(e.clientId) == e.st.openOrderIdOf(e.clientId));
+    assert(loaded.queries().orderItems().get(lyricsId).detail(DetailKey::kComment) == lyrics.details[DetailKey::kComment]);
+    assert(loaded.orderOps().openOrderIdOf(e.clientId) == e.st.orderOps().openOrderIdOf(e.clientId));
     const std::string path2 = kTmp + "/orders2.db";
     Storage::save(loaded, path2);
     std::ifstream a(path);
@@ -808,7 +808,7 @@ void testPersistence() {
         out.close();
         Studio untouched;
         seedDemoData(untouched);
-        const size_t before = untouched.orders().size();
+        const size_t before = untouched.queries().orders().size();
         bool caught = false;
         try {
             Storage::load(untouched, kTmp + "/bad.db");
@@ -816,7 +816,7 @@ void testPersistence() {
         catch (const DataCorruptionException&) {
             caught = true;
         }
-        assert(caught && untouched.orders().size() == before);
+        assert(caught && untouched.queries().orders().size() == before);
     };
     corruptAndLoad("|UNPAID|", "|PAID|");
     corruptAndLoad("ORDERITEM|1|", "ORDERITEM|1|0|");  // лишнее поле

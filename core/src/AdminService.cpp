@@ -27,165 +27,165 @@ void AdminService::updateClient(int clientId, const std::string& name, const std
                                 const std::string& email, const std::string& bandName, double discountPercent) {
     auth_.require(Permission::ManageClients);
     // Проверяем на копии: при ошибке данные клиента не меняются.
-    Client draft = studio_.clients().get(clientId);
+    Client draft = studio_.queries().clients().get(clientId);
     draft.setName(name);
     draft.setPhone(phone);
     draft.setEmail(email);
     draft.setBandName(bandName);
     draft.setDiscountPercent(discountPercent);
-    studio_.clientMutable(clientId) = draft;
-    studio_.audit(AuditCategory::PEOPLE, std::format("Изменены данные клиента #{}", std::to_string(clientId)));
+    studio_.people().clientMutable(clientId) = draft;
+    studio_.activity().audit(AuditCategory::PEOPLE, std::format("Изменены данные клиента #{}", std::to_string(clientId)));
 }
 
 void AdminService::removeClient(int clientId) {
     auth_.require(Permission::ManageClients);
-    studio_.removeClient(clientId);
+    studio_.people().removeClient(clientId);
 }
 
 int AdminService::addEngineer(const EngineerForm& form) {
     auth_.require(Permission::ManageStaff);
     SoundEngineer e(0, form.name, form.phone, form.email, form.skills, EngineerRates{form.payRatePerHour, form.perTrackPercent}, form.experienceYears);
-    return studio_.registerEngineer(std::move(e));
+    return studio_.people().registerEngineer(std::move(e));
 }
 
 void AdminService::updateEngineer(int engineerId, const EngineerForm& form) {
     auth_.require(Permission::ManageStaff);
-    SoundEngineer draft = studio_.engineers().get(engineerId);
+    SoundEngineer draft = studio_.queries().engineers().get(engineerId);
     fillEngineer(draft, form);
-    studio_.engineerMutable(engineerId) = draft;
-    studio_.audit(AuditCategory::PEOPLE, std::format("Изменены данные звукорежиссёра #{} (ставка {}, за трек {}%)",
+    studio_.people().engineerMutable(engineerId) = draft;
+    studio_.activity().audit(AuditCategory::PEOPLE, std::format("Изменены данные звукорежиссёра #{} (ставка {}, за трек {}%)",
         std::to_string(engineerId), util::num(form.payRatePerHour), util::num(form.perTrackPercent)));
 }
 
 void AdminService::removeEngineer(int engineerId) {
     auth_.require(Permission::ManageStaff);
-    studio_.removeEngineer(engineerId);
+    studio_.people().removeEngineer(engineerId);
 }
 
 int AdminService::addProducer(const std::string& name, const std::string& phone, const std::string& email,
                               const std::string& genreFocus, double hourlyRate) {
     auth_.require(Permission::ManageStaff);
-    return studio_.registerProducer(Producer(0, name, phone, email, genreFocus, hourlyRate));
+    return studio_.people().registerProducer(Producer(0, name, phone, email, genreFocus, hourlyRate));
 }
 
 void AdminService::updateProducer(int producerId, const std::string& name, const std::string& phone,
                                   const std::string& email, const std::string& genreFocus, double hourlyRate) {
     auth_.require(Permission::ManageStaff);
-    Producer draft = studio_.producers().get(producerId);
+    Producer draft = studio_.queries().producers().get(producerId);
     draft.setName(name);
     draft.setPhone(phone);
     draft.setEmail(email);
     draft.setGenreFocus(genreFocus);
     draft.setHourlyRate(hourlyRate);
-    studio_.producerMutable(producerId) = draft;
-    studio_.audit(AuditCategory::PEOPLE, std::format("Изменены данные продюсера #{}", std::to_string(producerId)));
+    studio_.people().producerMutable(producerId) = draft;
+    studio_.activity().audit(AuditCategory::PEOPLE, std::format("Изменены данные продюсера #{}", std::to_string(producerId)));
 }
 
 void AdminService::removeProducer(int producerId) {
     auth_.require(Permission::ManageStaff);
-    studio_.removeProducer(producerId);
+    studio_.people().removeProducer(producerId);
 }
 
 int AdminService::addRoom(const std::string& name, double recordingRate, double rentalRate) {
     auth_.require(Permission::ManageRooms);
-    return studio_.registerRoom(StudioRoom(0, name, recordingRate, rentalRate));
+    return studio_.people().registerRoom(StudioRoom(0, name, recordingRate, rentalRate));
 }
 
 void AdminService::updateRoomRates(int roomId, double recordingRate, double rentalRate) {
     auth_.require(Permission::ManageRooms);
-    StudioRoom draft = studio_.rooms().get(roomId);
+    StudioRoom draft = studio_.queries().rooms().get(roomId);
     draft.setRecordingRate(recordingRate);
     draft.setRentalRate(rentalRate);
-    studio_.roomMutable(roomId) = draft;
-    studio_.audit(AuditCategory::EQUIPMENT, std::format("Изменены цены зала #{}: запись {}, аренда {}", std::to_string(roomId), util::num(recordingRate), util::num(rentalRate)));
+    studio_.people().roomMutable(roomId) = draft;
+    studio_.activity().audit(AuditCategory::EQUIPMENT, std::format("Изменены цены зала #{}: запись {}, аренда {}", std::to_string(roomId), util::num(recordingRate), util::num(rentalRate)));
 }
 
 void AdminService::removeRoom(int roomId) {
     auth_.require(Permission::ManageRooms);
-    studio_.removeRoom(roomId);
+    studio_.people().removeRoom(roomId);
 }
 
 int AdminService::addEquipment(const std::string& model, EquipmentType type, double rentalFee, bool critical) {
     auth_.require(Permission::ManageEquipment);
-    return studio_.registerEquipment(Equipment(0, model, type, rentalFee, critical));
+    return studio_.people().registerEquipment(Equipment(0, model, type, rentalFee, critical));
 }
 
 void AdminService::removeEquipment(int equipmentId) {
     auth_.require(Permission::ManageEquipment);
-    studio_.removeEquipment(equipmentId);
+    studio_.people().removeEquipment(equipmentId);
 }
 
 void AdminService::installEquipment(int roomId, int equipmentId) {
     auth_.require(Permission::ManageEquipment);
-    studio_.installEquipment(roomId, equipmentId);
+    studio_.people().installEquipment(roomId, equipmentId);
 }
 
 void AdminService::uninstallEquipment(int roomId, int equipmentId) {
     auth_.require(Permission::ManageEquipment);
-    studio_.uninstallEquipment(roomId, equipmentId);
+    studio_.people().uninstallEquipment(roomId, equipmentId);
 }
 
 void AdminService::repairEquipment(int equipmentId) {
     auth_.require(Permission::ManageEquipment);
-    studio_.repairEquipment(equipmentId);
+    studio_.people().repairEquipment(equipmentId);
 }
 
 int AdminService::createProject(int clientId, const std::string& title, const std::string& genre) {
     auth_.require(Permission::ManageProjects);
-    return studio_.createProject(Project(0, clientId, title, genre));
+    return studio_.people().createProject(Project(0, clientId, title, genre));
 }
 
 void AdminService::advanceProject(int projectId, ProjectStatus next) {
     auth_.require(Permission::ManageProjects);
-    studio_.advanceProject(projectId, next);
+    studio_.people().advanceProject(projectId, next);
 }
 
 void AdminService::removeProject(int projectId) {
     auth_.require(Permission::DeleteTracks);  // удаление данных: только администратор
-    studio_.removeProject(projectId);
+    studio_.people().removeProject(projectId);
 }
 
 void AdminService::rescheduleSession(int sessionId, const DateTime& newStart, const std::string& reason,
                                      const DateTime& now) {
     auth_.require(Permission::PlanSessions);
-    studio_.rescheduleSession(sessionId, newStart, reason, now);
+    studio_.schedule().rescheduleSession(sessionId, newStart, reason, now);
 }
 
 void AdminService::reassignSession(int sessionId, int newEngineerId, const std::string& reason, const DateTime& now) {
     auth_.require(Permission::PlanSessions);
-    studio_.reassignSession(sessionId, newEngineerId, reason, now);
+    studio_.schedule().reassignSession(sessionId, newEngineerId, reason, now);
 }
 
 void AdminService::cancelSession(int sessionId, const std::string& reason, const DateTime& now) {
     auth_.require(Permission::PlanSessions);
-    studio_.cancelSessionByAdmin(sessionId, reason, now);
+    studio_.schedule().cancelSessionByAdmin(sessionId, reason, now);
 }
 
 void AdminService::resetPassword(int userId, const std::string& newPassword) {
     auth_.require(Permission::ManageUsers);
-    User& user = studio_.usersMutable().get(userId);
+    User& user = studio_.queries().usersMutable().get(userId);
     if (auto violations = PasswordPolicy::validatePassword(user.getLogin(), newPassword, newPassword); !violations.empty()) throw WeakPasswordException(std::move(violations));
     const std::string salt = PasswordHasher::generateSalt();
     user.setCredentials(salt, PasswordHasher::hash(newPassword, salt));
     user.resetFailures();
-    studio_.audit(AuditCategory::ACCOUNT, std::format("Администратор сменил пароль учётной записи #{}", std::to_string(userId)));
+    studio_.activity().audit(AuditCategory::ACCOUNT, std::format("Администратор сменил пароль учётной записи #{}", std::to_string(userId)));
 }
 
 void AdminService::removeUser(int userId) {
     using enum Role;
     auth_.require(Permission::ManageUsers);
-    const User& user = studio_.users().get(userId);
+    const User& user = studio_.queries().users().get(userId);
     if (const User* current = auth_.currentUser(); current != nullptr && current->getId() == userId)
         throw ConstraintViolationException("нельзя удалить учётную запись, под которой вы вошли");
     if (user.getRole() == ADMIN) {
         std::size_t admins = 0;
-        for (const User& u : studio_.users())
+        for (const User& u : studio_.queries().users())
             if (u.getRole() == ADMIN) ++admins;
         if (admins <= 1) throw ConstraintViolationException("нельзя удалить последнего администратора");
     }
     if (user.getRole() == CLIENT)
         throw ConstraintViolationException("учётная запись клиента удаляется вместе с клиентом");
     const std::string login = user.getLogin();
-    studio_.usersMutable().remove(userId);
-    studio_.audit(AuditCategory::ACCOUNT, std::format("Удалена учётная запись #{} ({})", std::to_string(userId), login));
+    studio_.queries().usersMutable().remove(userId);
+    studio_.activity().audit(AuditCategory::ACCOUNT, std::format("Удалена учётная запись #{} ({})", std::to_string(userId), login));
 }

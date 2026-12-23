@@ -102,8 +102,8 @@ void RoomsPage::refresh() {
     clearRoomCards();
 
     const Studio& st = context_.studio();
-    const auto& roomsRepo = st.rooms();
-    const auto& eqRepo = st.equipment();
+    const auto& roomsRepo = st.queries().rooms();
+    const auto& eqRepo = st.queries().equipment();
 
     std::vector<const Equipment*> rentalItems;
     for (const Equipment& eq : eqRepo) {
@@ -164,7 +164,7 @@ void RoomsPage::refresh() {
     }
 }
 void RoomsPage::appendEquipment(QVBoxLayout* cardLayout, QWidget* card, const StudioRoom& room) const {
-    const auto& eqRepo = context_.studio().equipment();
+    const auto& eqRepo = context_.studio().queries().equipment();
     if (const auto& eqIds = room.equipmentIds(); eqIds.empty()) {
         auto* noneLbl = new QLabel(QString::fromUtf8("• Оборудование не закреплено"), card);
         noneLbl->setProperty("role", QStringLiteral("caption"));

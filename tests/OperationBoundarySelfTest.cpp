@@ -14,6 +14,46 @@ public:
     HandlerError() : std::runtime_error("handler") {}
 };
 
+class OpaqueBoundaryException : public std::exception {
+public:
+    const char* what() const noexcept override { return "opaque callback error"; }
+};
+
+template <typename Error>
+bool handlesStandardError() {
+    bool handled = false;
+    const bool success = operation::run([]() { throw Error(); }, [&handled](const std::exception& error) {
+        handled = dynamic_cast<const Error*>(&error) != nullptr;
+    });
+    return !success && handled;
+}
+
+bool checkSupportedErrors() {
+    const bool standard = handlesStandardError<std::bad_alloc>() && handlesStandardError<std::bad_cast>() &&
+        handlesStandardError<std::bad_typeid>() && handlesStandardError<std::bad_exception>() &&
+        handlesStandardError<std::bad_function_call>() && handlesStandardError<std::bad_weak_ptr>() &&
+        handlesStandardError<std::bad_optional_access>() && handlesStandardError<std::bad_variant_access>();
+    bool domainHandled = false;
+    operation::run([]() { throw ValidationException("domain test"); }, [&domainHandled](const std::exception& error) {
+        domainHandled = dynamic_cast<const ValidationException*>(&error) != nullptr;
+    });
+    bool systemHandled = false;
+    operation::run([]() { throw std::system_error(std::make_error_code(std::errc::io_error)); },
+        [&systemHandled](const std::exception& error) {
+            const auto* system = dynamic_cast<const std::system_error*>(&error);
+            systemHandled = system && system->code() == std::make_error_code(std::errc::io_error);
+        });
+    bool logicHandled = false;
+    operation::run([]() { throw std::invalid_argument("test"); }, [&logicHandled](const std::exception&) { logicHandled = true; });
+    bool opaquePropagated = false;
+    try {
+        operation::run([]() { throw OpaqueBoundaryException(); }, [](const std::exception&) { std::cerr << "unexpected handler invocation\n"; });
+    } catch (const OpaqueBoundaryException&) {
+        opaquePropagated = true;
+    }
+    return standard && domainHandled && systemHandled && logicHandled && opaquePropagated;
+}
+
 [[noreturn]] void failWithCompensation() {
     try {
         throw ActionError();
@@ -30,7 +70,7 @@ bool checkBoundaries() {
     if (actions != 1 || errors != 0) return false;
 
     bool derivedPreserved = false;
-    if (operation::run([]() { throw ActionError(); }, [&derivedPreserved](const std::exception& error) {
+    if (operation::run<ActionError>([]() { throw ActionError(); }, [&derivedPreserved](const std::exception& error) {
         derivedPreserved = dynamic_cast<const ActionError*>(&error) != nullptr;
     })) return false;
     if (!derivedPreserved) return false;
@@ -45,7 +85,7 @@ bool checkBoundaries() {
 
     bool handlerPropagated = false;
     try {
-        operation::run([]() { throw ActionError(); }, [](const std::exception&) { throw HandlerError(); });
+        operation::run<ActionError>([]() { throw ActionError(); }, [](const std::exception&) { throw HandlerError(); });
     } catch (const HandlerError&) {
         handlerPropagated = true;
     }
@@ -65,7 +105,7 @@ bool checkBoundaries() {
 }
 
 int main() {
-    if (checkBoundaries()) return 0;
+    if (checkBoundaries() && checkSupportedErrors()) return 0;
     std::cerr << "Operation boundary regression\n";
     return 1;
 }

@@ -30,11 +30,11 @@ constexpr std::array<AudioSeed, 7> kAudio{{
 }};
 
 const User* demoClient(const Studio& studio, const AudioSeed& audio) {
-    const User* user = studio.users().findIf([&audio](const User& candidate) {
+    const User* user = studio.queries().users().findIf([&audio](const User& candidate) {
         return candidate.getRole() == Role::CLIENT && candidate.getLogin() == audio.clientLogin;
     });
     if (!user) return nullptr;
-    const Client* client = studio.clients().find(user->getLinkedPersonId());
+    const Client* client = studio.queries().clients().find(user->getLinkedPersonId());
     return client && client->getEmail() == audio.clientEmail ? user : nullptr;
 }
 
@@ -50,37 +50,36 @@ bool addAudio(Studio& studio, const AudioSeed& audio, const std::filesystem::pat
 
     // Dedicated demo projects leave existing orders, project stages and user tracks untouched.
     const std::string projectTitle = "Аудио: " + std::string(audio.title);
-    const Project* existingProject = studio.projects().findIf([clientId, &projectTitle](const Project& project) {
+    const Project* existingProject = studio.queries().projects().findIf([clientId, &projectTitle](const Project& project) {
         return project.getClientId() == clientId && project.getTitle() == projectTitle;
     });
     int projectId = existingProject ? existingProject->getId() : 0;
-    const Track* existingTrack = existingProject ? studio.tracks().findIf([projectId, &audio](const Track& track) {
+    if (const Track* existingTrack = existingProject ? studio.queries().tracks().findIf([projectId, &audio](const Track& track) {
         return track.getProjectId() == projectId && track.getTitle() == audio.title && track.getVersion() == audio.version;
-    }) : nullptr;
-    if (existingTrack) {
+    }) : nullptr; existingTrack != nullptr) {
         const bool oldDate = existingTrack->getAddedAt() == DateTime(2000, 1, 1);
-        const bool oldNote = existingTrack->getNote() == "Аудиоматериал из пользовательского набора Stage10";
-        if (oldDate || oldNote) {
+        if (const bool oldNote = existingTrack->getNote() == "Аудиоматериал из пользовательского набора Stage10";
+            oldDate || oldNote) {
             Track repaired(existingTrack->getId(), TrackOwnership{projectId, existingTrack->getUploadedByUserId()},
                 existingTrack->getTitle(), existingTrack->getVersion(), existingTrack->getRelativePath(),
                 TrackTiming{existingTrack->getDurationSeconds(), oldDate ? DateTime::now() : existingTrack->getAddedAt()},
                 oldNote ? "" : existingTrack->getNote());
-            studio.tracksMutable().get(repaired.getId()) = std::move(repaired);
+            studio.queries().tracksMutable().get(repaired.getId()) = std::move(repaired);
         }
         return false;
     }
     if (!existingProject) {
         const ProjectStatus stage = audio.version == TrackVersion::MASTER ? ProjectStatus::MIXING : ProjectStatus::RECORDING;
-        projectId = studio.createProject(Project(0, clientId, projectTitle, "демонстрация", stage));
+        projectId = studio.people().createProject(Project(0, clientId, projectTitle, "демонстрация", stage));
     }
-    studio.addTrack(Track(0, TrackOwnership{projectId, uploaderId}, std::string(audio.title), audio.version,
+    studio.people().addTrack(Track(0, TrackOwnership{projectId, uploaderId}, std::string(audio.title), audio.version,
                          relativePath, TrackTiming{*seconds, DateTime::now()}, ""));
     return true;
 }
 }
 
 int seedDemoMedia(Studio& studio, const std::filesystem::path& mediaDirectory) {
-    const User* engineer = studio.users().findIf([](const User& user) {
+    const User* engineer = studio.queries().users().findIf([](const User& user) {
         return user.getLogin() == "maria_kim" && user.getRole() == Role::ENGINEER;
     });
     if (!engineer) return 0;

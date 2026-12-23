@@ -47,16 +47,16 @@ void ProjectsPage::refresh() {
         if (b->property("adminOnly").toBool()) b->setVisible(role == Role::ADMIN);
 
     std::vector<const Project*> list;
-    if (role == Role::CLIENT) list = context_.studio().projectsOfClient(context_.currentPersonId());
-    else if (role == Role::ENGINEER) list = context_.studio().projectsOfEngineer(context_.currentPersonId());
+    if (role == Role::CLIENT) list = context_.studio().queries().projectsOfClient(context_.currentPersonId());
+    else if (role == Role::ENGINEER) list = context_.studio().queries().projectsOfEngineer(context_.currentPersonId());
     else
-        for (const Project& p : context_.studio().projects()) list.push_back(&p);
+        for (const Project& p : context_.studio().queries().projects()) list.push_back(&p);
 
     table_->setRowCount(static_cast<int>(list.size()));
     int row = 0;
     for (const Project* p : list) {
         std::size_t tracks = 0;
-        for (const Track& t : context_.studio().tracks())
+        for (const Track& t : context_.studio().queries().tracks())
             if (t.getProjectId() == p->getId()) ++tracks;
         ui::setCell(table_, row, 0, Format::qs(p->getTitle()), p->getId());
         ui::setCell(table_, row, 1, Format::qs(p->getGenre()));
@@ -74,7 +74,7 @@ int ProjectsPage::selectedId() const {
 
 void ProjectsPage::createProject() {
     std::vector<std::pair<QString, QVariant>> clients;
-    for (const Client& c : context_.studio().clients()) clients.emplace_back(Format::qs(c.getName()), c.getId());
+    for (const Client& c : context_.studio().queries().clients()) clients.emplace_back(Format::qs(c.getName()), c.getId());
     FormDialog dlg(Format::ru("Новый проект"), this);
     const auto* client = dlg.addCombo(Format::ru("Клиент"), clients);
     const auto* title = dlg.addText(Format::ru("Название"));
@@ -86,7 +86,7 @@ void ProjectsPage::createProject() {
 void ProjectsPage::advance() {
     const int id = selectedId();
     if (id == 0) return ui::info(this, Format::ru("Проекты"), Format::ru("Выберите проект в таблице."));
-    const ProjectStatus current = context_.studio().projects().get(id).getStatus();
+    const ProjectStatus current = context_.studio().queries().projects().get(id).getStatus();
     if (current == ProjectStatus::MASTERED) return ui::info(this, Format::ru("Проекты"), Format::ru("Проект уже на финальном этапе."));
     const auto next = static_cast<ProjectStatus>(static_cast<int>(current) + 1);
     if (ui::guarded(this, [this, &id, &next]() { context_.admin().advanceProject(id, next); })) emit dataChanged();

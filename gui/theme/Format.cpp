@@ -70,30 +70,30 @@ QDate toQDate(const DateTime& dt) {
 }
 
 QString clientName(const Studio& st, int id) {
-    const Client* c = st.clients().find(id);
+    const Client* c = st.queries().clients().find(id);
     return c ? qs(c->getName()) : ru("Клиент #%1").arg(id);
 }
 
 QString engineerName(const Studio& st, int id) {
     if (id == 0) return ru("не назначен");
-    const SoundEngineer* e = st.engineers().find(id);
+    const SoundEngineer* e = st.queries().engineers().find(id);
     return e ? qs(e->getName()) : ru("Звукорежиссёр #%1").arg(id);
 }
 
 QString roomName(const Studio& st, int id) {
-    const StudioRoom* r = st.rooms().find(id);
+    const StudioRoom* r = st.queries().rooms().find(id);
     return r ? qs(r->getName()) : ru("Зал #%1").arg(id);
 }
 
 QString producerName(const Studio& st, int id) {
     if (id == 0) return ru("без продюсера");
-    const Producer* p = st.producers().find(id);
+    const Producer* p = st.queries().producers().find(id);
     return p ? qs(p->getName()) : ru("Продюсер #%1").arg(id);
 }
 
 QString projectTitle(const Studio& st, int id) {
     if (id == 0) return ru("без проекта");
-    const Project* p = st.projects().find(id);
+    const Project* p = st.queries().projects().find(id);
     return p ? qs(p->getTitle()) : ru("Проект #%1").arg(id);
 }
 
