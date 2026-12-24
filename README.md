@@ -82,4 +82,4 @@ console/        консольный интерфейс
 
 ## SonarCloud
 
-Статический анализ проекта выполняется в SonarCloud. Ссылка на проект зависит от настроек репозитория.
+https://sonarcloud.io/project/issues?id=blanIy_studio&s=IMPACT_RANK&issueStatuses=OPEN%2CCONFIRMED
