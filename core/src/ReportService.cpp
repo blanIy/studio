@@ -271,8 +271,8 @@ EfficiencyReport ReportService::efficiency(const DateTime& from, const DateTime&
     rep.actual = measure(actual, rep.sessionsConsidered, 0);
     for (const auto& [key, spans] : actual) {
         const DayStats stats = dayStats(spans);
-        rep.actualDays.push_back({key.first, DateTime::fromMinutes(key.second),
-            static_cast<int>(spans.size()), stats.presence(), stats.minutes});
+        rep.actualDays.emplace_back(key.first, DateTime::fromMinutes(key.second),
+            static_cast<int>(spans.size()), stats.presence(), stats.minutes);
     }
 
     for (const bool smart : {true, false}) {
