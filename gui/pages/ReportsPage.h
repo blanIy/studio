@@ -29,6 +29,7 @@ private:
     void fillResult(const DateTime& from, const DateTime& to);
     void fillEfficiency(const DateTime& from, const DateTime& to);
     void fillFailures(const DateTime& from, const DateTime& to);
+    void fillEngineerDays(const EfficiencyReport& report);
 
     AppContext& context_;
     ThemeManager& themeManager_;
@@ -42,6 +43,7 @@ private:
     QLabel* payrollTotal_ = nullptr;
     QLabel* resultLabel_ = nullptr;
     QTableWidget* efficiency_ = nullptr;
+    QTableWidget* engineerDays_ = nullptr;
     QLabel* efficiencySummary_ = nullptr;
     QTableWidget* failures_ = nullptr;
     PayrollSheet sheet_;

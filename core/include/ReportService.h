@@ -88,10 +88,19 @@ struct EfficiencyMetrics {
 
 // Сравнение трёх способов распределить одни и те же сессии периода по звукорежиссёрам.
 // Сессии обрабатываются в порядке создания (по id), как они приходили в студию.
+struct EngineerDayReport {
+    int engineerId = 0;
+    DateTime day;
+    int sessions = 0;
+    long long presenceMinutes = 0;
+    long long loadMinutes = 0;
+};
+
 struct EfficiencyReport {
     DateTime from;
     DateTime to;
     int sessionsConsidered = 0;
+    std::vector<EngineerDayReport> actualDays;
     EfficiencyMetrics actual;  // как назначено сейчас
     EfficiencyMetrics smart;   // умный подбор (pickEngineer)
     EfficiencyMetrics naive;   // первый свободный по номеру

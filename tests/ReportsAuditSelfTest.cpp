@@ -303,6 +303,19 @@ void testEfficiency() {
     assert(rep.smart.presenceMinutes == 150 && rep.smart.idleMinutes == 30 && rep.smart.loadMinutes == 120);
     assert(rep.smart.unassigned == 0 && rep.naive.unassigned == 0);
     assert(rep.engineerDaysSaved == 1 && rep.presenceSavedMinutes == -30 && rep.idleSavedMinutes == -30);
+    assert(rep.actualDays.size() == static_cast<std::size_t>(rep.actual.engineerDays));
+    long long work = 0;
+    long long presence = 0;
+    int count = 0;
+    for (const EngineerDayReport& day : rep.actualDays) {
+        assert(day.day == at(20, 0));
+        assert(day.engineerId == a || day.engineerId == b);
+        work += day.loadMinutes;
+        presence += day.presenceMinutes;
+        count += day.sessions;
+    }
+    assert(work == rep.actual.loadMinutes && presence == rep.actual.presenceMinutes);
+    assert(count == rep.sessionsConsidered);
     // широкий период видит и дальнюю сессию
     const EfficiencyReport wide = reports.efficiency(at(20, 0), at(26, 0));
     assert(wide.sessionsConsidered == 3);

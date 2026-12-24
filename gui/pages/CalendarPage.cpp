@@ -57,6 +57,15 @@ namespace {
     constexpr int kTimeColWidth = 64;
     constexpr int kSlotHeight = 24;
 
+    std::vector<int> visibleRoomIds(const std::vector<const Session*>& sessions) {
+        std::vector<int> ids;
+        for (const Session* session : sessions) ids.push_back(session->roomId());
+        std::ranges::sort(ids);
+        const auto duplicates = std::ranges::unique(ids);
+        ids.erase(duplicates.begin(), duplicates.end());
+        return ids;
+    }
+
 }
 
 WeekScheduleGrid::WeekScheduleGrid(AppContext& context, ThemeManager& themeManager, QWidget* parent)
@@ -90,6 +99,7 @@ void WeekScheduleGrid::setFreeSlotsEnabled(bool enabled, int roomId, int enginee
 
 void WeekScheduleGrid::refreshData() {
     visibleSessions_.clear();
+    setMinimumWidth(760);
     const User* user = context_.auth().currentUser();
     if (!user || !weekStart_.isValid()) {
         recomputeFreeSlots();
@@ -117,6 +127,9 @@ void WeekScheduleGrid::refreshData() {
         }
         visibleSessions_.push_back(s);
     }
+    const auto rooms = visibleRoomIds(visibleSessions_);
+    const int lanes = std::max(1, static_cast<int>(rooms.size()));
+    setMinimumWidth(lanes == 1 ? 760 : kTimeColWidth + 7 * lanes * 128);
 
     recomputeFreeSlots();
     update();
@@ -652,6 +665,8 @@ void WeekScheduleGrid::drawFreeSlots(QPainter& painter, qreal gridLeft, qreal gr
 }
 
 void WeekScheduleGrid::drawSessionBlocks(QPainter& painter, qreal gridLeft, qreal gridTop, qreal colWidth, const QColor& onAccentCol) {
+    const auto rooms = visibleRoomIds(visibleSessions_);
+    const qreal laneWidth = colWidth / std::max(1, static_cast<int>(rooms.size()));
     const Studio& st = context_.studio();
     QFont blockTitleFont = font();
     blockTitleFont.setPointSize(8);
@@ -666,13 +681,14 @@ void WeekScheduleGrid::drawSessionBlocks(QPainter& painter, qreal gridLeft, qrea
         if (dIdx < 0 || dIdx >= 7) continue;
 
         const int startM = s->start().minuteOfDay();
-        const int endM = s->end().minuteOfDay();
+        const int endM = startM + static_cast<int>(std::llround(s->durationHours() * 60.0));
         const int clampedStart = std::max(startM, kStartMinutes);
         const int clampedEnd = std::min(endM, kEndMinutes);
         if (clampedEnd <= clampedStart) continue;
 
-        const qreal x0 = gridLeft + dIdx * colWidth + 3.0;
-        const qreal w = std::max(24.0, colWidth - 6.0);
+        const auto lane = std::ranges::lower_bound(rooms, s->roomId()) - rooms.begin();
+        const qreal x0 = gridLeft + dIdx * colWidth + static_cast<qreal>(lane) * laneWidth + 3.0;
+        const qreal w = laneWidth - 6.0;
         const qreal y0 = gridTop + ((clampedStart - kStartMinutes) / static_cast<qreal>(kStepMinutes)) * kSlotHeight + 1.0;
         const qreal h = std::max(18.0, ((clampedEnd - clampedStart) / static_cast<qreal>(kStepMinutes)) * kSlotHeight - 2.0);
 

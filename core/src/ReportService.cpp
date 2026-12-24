@@ -269,6 +269,11 @@ EfficiencyReport ReportService::efficiency(const DateTime& from, const DateTime&
     for (const Session* s : sessions)
         actual[{s->engineerId(), s->start().dayStart().toMinutes()}].push_back({s->start().toMinutes(), s->end().toMinutes()});
     rep.actual = measure(actual, rep.sessionsConsidered, 0);
+    for (const auto& [key, spans] : actual) {
+        const DayStats stats = dayStats(spans);
+        rep.actualDays.push_back({key.first, DateTime::fromMinutes(key.second),
+            static_cast<int>(spans.size()), stats.presence(), stats.minutes});
+    }
 
     for (const bool smart : {true, false}) {
         std::map<DayKey, std::vector<TimeSpan>> state;

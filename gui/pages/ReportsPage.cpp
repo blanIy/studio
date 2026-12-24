@@ -17,7 +17,7 @@
 
 ReportsPage::ReportsPage(AppContext& context, ThemeManager& themeManager, QWidget* parent)
     : PageBase(parent), context_(context), themeManager_(themeManager) {
-    auto* root = ui::pageLayout(this, Format::ru("Отчёты"), Format::ru("Все показатели считаются ядром по оплаченным заказам и состоявшимся сеансам"));
+    auto* root = ui::pageLayout(this, Format::ru("Отчёты"), Format::ru("Финансы, нагрузка и сравнение способов назначения за выбранный период"));
     auto barOwner = std::make_unique<QHBoxLayout>();
     auto* bar = barOwner.get();
     const auto range = ui::dateRangeEditors(this);
@@ -99,9 +99,14 @@ QWidget* ReportsPage::buildEfficiencyTab() {
     auto* w = new QWidget(this);
     auto* l = new QVBoxLayout(w);
     efficiencySummary_ = ui::label(QString(), nullptr, w);
+    efficiencySummary_->setWordWrap(true);
     l->addWidget(efficiencySummary_);
-    efficiency_ = ui::table({ Format::ru("Показатель"), Format::ru("Как назначено"), Format::ru("Умный подбор"), Format::ru("По номеру") }, w);
+    efficiency_ = ui::table({ Format::ru("Показатель"), Format::ru("Фактические назначения"), Format::ru("Модель: умный подбор"), Format::ru("Модель: первый по ID") }, w);
     l->addWidget(efficiency_, 1);
+    l->addWidget(ui::label(Format::ru("Фактическая нагрузка по инженерам и дням"), nullptr, w));
+    engineerDays_ = ui::table({Format::ru("Дата"), Format::ru("Звукорежиссёр"), Format::ru("Сессий"),
+        Format::ru("Работа"), Format::ru("Присутствие"), Format::ru("Перерывы")}, w);
+    l->addWidget(engineerDays_, 1);
     return w;
 }
 
@@ -170,9 +175,14 @@ void ReportsPage::fillResult(const DateTime& from, const DateTime& to) {
 void ReportsPage::fillEfficiency(const DateTime& from, const DateTime& to) {
     EfficiencyReport e;
     if (!ui::guarded(this, [this, &e, &from, &to]() { e = context_.reports().efficiency(from, to); })) return;
-    efficiencySummary_->setText(Format::ru("Сеансов в расчёте: %1. Умный подбор экономит вызовов звукорежиссёра: %2; "
-                                           "простое распределение по номеру — это точка сравнения.")
-                                    .arg(e.sessionsConsidered).arg(e.engineerDaysSaved));
+    efficiencySummary_->setText(Format::ru("Подтверждённых сессий с инженером: %1 (включая будущие). "
+        "Разница выходов: первый по ID минус умная модель = %2. Ноль означает одинаковое число выходов.\n"
+        "Факт — текущие назначения, модели заново распределяют те же сессии по порядку ID, не изменяя расписание. "
+        "Первый по ID выбирает допустимого инженера с меньшим ID; умный учитывает прирост присутствия и нагрузку.\n"
+        "Один выход — один инженер в один день. Время суммируется по всем инженерам: присутствие — от первой "
+        "до последней сессии за день; работа — длительности сессий; перерывы — разница." )
+        .arg(e.sessionsConsidered).arg(e.engineerDaysSaved));
+    fillEngineerDays(e);
     struct Row {
         QString name;
         long long a;
@@ -185,8 +195,8 @@ void ReportsPage::fillEfficiency(const DateTime& from, const DateTime& to) {
         { Format::ru("Не нашлось исполнителя"), e.actual.unassigned, e.smart.unassigned, e.naive.unassigned, false },
         { Format::ru("Выходов звукорежиссёров в студию"), e.actual.engineerDays, e.smart.engineerDays, e.naive.engineerDays, false },
         { Format::ru("Разных звукорежиссёров"), e.actual.engineersUsed, e.smart.engineersUsed, e.naive.engineersUsed, false },
-        { Format::ru("Присутствие в студии"), e.actual.presenceMinutes, e.smart.presenceMinutes, e.naive.presenceMinutes, true },
-        { Format::ru("Время за работой"), e.actual.loadMinutes, e.smart.loadMinutes, e.naive.loadMinutes, true },
+        { Format::ru("Присутствие всех инженеров"), e.actual.presenceMinutes, e.smart.presenceMinutes, e.naive.presenceMinutes, true },
+        { Format::ru("Работа всех инженеров"), e.actual.loadMinutes, e.smart.loadMinutes, e.naive.loadMinutes, true },
         { Format::ru("Простои между сеансами"), e.actual.idleMinutes, e.smart.idleMinutes, e.naive.idleMinutes, true },
     };
     efficiency_->setRowCount(static_cast<int>(rows.size()));
@@ -197,6 +207,22 @@ void ReportsPage::fillEfficiency(const DateTime& from, const DateTime& to) {
         ui::setCell(efficiency_, row, 1, text(r.a));
         ui::setCell(efficiency_, row, 2, text(r.s));
         ui::setCell(efficiency_, row, 3, text(r.n));
+        ++row;
+    }
+}
+
+void ReportsPage::fillEngineerDays(const EfficiencyReport& report) {
+    engineerDays_->setRowCount(static_cast<int>(report.actualDays.size()));
+    int row = 0;
+    for (const EngineerDayReport& day : report.actualDays) {
+        const auto* engineer = context_.studio().queries().engineers().find(day.engineerId);
+        const QString name = engineer ? Format::qs(engineer->getName()) : QString::number(day.engineerId);
+        ui::setCell(engineerDays_, row, 0, Format::toQDate(day.day).toString(QStringLiteral("dd.MM.yyyy")));
+        ui::setCell(engineerDays_, row, 1, name);
+        ui::setCell(engineerDays_, row, 2, QString::number(day.sessions));
+        ui::setCell(engineerDays_, row, 3, Format::minutes(day.loadMinutes));
+        ui::setCell(engineerDays_, row, 4, Format::minutes(day.presenceMinutes));
+        ui::setCell(engineerDays_, row, 5, Format::minutes(day.presenceMinutes - day.loadMinutes));
         ++row;
     }
 }
