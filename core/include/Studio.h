@@ -105,12 +105,12 @@ class StudioViewOwner {
 public:
     StudioViewOwner(const StudioViewOwner&) = delete;
     StudioViewOwner& operator=(const StudioViewOwner&) = delete;
-    StudioViewOwner(StudioViewOwner&&) = delete;
-    StudioViewOwner& operator=(StudioViewOwner&&) = delete;
 protected:
     Studio& owner() noexcept;
     const Studio& owner() const noexcept;
 private:
+    StudioViewOwner(StudioViewOwner&&) = default;
+    StudioViewOwner& operator=(StudioViewOwner&&) = default;
     StudioViewOwner() noexcept = default;
     ~StudioViewOwner() = default;
 };
@@ -151,8 +151,8 @@ private:
     ~StudioActivity() = default;
     StudioActivity(const StudioActivity&) = delete;
     StudioActivity& operator=(const StudioActivity&) = delete;
-    StudioActivity(StudioActivity&&) = delete;
-    StudioActivity& operator=(StudioActivity&&) = delete;
+    StudioActivity(StudioActivity&&) = default;
+    StudioActivity& operator=(StudioActivity&&) = default;
 };
 
 class StudioCatalog : private StudioViewOwner<StudioCatalog> {
@@ -174,8 +174,8 @@ private:
     ~StudioCatalog() = default;
     StudioCatalog(const StudioCatalog&) = delete;
     StudioCatalog& operator=(const StudioCatalog&) = delete;
-    StudioCatalog(StudioCatalog&&) = delete;
-    StudioCatalog& operator=(StudioCatalog&&) = delete;
+    StudioCatalog(StudioCatalog&&) = default;
+    StudioCatalog& operator=(StudioCatalog&&) = default;
 };
 
 class StudioOrders : private StudioViewOwner<StudioOrders> {
@@ -206,8 +206,8 @@ private:
     ~StudioOrders() = default;
     StudioOrders(const StudioOrders&) = delete;
     StudioOrders& operator=(const StudioOrders&) = delete;
-    StudioOrders(StudioOrders&&) = delete;
-    StudioOrders& operator=(StudioOrders&&) = delete;
+    StudioOrders(StudioOrders&&) = default;
+    StudioOrders& operator=(StudioOrders&&) = default;
 };
 
 class StudioPeople : private StudioViewOwner<StudioPeople> {
@@ -247,8 +247,8 @@ private:
     ~StudioPeople() = default;
     StudioPeople(const StudioPeople&) = delete;
     StudioPeople& operator=(const StudioPeople&) = delete;
-    StudioPeople(StudioPeople&&) = delete;
-    StudioPeople& operator=(StudioPeople&&) = delete;
+    StudioPeople(StudioPeople&&) = default;
+    StudioPeople& operator=(StudioPeople&&) = default;
 };
 
 class StudioQueries : private StudioViewOwner<StudioQueries> {
@@ -289,8 +289,8 @@ private:
     ~StudioQueries() = default;
     StudioQueries(const StudioQueries&) = delete;
     StudioQueries& operator=(const StudioQueries&) = delete;
-    StudioQueries(StudioQueries&&) = delete;
-    StudioQueries& operator=(StudioQueries&&) = delete;
+    StudioQueries(StudioQueries&&) = default;
+    StudioQueries& operator=(StudioQueries&&) = default;
 };
 
 class StudioSchedule : private StudioViewOwner<StudioSchedule> {
@@ -330,8 +330,8 @@ private:
     ~StudioSchedule() = default;
     StudioSchedule(const StudioSchedule&) = delete;
     StudioSchedule& operator=(const StudioSchedule&) = delete;
-    StudioSchedule(StudioSchedule&&) = delete;
-    StudioSchedule& operator=(StudioSchedule&&) = delete;
+    StudioSchedule(StudioSchedule&&) = default;
+    StudioSchedule& operator=(StudioSchedule&&) = default;
 };
 
 class StudioStorage : private StudioViewOwner<StudioStorage> {
@@ -361,8 +361,8 @@ private:
     ~StudioStorage() = default;
     StudioStorage(const StudioStorage&) = delete;
     StudioStorage& operator=(const StudioStorage&) = delete;
-    StudioStorage(StudioStorage&&) = delete;
-    StudioStorage& operator=(StudioStorage&&) = delete;
+    StudioStorage(StudioStorage&&) = default;
+    StudioStorage& operator=(StudioStorage&&) = default;
 };
 
 
@@ -386,11 +386,6 @@ public:
     static constexpr double kDefaultTrackPrice = 100.0;  // цена трека для сессий, созданных админом
 
     Studio();
-    ~Studio() = default;
-    Studio(const Studio&) = delete;
-    Studio& operator=(const Studio&) = delete;
-    Studio(Studio&& other);
-    Studio& operator=(Studio&& other);
     StudioActivity& activity() { return static_cast<StudioActivity&>(*this); }
     const StudioActivity& activity() const { return static_cast<const StudioActivity&>(*this); }
     StudioCatalog& catalog() { return static_cast<StudioCatalog&>(*this); }
@@ -450,8 +445,22 @@ private:
     Repository<RescheduleOffer> offers_;
 
     Repository<OrderItem> orderItems_;
+    // Keep the deque allocation out of Studio's move operations on MSVC.
+    // The moved-from log remains readable and can lazily accept new entries.
+    struct ActivityLog {
+        std::unique_ptr<std::deque<std::string>> entries = std::make_unique<std::deque<std::string>>();
+        std::deque<std::string>& values() {
+            if (!entries) entries = std::make_unique<std::deque<std::string>>();
+            return *entries;
+        }
+        const std::deque<std::string>& values() const {
+            if (entries) return *entries;
+            static const std::deque<std::string> empty;
+            return empty;
+        }
+    };
     struct ActivityContext {
-        std::deque<std::string> activity_;
+        ActivityLog activity_;
         std::function<void(const std::string&)> logger_;
         std::function<DateTime()> clock_;
         DateTime lastNow_{2000, 1, 1, 0, 0};
@@ -493,7 +502,7 @@ inline const Repository<RescheduleOffer>& StudioActivity::offers() const { retur
 
 inline RescheduleOffer& StudioActivity::offerMutable(int id) { return owner().offers_.get(id); }
 
-inline const std::deque<std::string>& StudioActivity::recentActivity() const { return owner().activityContext_.activity_; }
+inline const std::deque<std::string>& StudioActivity::recentActivity() const { return owner().activityContext_.activity_.values(); }
 
 inline void StudioActivity::setLogger(std::function<void(const std::string&)> logger) { owner().activityContext_.logger_ = std::move(logger); }
 

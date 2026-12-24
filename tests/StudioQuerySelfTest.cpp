@@ -181,12 +181,21 @@ static_assert(!std::is_invocable_v<decltype(&StudioPeople::registerClient), cons
 static_assert(!std::is_move_constructible_v<StudioQueries>);
 static_assert(std::is_same_v<decltype(std::declval<const Studio&>().queries()), const StudioQueries&>);
 static_assert(std::is_move_constructible_v<Studio>);
+static_assert(std::is_nothrow_move_constructible_v<Studio>);
+static_assert(std::is_nothrow_move_assignable_v<Studio>);
+static_assert(std::is_nothrow_destructible_v<Studio>);
 static_assert(!std::is_copy_constructible_v<Studio>);
 
 void testStudioViewsAfterMove() {
     Studio original;
     original.people().registerClient(Client(0, "Первый", "+375291111111", "first@example.com", "Band", 0));
     Studio moved(std::move(original));
+    assert(!moved.activity().recentActivity().empty());
+    assert(std::as_const(original).activity().recentActivity().empty());
+    original.activity().setActor("система");
+    original.people().registerClient(Client(0, "Новый", "+375295555555", "new@example.com", "Band", 0));
+    assert(!original.activity().recentActivity().empty());
+    assert(moved.queries().clients().size() == 1);
     moved.people().registerClient(Client(0, "Второй", "+375292222222", "second@example.com", "Band", 0));
     assert(moved.queries().clients().size() == 2);
     Studio assigned;
@@ -199,7 +208,24 @@ void testStudioViewsAfterMove() {
     assert(assigned.queries().clients().size() == 3);
 }
 
+void testStudioResourceLifetime() {
+    std::weak_ptr<int> retained;
+    {
+        Studio original;
+        auto resource = std::make_shared<int>(1);
+        retained = resource;
+        original.activity().setLogger([resource](const std::string&) { (void)resource; });
+        resource.reset();
+        {
+            Studio moved(std::move(original));
+            assert(!retained.expired());
+        }
+        assert(retained.expired());
+    }
+}
+
 int main() {
+    testStudioResourceLifetime();
     testStudioViewsAfterMove();
     testInvoicesUnpaid();
     testProjectsOfClientAndEngineer();

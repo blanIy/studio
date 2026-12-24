@@ -42,55 +42,10 @@ namespace {
 
 Studio::Studio() = default;
 
-Studio::Studio(Studio&& other)
-    : clients_(std::move(other.clients_)),
-      engineers_(std::move(other.engineers_)),
-      producers_(std::move(other.producers_)),
-      equipment_(std::move(other.equipment_)),
-      rooms_(std::move(other.rooms_)),
-      projects_(std::move(other.projects_)),
-      sessions_(std::move(other.sessions_)),
-      invoices_(std::move(other.invoices_)),
-      users_(std::move(other.users_)),
-      tracks_(std::move(other.tracks_)),
-      requests_(std::move(other.requests_)),
-      services_(std::move(other.services_)),
-      orders_(std::move(other.orders_)),
-      audit_(std::move(other.audit_)),
-      notifications_(std::move(other.notifications_)),
-      offers_(std::move(other.offers_)),
-      orderItems_(std::move(other.orderItems_)),
-      activityContext_(std::move(other.activityContext_)) {}
-
-Studio& Studio::operator=(Studio&& other) {
-    if (this != &other) {
-        clients_ = std::move(other.clients_);
-        engineers_ = std::move(other.engineers_);
-        producers_ = std::move(other.producers_);
-        equipment_ = std::move(other.equipment_);
-        rooms_ = std::move(other.rooms_);
-        projects_ = std::move(other.projects_);
-        sessions_ = std::move(other.sessions_);
-        invoices_ = std::move(other.invoices_);
-        users_ = std::move(other.users_);
-        tracks_ = std::move(other.tracks_);
-        requests_ = std::move(other.requests_);
-        services_ = std::move(other.services_);
-        orders_ = std::move(other.orders_);
-        audit_ = std::move(other.audit_);
-        notifications_ = std::move(other.notifications_);
-        offers_ = std::move(other.offers_);
-        orderItems_ = std::move(other.orderItems_);
-        activityContext_ = std::move(other.activityContext_);
-    }
-    return *this;
-}
-
-
-
 void Studio::logEvent(AuditCategory category, const std::string& msg) {
-    activityContext_.activity_.push_back(msg);
-    if (activityContext_.activity_.size() > 20) activityContext_.activity_.pop_front();
+    auto& history = activityContext_.activity_.values();
+    history.push_back(msg);
+    if (history.size() > 20) history.pop_front();
     if (activityContext_.logger_) activityContext_.logger_(msg);
     (*this).activity().audit(category, msg);
 }
